@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {afterEach, expect, test, vi} from 'vitest';
+import {afterEach, describe, expect, test, vi} from 'vitest';
 import {LayerManager, _CustomProjectionView as CustomProjectionView} from '@deck.gl/core';
 import {PathLayer, PolygonLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -670,6 +670,50 @@ test.each([180, 150])(
   }
 );
 
+describe.each([undefined, 180, 150])(
+  'latitude band with full-turn edges, seam %s',
+  seamLongitude => {
+    const clip = {seamLongitude};
+    const seam = seamLongitude ?? 180;
+    const bands = {
+      closed: [-180, 10, 180, 10, 180, 30, -180, 30, -180, 10],
+      open: [-180, 10, -180, 30, 180, 30, 180, 10],
+      'from 0° to 360°': [0, 10, 360, 10, 360, 30, 0, 30, 0, 10],
+      // Only one long edge is a single step, so the shortest steps of the ring alone wind once.
+      'one split edge': [-180, 10, 180, 10, 180, 30, 60, 30, -60, 30, -180, 30, -180, 10]
+    };
+
+    test.each(Object.entries(bands))('fills and outlines a band: %s', (_, ring) => {
+      const polygons = clipPolygon(ring, null, 2, {clip});
+      expect(getClippedArea(polygons)).toBeCloseTo(360 * 20, 8);
+      const parts = clipPath(ring, 2, clip, true);
+      for (const latitude of [10, 30]) {
+        let span = 0;
+        for (const part of parts) {
+          for (let i = 2; i < part.length; i += 2) {
+            if (part[i + 1] === latitude && part[i - 1] === latitude) {
+              span += Math.abs(part[i] - part[i - 2]);
+            }
+          }
+        }
+        expect(span, `outline at ${latitude}°`).toBeCloseTo(360, 8);
+      }
+      for (const positions of [...polygons.map(polygon => polygon.positions), ...parts]) {
+        for (let i = 0; i < positions.length; i += 2) {
+          expect(positions[i]).toBeGreaterThanOrEqual(seam - 360 - 1e-9);
+          expect(positions[i]).toBeLessThanOrEqual(seam + 1e-9);
+        }
+      }
+    });
+  }
+);
+
+test('requires enclosedPole for a ring that winds once with a full-turn step', () => {
+  // One full turn east, then 10° west, 20° east and 10° west: the ring winds once.
+  const ring = [-180, -70, 180, -70, 170, -65, -170, -65, -180, -70];
+  expect(() => clipPolygon(ring, null, 2, {clip: {}})).toThrow('requires enclosedPole');
+});
+
 test('outlines a polar rectangle with a full-turn pole edge along its supplied longitudes', () => {
   // The fill keeps the full-turn pole edge and the full-turn top edge. The stroke must follow
   // the same edges, so both horizontal edges span the full 360° chart.
@@ -717,8 +761,11 @@ test('outlines a full-turn loop without turning its closing edge', () => {
       longitudeLength += Math.abs(part[i] - part[i - 2]);
     }
   }
-  expect(parts.length).toBe(1);
   expect(longitudeLength).toBeCloseTo(360 + 10 + 20 + 10, 9);
+  // The projection wraps each vertex, so a position outside the chart would jump across the map.
+  const longitudes = parts.flatMap(part => part.filter((_, i) => i % 2 === 0));
+  expect(Math.max(...longitudes)).toBeLessThanOrEqual(180);
+  expect(Math.min(...longitudes)).toBeGreaterThanOrEqual(-180);
 });
 
 /** The fill area in square degrees: outer rings minus holes. */
