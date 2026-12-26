@@ -4,6 +4,7 @@
 
 /* eslint-disable dot-notation, max-statements, no-unused-vars, no-console */
 /* global console */
+import defaultTypedArrayManager from '@deck.gl/core/utils/typed-array-manager';
 import {test, expect, describe, vi} from 'vitest';
 import {device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
@@ -111,6 +112,8 @@ test('Attribute#getUpdateTriggers', () => {
 });
 
 test('Attribute#allocate', () => {
+  // Released arrays of other tests can back the new arrays: start with an empty pool
+  defaultTypedArrayManager._pool.length = 0;
   const attributeNoAlloc = new Attribute(device, {
     id: 'positions',
     size: 3,
@@ -132,8 +135,11 @@ test('Attribute#allocate', () => {
   expect(attributeNoAlloc.allocate(2), 'Should not allocate if noAlloc is set').toBeFalsy();
 
   expect(attribute.allocate(2), 'allocate successful').toBeTruthy();
+  expect(attribute.value.length, 'first typed array has the exact size').toBe(6);
+  // The typed array is over-allocated when it grows
+  expect(attribute.allocate(3), 'allocate successful').toBeTruthy();
   const allocatedValue = attribute.value;
-  expect(allocatedValue.length >= 4, 'allocated value is large enough').toBeTruthy();
+  expect(allocatedValue.length >= 10, 'allocated value is large enough').toBeTruthy();
 
   expect(attribute.allocate(4), 'allocate successful').toBeTruthy();
   expect(attribute.value, 'reused the same typed array').toBe(allocatedValue);
@@ -1450,4 +1456,35 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
   } finally {
     attribute.delete();
   }
+});
+
+test('Attribute#allocate - first typed array holds the end padding and neighbor rows', () => {
+  defaultTypedArrayManager._pool.length = 0;
+  const vertexPositions = new Attribute(device, {
+    id: 'vertexPositions',
+    update: () => {},
+    size: 3,
+    vertexOffset: 1,
+    endPadding: 18,
+    shaderAttributes: {
+      leftPositions: {vertexOffset: 0},
+      rightPositions: {vertexOffset: 3}
+    }
+  });
+  vertexPositions.allocate(10);
+  // 10 rows, the extra row and the end padding
+  expect(vertexPositions.value.length).toBe(33 + 15);
+  expect(vertexPositions.buffer.byteLength >= (30 + 18) * 4).toBe(true);
+  vertexPositions.delete();
+
+  const neighbors = new Attribute(device, {
+    id: 'neighbors',
+    update: () => {},
+    size: 2,
+    shaderAttributes: {next: {vertexOffset: 3}}
+  });
+  neighbors.allocate(4);
+  // 4 rows and 3 neighbor rows
+  expect(neighbors.value.length).toBe((4 + 3) * 2);
+  neighbors.delete();
 });

@@ -17,6 +17,12 @@ test('PathTesselator clears only the position padding on rebuild', () => {
     getGeometry: (row: (typeof data)[number]) => row.path,
     positionFormat: 'XY'
   });
+  // A first typed array has the exact size. Grow the path once, so that the typed array has
+  // room for the growth below.
+  path.push([5, 6]);
+  tesselator.updateGeometry({data});
+  path.length = 2;
+  tesselator.updateGeometry({data});
   const positions = tesselator.get('positions')!;
   const buffer = positions.buffer;
 

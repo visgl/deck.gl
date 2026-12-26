@@ -61,7 +61,10 @@ export class TypedArrayManager {
       maxSize = maxCount * size + padding;
     }
 
-    const newArray = this._allocate(Type, newSize, initialize, maxSize);
+    // Over-allocate only when an existing array grows. A first allocation (for example the
+    // attributes of a new tile layer) gets the exact size: most such arrays never grow.
+    const overAlloc = ArrayBuffer.isView(typedArray) ? this.opts.overAlloc : 1;
+    const newArray = this._allocate(Type, newSize * overAlloc, initialize, maxSize);
 
     if (typedArray && copy) {
       newArray.set(typedArray);
@@ -85,7 +88,7 @@ export class TypedArrayManager {
     maxSize: number
   ): TypedArray {
     // Allocate at least one element to ensure a valid buffer
-    let sizeToAllocate = Math.max(Math.ceil(size * this.opts.overAlloc), 1);
+    let sizeToAllocate = Math.max(Math.ceil(size), 1);
     // Don't over allocate after certain specified number of elements
     if (sizeToAllocate > maxSize) {
       sizeToAllocate = maxSize;
