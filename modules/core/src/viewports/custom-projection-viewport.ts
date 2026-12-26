@@ -14,6 +14,23 @@ import {
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 
 const NORMALIZATION_SCALE = 512 / 40075016.6855;
+const DEGREES_TO_RADIANS = Math.PI / 180;
+/** Semi-major axis of the WGS84 ellipsoid, in meters. */
+const WGS84_SEMI_MAJOR_AXIS = 6378137;
+/** First eccentricity squared of the WGS84 ellipsoid. */
+const WGS84_ECCENTRICITY_SQUARED = 6.69437999014e-3;
+
+type Vec4 = [number, number, number, number];
+
+/**
+ * The part of a math.gl `ProjectionTransformAnalysis` (WGS84 to the viewport CRS) that this
+ * viewport uses. `meterJacobian` is proposed in math.gl #819: radians in, column-major
+ * `[eastX, eastY, northX, northY]` out, in projected meters (physical east/north axes) per
+ * ground meter. It returns false and leaves `result` untouched where it is unavailable.
+ */
+export type MeterJacobianSource = {
+  meterJacobian?: (longitude: number, latitude: number, result: number[]) => boolean;
+};
 
 export type CustomProjectionViewportOptions = Omit<ViewportOptions, 'position'> & {
   /** Prepared descriptor for the target projected CRS. */
@@ -24,6 +41,12 @@ export type CustomProjectionViewportOptions = Omit<ViewportOptions, 'position'> 
   pitch?: number;
   /** Map bearing in degrees. */
   bearing?: number;
+  /**
+   * Optional analysis of the WGS84 to `crs` transform, for example from math.gl
+   * `createProjectionTransformAnalysis`. If it has `meterJacobian`, meter offsets use that
+   * matrix. Otherwise the viewport samples `projectPosition`.
+   */
+  projectionAnalysis?: MeterJacobianSource | null;
 };
 
 /** A planar camera over WGS84 positions converted to a resolved target CRS.
@@ -38,6 +61,7 @@ export default class CustomProjectionViewport extends Viewport {
   readonly sizeScaleSignature: string;
   /** Target-coordinate XY to sampler XY: scale followed by translation. */
   readonly sizeScaleTransform: [number, number, number, number];
+  private readonly projectionAnalysis: MeterJacobianSource | null;
 
   constructor(opts: CustomProjectionViewportOptions) {
     const {crs, center = [0, 0, 0], pitch = 0, bearing = 0, zoom = 0} = opts;
@@ -93,6 +117,7 @@ export default class CustomProjectionViewport extends Viewport {
       })
     });
     this.crs = crs;
+    this.projectionAnalysis = opts.projectionAnalysis ?? null;
     this.pitch = pitch;
     this.bearing = bearing;
     this.isGeospatial = true;
@@ -224,6 +249,122 @@ export default class CustomProjectionViewport extends Viewport {
       position[1] / this.distanceScales.unitsPerWorldUnit[1]
     ];
   }
+  /**
+   * Returns the change of common coordinates per meter east and per meter north at a WGS84
+   * origin (`[eastX, eastY, northX, northY]`), or null where it is unavailable.
+   * With a `projectionAnalysis` that has `meterJacobian`, the matrix comes from math.gl and
+   * this viewport only converts it to common units. Otherwise it samples `projectPosition`,
+   * because `crs.getRenderingScale` gives the length of each axis but not the turn.
+   * There is no cache: each call computes the matrix for the current origin values.
+   */
+  getMeterOffsetsJacobian(coordinateOrigin: number[]): Vec4 | null {
+    const position: [number, number, number] = [
+      coordinateOrigin[0],
+      coordinateOrigin[1],
+      coordinateOrigin[2] ?? 0
+    ];
+    return typeof this.projectionAnalysis?.meterJacobian === 'function'
+      ? this._getAnalysisJacobian(position)
+      : this._sampleMeterOffsetsJacobian(position);
+  }
+
+  /**
+   * Converts the math.gl matrix (projected meters, physical east/north axes, per ground meter)
+   * to common units: it maps each physical axis to the stored axis of the CRS, then applies
+   * `unitsPerWorldUnit / metersPerUnit`, as `projectPosition` does for stored coordinates.
+   * The analysis holds its own height; the origin altitude does not change the matrix.
+   */
+  private _getAnalysisJacobian([longitude, latitude]: [number, number, number]): Vec4 | null {
+    const result: number[] = [];
+    try {
+      if (
+        !this.projectionAnalysis!.meterJacobian!(
+          longitude * DEGREES_TO_RADIANS,
+          latitude * DEGREES_TO_RADIANS,
+          result
+        )
+      ) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    const units = [this.crs.xUnit, this.crs.yUnit].map(unit => unit.metersPerUnit!);
+    const jacobian = [0, 0, 0, 0] as Vec4;
+    for (let axis = 0; axis < 2; axis++) {
+      // Stored axis -> physical component (0 east, 1 north) and sign
+      const direction = this.crs.axis[axis];
+      const component = 'ew'.includes(direction) ? 0 : 'ns'.includes(direction) ? 1 : -1;
+      if (component < 0) return null;
+      const scale =
+        ('ws'.includes(direction) ? -1 : 1) *
+        (this.distanceScales.unitsPerWorldUnit[axis] / units[axis]);
+      jacobian[axis] = result[component] * scale;
+      jacobian[axis + 2] = result[component + 2] * scale;
+    }
+    return jacobian.every(Number.isFinite) ? jacobian : null;
+  }
+
+  /**
+   * Fallback without a `meterJacobian` source. `getRenderingScale` gives only the length of
+   * each axis, without the turn, so this samples `projectPosition`
+   * one meter east, west, north and south of the origin, on the WGS84 ellipsoid.
+   * Returns null at a pole, where a sample wraps or clamps, or where the two columns are parallel.
+   */
+  private _sampleMeterOffsetsJacobian([longitude, latitude, altitude]: [
+    number,
+    number,
+    number
+  ]): Vec4 | null {
+    const phi = latitude * DEGREES_TO_RADIANS;
+    const w2 = 1 - WGS84_ECCENTRICITY_SQUARED * Math.sin(phi) ** 2;
+    const primeVerticalRadius = WGS84_SEMI_MAJOR_AXIS / Math.sqrt(w2);
+    const meridianRadius = (primeVerticalRadius * (1 - WGS84_ECCENTRICITY_SQUARED)) / w2;
+    // Central differences over one meter on each side of the anchor
+    const dLng = 1 / (primeVerticalRadius * Math.cos(phi) * DEGREES_TO_RADIANS);
+    const dLat = 1 / (meridianRadius * DEGREES_TO_RADIANS);
+    // East is undefined at the poles
+    if (!(Math.abs(dLng) < 1)) {
+      return null;
+    }
+    let center: number[];
+    let east: number[];
+    let west: number[];
+    let north: number[];
+    let south: number[];
+    try {
+      center = this.projectPosition([longitude, latitude, altitude]);
+      east = this.projectPosition([longitude + dLng, latitude, altitude]);
+      west = this.projectPosition([longitude - dLng, latitude, altitude]);
+      north = this.projectPosition([longitude, latitude + dLat, altitude]);
+      south = this.projectPosition([longitude, latitude - dLat, altitude]);
+    } catch {
+      return null;
+    }
+    const jacobian: Vec4 = [
+      (east[0] - west[0]) / 2,
+      (east[1] - west[1]) / 2,
+      (north[0] - south[0]) / 2,
+      (north[1] - south[1]) / 2
+    ];
+    // The two one-sided differences agree where the projection is smooth. They do not
+    // agree where a sample wraps or clamps, for example across the antimeridian.
+    const tolerance = 1e-3 * Math.hypot(...jacobian);
+    const isSmooth = [
+      [east, west],
+      [north, south]
+    ].every(([after, before]) =>
+      [0, 1].every(i => Math.abs(after[i] + before[i] - 2 * center[i]) <= tolerance)
+    );
+    // A sample that clamps, for example at the latitude limit of Web Mercator, can give a
+    // zero or a parallel column, which collapses offsets onto a line.
+    const [eastX, eastY, northX, northY] = jacobian;
+    const isRegular =
+      Math.abs(eastX * northY - eastY * northX) >
+      1e-3 * Math.hypot(eastX, eastY) * Math.hypot(northX, northY);
+    return isSmooth && isRegular ? jacobian : null;
+  }
+
   /** Unproject pixels to WGS84, with targetZ expressed in WGS84 altitude meters. */
   unproject(pixels: number[], options: {topLeft?: boolean; targetZ?: number} = {}): number[] {
     const {targetZ} = options;
