@@ -10,6 +10,10 @@ The documentation for the latest release can be found in [API Reference](https:/
 
 The documentation for previous releases are in the *docs* directory on the `<version-release>` branch in this repo.
 
+## Coding Agents
+
+[Use a coding agent](https://deck.gl/next/docs/get-started/use-a-coding-agent.md) has a prompt that makes a first map, lines for your `AGENTS.md`, and the docs that agents can read.
+
 ## Technical Deep Dive
 
 An in-depth view into the technical details and architectural decisions behind deck.gl. [Google Slides](https://docs.google.com/presentation/d/1qtXUQzMuIa8NYIKUa1RKfSwvgpeccY-wrPrYqsb_8rE/edit#slide=id.g7db7fb98fb_0_45)
