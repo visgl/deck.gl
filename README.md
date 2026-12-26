@@ -81,6 +81,7 @@ pip install pydeck
 ## Learning Resources
 
 * [API documentation](https://deck.gl/docs) for the latest release
+* [Use a coding agent](/docs/get-started/use-a-coding-agent.md) to make a map from a prompt
 * [Website demos](https://deck.gl/examples) with links to source
 * [Interactive playground](https://deck.gl/playground)
 * [deck.gl Codepen demos](https://codepen.io/vis-gl/)
