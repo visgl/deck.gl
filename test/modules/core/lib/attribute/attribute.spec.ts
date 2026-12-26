@@ -1451,3 +1451,49 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
     attribute.delete();
   }
 });
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`Attribute#setData initializes new buffers with their data on ${backend}`, async ({
+    skip
+  }) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice('core') : device;
+    if (!testDevice) {
+      skip();
+      return;
+    }
+    const attribute = new Attribute(testDevice, {size: 1, accessor: 'value', vertexOffset: 1});
+    const create = vi.spyOn(testDevice, 'createBuffer');
+    try {
+      const small = new Float32Array([1]);
+      attribute.setData(small);
+      if (backend === 'webgpu') {
+        expect(create.mock.calls.at(-1)?.[0]).toMatchObject({data: small, byteOffset: 4});
+      } else {
+        expect(create.mock.calls.at(-1)?.[0]).not.toHaveProperty('data', expect.anything());
+      }
+      const value = new Float32Array(16385).subarray(1);
+      value[0] = 11;
+      value[value.length - 1] = 22;
+      attribute.setData(value);
+      const buffer = attribute.getBuffer()!;
+      const props = create.mock.calls.at(-1)?.[0];
+      if (backend === 'webgpu') {
+        expect(props).toMatchObject({data: value, byteOffset: 4});
+        const bytes = await buffer.readAsync(0, buffer.byteLength);
+        const result = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+        expect(result.slice(0, 2)).toEqual(new Float32Array([0, 11]));
+        expect(result.slice(-3)).toEqual(new Float32Array([22, 0, 0]));
+      } else {
+        expect(props).not.toHaveProperty('data', expect.anything());
+      }
+      const write = vi.spyOn(buffer, 'write');
+      value[0] = 33;
+      attribute.setData(value);
+      expect(attribute.getBuffer()).toBe(buffer);
+      expect(write).toHaveBeenCalledWith(value, 4);
+    } finally {
+      create.mockRestore();
+      attribute.delete();
+    }
+  });
+}
