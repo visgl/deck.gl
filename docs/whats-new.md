@@ -223,6 +223,8 @@ requires React 19. To move from the previous API, see
   the overlay stays aligned with the base map. Hover and click find the object under the pointer on
   raster and vector maps. See
   [Supported Features and Limitations](./api-reference/google-maps/overview.md#supported-features-and-limitations).
+- [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md) accepts an `overlayPane`
+  option to control where its dedicated canvas sits in the Google Maps pane stack.
 
 ### Built with v10
 
