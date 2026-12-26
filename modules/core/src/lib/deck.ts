@@ -2006,6 +2006,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         // Apply internal view state
         if (this.viewManager) {
           this.viewManager.setProps({viewState: this.viewState});
+          // The view manager has already rebuilt the viewports. Layers must update for them before
+          // the next draw. If they get them during the draw, composite layers need a second draw.
+          this.layerManager?.setViewports(this.getViewports(), this.viewManager.views);
         }
       }
     }
