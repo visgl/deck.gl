@@ -60,7 +60,7 @@ jobs:
           token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -81,6 +81,11 @@ jobs:
           GoogleMapsMapId: ${{ secrets.GOOGLE_MAPS_MAP_ID }}
           WEBSITE_BASE_URL: ${{ needs.check_branch.outputs.website_base_url }}
         run: (cd website && yarn build)
+
+      # The site root also serves the Markdown docs of older releases, such as /9.4/llms.txt.
+      - name: Add older docs for AI agents
+        if: ${{ needs.check_branch.outputs.target_folder == '' }}
+        run: node website/scripts/add-older-llm-docs.mjs
 
       # Pages checks the branch root, even when the site lives under /next/.
       - name: Prepare Pages marker

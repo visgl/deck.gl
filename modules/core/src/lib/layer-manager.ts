@@ -49,8 +49,6 @@ export type LayerContext = {
   mousePosition: {x: number; y: number} | null;
   userData: any;
   onError?: <PropsT extends {}>(error: Error, source: Layer<PropsT>) => void;
-  /** @deprecated Use context.device */
-  gl: WebGL2RenderingContext;
 };
 
 export type LayersList = (Layer | undefined | false | null | LayersList)[];
@@ -82,6 +80,8 @@ export default class LayerManager {
   private _layerFilter: Deck['props']['layerFilter'] = null;
   readonly projectionScaleResources: ProjectionScaleResources;
   private _needsRedraw: string | false = false;
+  /** Callbacks to run when the pointer position in the layer context changes. */
+  private _mousePositionListeners = new Set<() => void>();
   private _needsUpdate: string | false = false;
   private _nextLayers: LayersList | null = null;
   private _debug: boolean = false;
@@ -114,8 +114,6 @@ export default class LayerManager {
       userData: {},
       layerManager: this,
       device,
-      // @ts-expect-error
-      gl: device?.gl,
       deck,
       shaderAssembler: getShaderAssembler(device?.info?.shadingLanguage || 'glsl'),
       defaultShaderModules: [layerUniforms],
@@ -174,6 +172,27 @@ export default class LayerManager {
       return 'shader modules changed';
     }
     return this._needsUpdate;
+  }
+
+  /**
+   * Sets the pointer position in the layer context and notifies the listeners.
+   * @param mousePosition position in canvas CSS pixels, `{x: -1, y: -1}` when the pointer left
+   */
+  setMousePosition(mousePosition: {x: number; y: number}): void {
+    this.context.mousePosition = mousePosition;
+    for (const listener of this._mousePositionListeners) {
+      listener();
+    }
+  }
+
+  /** Registers a callback to run when the pointer position in the layer context changes. */
+  addMousePositionListener(listener: () => void): void {
+    this._mousePositionListeners.add(listener);
+  }
+
+  /** Removes a callback registered with `addMousePositionListener`. */
+  removeMousePositionListener(listener: () => void): void {
+    this._mousePositionListeners.delete(listener);
   }
 
   /** Layers will be redrawn (in next animation frame) */

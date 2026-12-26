@@ -102,7 +102,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {IconLayer} from '@deck.gl/layers';
+import {IconLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartStation = {
@@ -113,28 +113,29 @@ type BartStation = {
 };
 
 function App() {
-  const layer = new IconLayer<BartStation>({
-    id: 'IconLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
-    getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
-    getIcon: (d: BartStation) => 'marker',
-    getPosition: (d: BartStation) => d.coordinates,
-    getSize: 40,
-    iconAtlas: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.png',
-    iconMapping: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.json',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    >
+      <IconLayer<BartStation>
+        id="IconLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
+        getIcon={(d: BartStation) => 'marker'}
+        getPosition={(d: BartStation) => d.coordinates}
+        getSize={40}
+        iconAtlas="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.png"
+        iconMapping="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.json"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -178,15 +179,16 @@ In this case, you can follow this example. Auto packing icons is less efficient 
   <TabItem value="js" label="JavaScript">
 
 ```js
-import {Deck} from '@deck.gl/core';
+import {Deck, OrthographicView} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
 import {Octokit} from '@octokit/rest';
 const octokit = new Octokit();
 
-const layer = new IconLayer<User>({
+const layer = new IconLayer({
   id: 'IconLayer',
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
-  dataTransform: result => result.data,
+  data: octokit.repos
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+    .then(response => response.data),
   getIcon: d => ({
     url: d.avatar_url,
     width: 128,
@@ -228,8 +230,9 @@ type User = {
 
 const layer = new IconLayer<User>({
   id: 'IconLayer',
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
-  dataTransform: result => result.data,
+  data: octokit.repos
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+    .then(response => response.data as User[]),
   getIcon: (d: User) => ({
     url: d.avatar_url,
     width: 128,
@@ -258,7 +261,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {IconLayer} from '@deck.gl/layers';
+import {IconLayer} from '@deck.gl/react/layers';
+import {OrthographicView} from '@deck.gl/core';
 import type {PickingInfo} from '@deck.gl/core';
 import {Octokit} from '@octokit/rest';
 const octokit = new Octokit();
@@ -271,31 +275,35 @@ type User = {
   contributions: number;
 };
 
-function App() {
-  const layer = new IconLayer<User>({
-    id: 'IconLayer',
-    data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
-    dataTransform: result => result.data,
-    getIcon: (d: User) => ({
-      url: d.avatar_url,
-      width: 128,
-      height: 128
-    }),
-    getPosition: (d: User, {index}) => [index * 100, Math.sqrt(d.contributions) * 10, 0],
-    getSize: 40,
-    pickable: true
-  });
+const CONTRIBUTORS = octokit.repos
+  .listContributors({owner: 'visgl', repo: 'deck.gl'})
+  .then(response => response.data as User[]);
 
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<User>) => object && `${object.login}`}
-    layers={[layer]}
-  />;
+function App() {
+  return (
+    <DeckGL
+      views={new OrthographicView()}
+      initialViewState={{
+        target: [0, 0, 0],
+        zoom: 0
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<User>) => object && `${object.login}`}
+    >
+      <IconLayer<User>
+        id="IconLayer"
+        data={CONTRIBUTORS}
+        getIcon={(d: User) => ({
+          url: d.avatar_url,
+          width: 128,
+          height: 128
+        })}
+        getPosition={(d: User, {index}) => [index * 100, Math.sqrt(d.contributions) * 10, 0]}
+        getSize={40}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -323,10 +331,10 @@ new IconLayer<DataT>(...props: IconLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -427,7 +435,7 @@ Discard pixels whose opacity is below this threshold. A discarded pixel would cr
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `iconAtlas` prop is an URL, or if `getIcon` returns URLs for auto-packing
+- [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `iconAtlas` prop is an URL, or if `getIcon` returns URLs for auto-packing
 
 
 #### `textureParameters` (object) {#textureparameters}

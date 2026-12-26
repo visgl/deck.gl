@@ -12,7 +12,7 @@ layout(std140) uniform meshUniforms {
 
 const source = /* wgsl */ `\
 struct MeshUniforms {
-  pickFeatureIds: f32,
+  pickFeatureIds: i32,
 };
 
 @group(0) @binding(auto) var<uniform> mesh: MeshUniforms;
@@ -28,6 +28,6 @@ export const meshUniforms = {
   fs: uniformBlock,
   source,
   uniformTypes: {
-    pickFeatureIds: 'f32'
+    pickFeatureIds: 'i32'
   }
 } as const satisfies ShaderModule<MeshProps>;

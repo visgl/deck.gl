@@ -37,6 +37,7 @@ class GeoJsonDemo extends Component {
           <br />
           Color - value growth from last assessment
         </p>
+        <p>Move the slider or press play to follow the sun across the city on 1 August 2019.</p>
         <div className="layout">
           {legends.map((l, i) => (
             <div

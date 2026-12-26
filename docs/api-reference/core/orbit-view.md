@@ -17,7 +17,7 @@ It's recommended that you read the [Views and Projections guide](../../developer
 
 ```js
 import {OrbitView} from '@deck.gl/core';
-const view = new OrbitView({id, ...});
+const view = new OrbitView({id, /* ... */});
 ```
 
 `OrbitView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:

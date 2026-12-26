@@ -48,6 +48,8 @@ map.once('load', () => {
   </TabItem>
   <TabItem value="react" label="React">
 
+This adds the overlay class to React Map GL's `<Map>` with its `useControl` hook. To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/mapbox` instead. See [Using with Mapbox](../../developer-guide/react/base-maps/using-with-mapbox.md).
+
 ```tsx
 import React from 'react';
 import {Map, useControl} from 'react-map-gl/mapbox';
@@ -63,7 +65,7 @@ function DeckGLOverlay(props: DeckProps) {
 }
 
 function App() {
-  const layers: [
+  const layers = [
     new ScatterplotLayer({
       id: 'deckgl-circle',
       data: [
@@ -92,7 +94,7 @@ function App() {
 }
 ```
 
-See react-map-gl's [useControl](https://visgl.github.io/react-map-gl/docs/api-reference/use-control) hook.
+See react-map-gl's [useControl](https://visgl.github.io/react-map-gl/docs/api-reference/mapbox/use-control) hook.
 
   </TabItem>
 </Tabs>
@@ -145,7 +147,7 @@ map.addControl(overlay);
 
 // Update layers
 overlay.setProps({
-  layers: [new ScatterplotLayer({...})]
+  layers: [new ScatterplotLayer({/* ... */})]
 })
 ```
 
@@ -175,6 +177,34 @@ See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`,
 
 Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports of the last render, such as the map's view. Returns an empty list before the overlay has drawn and after it is removed.
 
+## Using Widgets
+
+deck.gl [widgets](../widgets/overview.md) work with `MapboxOverlay`. The widget's `viewId` prop picks where it goes.
+
+Widgets without `viewId: 'mapbox'` are drawn in deck.gl's widget container over the map canvas, so they can overlap the map's own controls.
+
+Widgets with `viewId: 'mapbox'` are added to the map's [control](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol) corner for their `placement`, so they stack with native controls such as `NavigationControl`:
+
+- The widgets of a corner sit together in one slot among its controls. The slot is taken when the corner's first widget is added, as with `map.addControl`, and kept while the overlay is on the map.
+- Widgets with `placement: 'fill'`, such as `TimelineWidget`, span the map under the corners.
+- A `ThemeWidget` themes all of the overlay's widgets, in the corners and in deck.gl's widget container.
+- A `FullscreenWidget` makes the map container fullscreen, so the basemap and its controls go fullscreen too.
+
+```ts
+const overlay = new MapboxOverlay({
+  widgets: [
+    // In the top-right corner, above the NavigationControl added after the overlay
+    new FullscreenWidget({viewId: 'mapbox', placement: 'top-right'}),
+    new ThemeWidget({viewId: 'mapbox', placement: 'top-right'}),
+    // In deck.gl's widget container
+    new PopupWidget({position: [0.45, 51.47], content: 'London'})
+  ]
+});
+
+map.addControl(overlay);
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+```
+
 ## Remarks
 
 ### Antialiasing
@@ -200,7 +230,7 @@ import {MapboxOverlay} from '@deck.gl/mapbox';
 import {Deck, MapView, OrthographicView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-const map = new mapboxgl.Map({...});
+const map = new mapboxgl.Map({/* ... */});
 
 const overlay = new MapboxOverlay({
   views: [

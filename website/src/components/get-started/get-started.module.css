@@ -1,0 +1,370 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.page {
+  --ifm-code-border-radius: var(--radius);
+  --ifm-code-font-size: var(--text-code);
+  --ifm-pre-padding: 1.25rem;
+  --ifm-table-head-background: none;
+  --ifm-table-stripe-background: none;
+  --ifm-leading: 1rem;
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+.page h1 {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-display);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.page h2 {
+  margin: 5rem 0 0.75rem;
+  font-size: var(--text-title);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.page h3 {
+  margin: 2.25rem 0 0.25rem;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.page p {
+  max-width: 44rem;
+  margin-bottom: 0.75rem;
+  text-wrap: pretty;
+}
+
+.page li + li {
+  margin-top: 0;
+}
+
+.page strong {
+  font-weight: 500;
+}
+
+.page :not(pre) > code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-code);
+}
+
+.page p code {
+  white-space: nowrap;
+}
+
+.page figcaption code {
+  font-size: inherit;
+}
+
+.page figure {
+  margin: 0;
+}
+
+.page img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.page figcaption,
+.credits {
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+}
+
+/* Text on the left with its picture on the right. */
+.lead {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem;
+  align-items: center;
+}
+
+.section {
+  composes: lead;
+  margin: 5rem 0 2rem;
+  align-items: start;
+}
+
+.section h2 {
+  margin-top: 0;
+}
+
+.jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jump a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.gallery ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem 1.5rem;
+  margin: 1.25rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery img {
+  margin-bottom: 0.625rem;
+}
+
+.gallery br {
+  display: none;
+}
+
+.page table {
+  display: table;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+
+.page tr {
+  border: 0;
+  background: none;
+}
+
+.page th,
+.page td {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.page th {
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  font-weight: 400;
+}
+
+/* Commands wrap, and every block shows its Copy button without a hover. */
+.page :global(.theme-code-block) {
+  box-shadow: none;
+}
+
+.page :global(.theme-code-block.language-bash) code {
+  padding-right: 7rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A block with a file name has the button beside the name. */
+.page :global(.theme-code-block) > div:first-child:not(:last-child) {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  padding-block: 0;
+  border-color: var(--hairline);
+  color: var(--ink-muted);
+  font-family: var(--font-code);
+  font-weight: 400;
+}
+
+.page :global(.theme-code-block) > div:first-child + div > div:last-child {
+  top: -3.25rem;
+}
+
+.page button[title='Copy'] {
+  min-width: 4.75rem;
+  min-height: 2.75rem;
+  justify-content: center;
+  padding: 0 0.875rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0;
+  color: var(--ink);
+  font: 500 var(--text-fine) / 1 var(--font-sans);
+  opacity: 1;
+}
+
+.page button[title='Copy']:hover {
+  color: var(--link);
+}
+
+.page button[title='Copy'] > span {
+  display: none;
+}
+
+.page button[title='Copy']::after {
+  content: 'Copy';
+}
+
+.page button[title='Copy'][aria-label='Copied']::after {
+  content: 'Copied';
+}
+
+.diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  margin: 1.75rem 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.diagram li {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.75rem;
+}
+
+/* The arrow from one step to the next. */
+.diagram li + li::before {
+  position: absolute;
+  top: 50%;
+  left: -1.8rem;
+  width: 18px;
+  height: 14px;
+  background: var(--ink-muted);
+  clip-path: polygon(0 43%, 62% 43%, 62% 0, 100% 50%, 62% 100%, 62% 57%, 0 57%);
+  content: '';
+}
+
+.diagram p {
+  margin: 0;
+}
+
+.diagram pre,
+.diagram svg {
+  width: 100%;
+  min-height: 11rem;
+  margin: 0;
+  border-radius: var(--radius);
+}
+
+.diagram pre {
+  padding: 1.25rem;
+  background: var(--tile);
+  color: var(--code-text);
+  font-size: var(--text-code);
+  line-height: 1.5;
+}
+
+.diagram svg {
+  height: 100%;
+  background: #0c0f20;
+}
+
+/* On the dark theme the map's color is the page's color. */
+:global([data-theme='dark']) .diagram svg {
+  background: var(--tile);
+}
+
+.diagram circle {
+  fill: #ffb357;
+  fill-opacity: 0.63;
+}
+
+.diagram text {
+  fill: #e8ecf6;
+  font: 15px var(--font-sans);
+  text-anchor: middle;
+}
+
+.next ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next li {
+  color: var(--ink-muted);
+}
+
+.next a {
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .page {
+    --ifm-pre-padding: 1rem;
+  }
+
+  .page table {
+    table-layout: fixed;
+  }
+
+  .page td code {
+    font-size: var(--text-fine);
+  }
+
+  /* In a table of three columns, the first cell gets a line of its own. */
+  .page tr:has(:nth-child(3)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .page tr:has(:nth-child(3)) > * {
+    padding-block: 0 0.625rem;
+    border: 0;
+  }
+
+  .page tr:has(:nth-child(3)) > :first-child {
+    grid-column: 1 / -1;
+    padding-block: 0.625rem 0;
+  }
+
+  .page h2 {
+    margin-top: 4rem;
+  }
+
+  .lead,
+  .next ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .section {
+    margin: 4rem 0 1.5rem;
+  }
+
+  .section h2 {
+    margin-top: 0;
+  }
+
+  .gallery ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+  }
+
+  .diagram {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diagram pre {
+    min-height: 0;
+  }
+
+  .diagram li + li::before {
+    top: -1.65rem;
+    left: 1.25rem;
+    transform: rotate(90deg);
+  }
+}

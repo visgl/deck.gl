@@ -4,7 +4,7 @@
 
 import {afterEach, expect, test, vi} from 'vitest';
 import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
-import {Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
+import {_Tileset2D as Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
 import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';
 import type {TileIndex} from '@deck.gl/geo-layers/tileset-2d/types';
 import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';

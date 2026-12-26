@@ -6,14 +6,14 @@ import type {ShaderModule} from '@luma.gl/shaders';
 
 const uniformBlockWGSL = /* wgsl */ `\
 struct TextBackgroundUniforms {
-  billboard: f32,
+  billboard: i32,
   sizeScale: f32,
   sizeMinPixels: f32,
   sizeMaxPixels: f32,
   borderRadius: vec4<f32>,
   padding: vec4<f32>,
   sizeUnits: i32,
-  stroked: f32,
+  stroked: i32,
 };
 
 @group(0) @binding(auto) var<uniform> textBackground: TextBackgroundUniforms;
@@ -49,13 +49,13 @@ export const textBackgroundUniforms = {
   vs: uniformBlock,
   fs: uniformBlock,
   uniformTypes: {
-    billboard: 'f32',
+    billboard: 'i32',
     sizeScale: 'f32',
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
     borderRadius: 'vec4<f32>',
     padding: 'vec4<f32>',
     sizeUnits: 'i32',
-    stroked: 'f32'
+    stroked: 'i32'
   }
 } as const satisfies ShaderModule<TextBackgroundProps>;

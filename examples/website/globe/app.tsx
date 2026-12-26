@@ -3,27 +3,26 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {useState, useMemo, useCallback} from 'react';
+import {useState, useCallback} from 'react';
 
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {GlobeView, LightingEffect} from '@deck.gl/react/core';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
+import {_TimelineWidget as TimelineWidget} from '@deck.gl/react/widgets';
+import '@deck.gl/widgets/stylesheet.css';
+import './timeline.css';
 import type {Device} from '@luma.gl/core';
-import {
-  _GlobeView as GlobeView,
-  LightingEffect,
-  AmbientLight,
-  _SunLight as SunLight
-} from '@deck.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {AmbientLight, _SunLight as SunLight} from '@deck.gl/core';
 
 import {SphereGeometry} from '@luma.gl/engine';
 import {load} from '@loaders.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 
-import AnimatedArcLayer from './animated-arc-group-layer';
-import RangeInput from './range-input';
+import DeckAnimatedArcGroupLayer from './animated-arc-group-layer';
+import DeckGlobeGlowLayer from './globe-glow-layer';
 import type {GlobeViewState} from '@deck.gl/core';
 
 // Data source
@@ -32,24 +31,42 @@ const DATA_URL = 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/ex
 const INITIAL_VIEW_STATE: GlobeViewState = {
   longitude: 0,
   latitude: 20,
-  zoom: 0
+  // Fit the globe in the window, with room for the flights above it
+  zoom:
+    typeof window !== 'undefined'
+      ? Math.log2(Math.min(window.innerWidth, window.innerHeight * 0.6) / 160)
+      : 1.3
 };
 
 const TIME_WINDOW = 900; // 15 minutes
 const EARTH_RADIUS_METERS = 6.3e6;
 const SEC_PER_DAY = 60 * 60 * 24;
+/** Start at noon UTC, when it is day in Africa and Europe. */
+const INITIAL_TIME = SEC_PER_DAY / 2;
 
 const ambientLight = new AmbientLight({
   color: [255, 255, 255],
-  intensity: 0.5
+  intensity: 1
 });
 const sunLight = new SunLight({
   color: [255, 255, 255],
   intensity: 2.0,
   timestamp: 0
 });
-// create lighting effect with light sources
-const lightingEffect = new LightingEffect({ambientLight, sunLight});
+
+/** Sphere that the land and flights are drawn on. */
+const EARTH_MESH = new SphereGeometry({radius: EARTH_RADIUS_METERS, nlat: 90, nlong: 180});
+
+/** Shades the ocean from day to night, without a highlight below the sun. */
+const OCEAN_MATERIAL = {
+  ambient: 0.35,
+  diffuse: 0.6,
+  specularColor: [0, 0, 0] as [number, number, number]
+};
+
+/** JSX components for the example's custom layers. */
+const AnimatedArcGroupLayer = createLayerComponent(DeckAnimatedArcGroupLayer);
+const GlobeGlowLayer = createLayerComponent(DeckGlobeGlowLayer);
 
 type Flight = {
   // Departure
@@ -71,88 +88,84 @@ type DailyFlights = {
 };
 
 export default function App({device, data}: {device?: Device; data?: DailyFlights[]}) {
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(INITIAL_TIME);
 
   const timeRange: [number, number] = [currentTime, currentTime + TIME_WINDOW];
 
-  const formatLabel = useCallback((t: number) => getDate(data, t).toUTCString(), [data]);
+  const formatLabel = useCallback((t: number) => formatTime(getDate(data, t)), [data]);
 
   if (data) {
     sunLight.timestamp = getDate(data, currentTime);
   }
 
-  const backgroundLayers = useMemo(
-    () => [
-      new SimpleMeshLayer({
-        id: 'earth-sphere',
-        data: [0],
-        mesh: new SphereGeometry({radius: EARTH_RADIUS_METERS, nlat: 18, nlong: 36}),
-        coordinateSystem: 'cartesian',
-        getPosition: [0, 0, 0],
-        getColor: [255, 255, 255]
-      }),
-      new GeoJsonLayer({
-        id: 'earth-land',
-        data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson',
-        // Styles
-        stroked: false,
-        filled: true,
-        opacity: 0.1,
-        getFillColor: [30, 80, 120]
-      })
-    ],
-    []
-  );
-
-  const dataLayers =
-    data &&
-    data.map(
-      ({date, flights}) =>
-        new AnimatedArcLayer<Flight>({
-          id: `flights-${date}`,
-          data: flights,
-          getSourcePosition: d => [d.lon1, d.lat1, d.alt1],
-          getTargetPosition: d => [d.lon2, d.lat2, d.alt2],
-          getSourceTimestamp: d => d.time1,
-          getTargetTimestamp: d => d.time2,
-          getHeight: 0.5,
-          getWidth: 1,
-          timeRange,
-          getSourceColor: [255, 0, 128],
-          getTargetColor: [0, 128, 255],
-          parameters: {cullMode: 'none'}
-        })
-    );
-
   return (
-    <>
-      <DeckGL
-        device={device}
-        views={new GlobeView()}
-        initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        effects={[lightingEffect]}
-        layers={[backgroundLayers, dataLayers]}
+    <DeckGL device={device} initialViewState={INITIAL_VIEW_STATE} controller={true}>
+      {/* Subdivide large land polygons so that they follow the globe */}
+      <GlobeView resolution={36} />
+      <LightingEffect ambientLight={ambientLight} sunLight={sunLight} />
+      <SimpleMeshLayer
+        id="earth-sphere"
+        data={[0]}
+        mesh={EARTH_MESH}
+        coordinateSystem="cartesian"
+        getPosition={[0, 0, 0]}
+        getColor={[36, 46, 92]}
+        material={OCEAN_MATERIAL}
       />
+      <GeoJsonLayer
+        id="earth-land"
+        data="https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson"
+        // Styles
+        stroked={false}
+        filled={true}
+        opacity={0.5}
+        getFillColor={[58, 84, 170]}
+      />
+      <GlobeGlowLayer id="globe-glow" />
+      {data?.map(({date, flights}) => (
+        <AnimatedArcGroupLayer<Flight>
+          key={date}
+          id={`flights-${date}`}
+          data={flights}
+          getSourcePosition={d => [d.lon1, d.lat1, d.alt1]}
+          getTargetPosition={d => [d.lon2, d.lat2, d.alt2]}
+          getSourceTimestamp={d => d.time1}
+          getTargetTimestamp={d => d.time2}
+          getHeight={0.5}
+          getWidth={1}
+          timeRange={timeRange}
+          getSourceColor={[255, 40, 140]}
+          getTargetColor={[70, 222, 214]}
+          parameters={{cullMode: 'none'}}
+        />
+      ))}
       {data && (
-        <RangeInput
-          min={0}
-          max={data.length * SEC_PER_DAY}
-          value={currentTime}
-          animationSpeed={TIME_WINDOW * 0.2}
+        <TimelineWidget
+          timeRange={[0, data.length * SEC_PER_DAY]}
+          initialTime={INITIAL_TIME}
+          step={TIME_WINDOW * 0.2}
+          playInterval={16}
+          loop
           formatLabel={formatLabel}
-          onChange={setCurrentTime}
+          onTimeChange={setCurrentTime}
+          className="globe-timeline"
         />
       )}
-    </>
+    </DeckGL>
   );
 }
 
 function getDate(data: DailyFlights[], t: number) {
   const index = Math.min(data.length - 1, Math.floor(t / SEC_PER_DAY));
   const date = data[index].date;
-  const timestamp = new Date(`${date}T00:00:00Z`).getTime() + (t % SEC_PER_DAY) * 1000;
+  const timestamp = new Date(`${date}T00:00:00Z`).getTime() + (t - index * SEC_PER_DAY) * 1000;
   return new Date(timestamp);
+}
+
+/** Formats a date for the timeline, e.g. "11 Feb, 12:00 UTC". */
+function formatTime(date: Date): string {
+  const day = date.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'});
+  return `${day}, ${date.toISOString().slice(11, 16)} UTC`;
 }
 
 export async function renderToDOM(container: HTMLDivElement) {

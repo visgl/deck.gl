@@ -29,6 +29,9 @@ class TextDemo extends Component {
   /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** This demo's map does not rotate. */
+  static mapTip = null;
+
   /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
     return (
@@ -48,6 +51,27 @@ class TextDemo extends Component {
         </div>
       </div>
     );
+  }
+
+  /** Disable collision filtering on WebGPU while preserving the WebGL setting. */
+  componentDidMount() {
+    // CollisionFilterExtension has not been ported to WebGPU yet. Switching devices remounts the
+    // demo, so this runs once per device.
+    const {device, params, useParam} = this.props;
+    const isWebGPU = device?.type === 'webgpu';
+    if (isWebGPU !== Boolean(params.noOverlap.disabled)) {
+      useParam({
+        noOverlap: isWebGPU
+          ? {
+              ...TextDemo.parameters.noOverlap,
+              displayName: 'Prevent overlap (WebGL only)',
+              value: false,
+              disabled: true,
+              webglValue: params.noOverlap.value
+            }
+          : {...TextDemo.parameters.noOverlap, value: params.noOverlap.webglValue}
+      });
+    }
   }
 
   /** Renders the demo with the current controls and data. */

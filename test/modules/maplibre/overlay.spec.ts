@@ -3,10 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {FlyToInterpolator} from '@deck.gl/core';
+import {BrushingExtension} from '@deck.gl/extensions';
 import {BitmapLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {device} from '@deck.gl/test-utils';
 import {addMetersToLngLat} from '@math.gl/geospatial/web-mercator';
+// The MapLibre versions under test. README.md in this folder says why each is here.
 import {
   Map as MapLibreV4Map,
   addProtocol as addProtocolV4,
@@ -24,6 +26,11 @@ import {
   addProtocol as addProtocolV6,
   removeProtocol as removeProtocolV6
 } from 'maplibre-gl-v6';
+import {
+  Map as MapLibreV622Map,
+  addProtocol as addProtocolV622,
+  removeProtocol as removeProtocolV622
+} from 'maplibre-gl-v6-22';
 import {test, expect, vi} from 'vitest';
 import 'maplibre-gl-v5/dist/maplibre-gl.css';
 
@@ -142,7 +149,8 @@ function readColorCentroids(map: MapLibreMap): Promise<({x: number; y: number} |
   });
 }
 
-// Aliases in modules/maplibre/package.json pin the earliest supported release of each major.
+// Aliases in modules/maplibre/package.json pin the earliest supported release of each major, and
+// 6.22.0, whose globe camera targets the terrain at every zoom.
 // Add an alias, import, and entry here when supporting a new major.
 const MAPLIBRE_VERSIONS = [
   {
@@ -162,6 +170,12 @@ const MAPLIBRE_VERSIONS = [
     MapClass: MapLibreV6Map,
     addProtocol: addProtocolV6,
     removeProtocol: removeProtocolV6
+  },
+  {
+    version: '6.22.0',
+    MapClass: MapLibreV622Map,
+    addProtocol: addProtocolV622,
+    removeProtocol: removeProtocolV622
   }
 ];
 
@@ -313,7 +327,8 @@ test('MapLibreOverlay moves the map to the view state the app returns', () => {
 test('MapLibreOverlay targets the terrain elevation like the MapLibre camera', () => {
   const TEST_CASES = [
     {projection: 'mercator', zoom: 10, position: [0, 0, 125]},
-    // MapLibre's globe camera targets sea level, it transitions to Web Mercator from zoom 11 to 12
+    // The mock map has no version, so it follows MapLibre before 6.22: the globe camera targets
+    // sea level and transitions to Web Mercator from zoom 11 to 12
     {projection: 'globe', zoom: 10, position: [0, 0, 0]},
     {projection: 'globe', zoom: 11.5, position: [0, 0, 62.5]},
     {projection: 'globe', zoom: 12, position: [0, 0, 125]},
@@ -364,7 +379,8 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
         const overlay = new MapLibreOverlay({
           interleaved,
           device: interleaved ? undefined : device,
-          onAfterRender: ({gl}) => {
+          onAfterRender: ({device: renderDevice}) => {
+            const gl = renderDevice?.handle as WebGL2RenderingContext | undefined;
             if (!gl || interleaved) {
               return;
             }
@@ -791,6 +807,81 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {
         map.remove();
         container.remove();
         URL.revokeObjectURL(demTileURL);
+      }
+    }
+  );
+}
+
+for (const interleaved of [false, true]) {
+  webglTest(
+    `MapLibreOverlay redraws brushing layers when the map pointer moves, interleaved: ${interleaved}`,
+    async () => {
+      const container = document.createElement('div');
+      Object.assign(container.style, {width: '400px', height: '300px'});
+      document.body.append(container);
+      const map = new MapLibreV6Map({
+        container,
+        style: {version: 8, sources: {}, layers: []},
+        center: [-122.45, 37.78],
+        zoom: 14,
+        attributionControl: false
+      });
+      try {
+        await new Promise<void>(resolve => map.once('load', () => resolve()));
+        const overlay = new MapLibreOverlay({
+          interleaved,
+          layers: [
+            new ScatterplotLayer({
+              id: 'brushing',
+              data: [{position: [-122.45, 37.78]}],
+              extensions: [new BrushingExtension()]
+            })
+          ]
+        });
+        map.addControl(overlay);
+        map.triggerRepaint();
+        const deck = overlay._deck!;
+        // @ts-expect-error layerManager is protected
+        await waitForRender(() => deck.isInitialized && deck.layerManager.getLayers().length === 1);
+
+        // Overlaid: the map has the pointer and the overlay forwards its events.
+        // Interleaved: deck.gl listens on the map's canvas.
+        const movePointer = (type: 'move' | 'leave') => {
+          if (interleaved) {
+            const {left, top} = map.getCanvas().getBoundingClientRect();
+            map.getCanvas().dispatchEvent(
+              new MouseEvent(`mouse${type}`, {
+                clientX: left + 200,
+                clientY: top + 150,
+                bubbles: true
+              })
+            );
+          } else {
+            const mapEventType = type === 'move' ? 'mousemove' : 'mouseout';
+            map.fire(mapEventType, {
+              point: {x: 200, y: 150},
+              originalEvent: new MouseEvent(mapEventType)
+            });
+          }
+        };
+
+        for (const type of ['move', 'leave'] as const) {
+          deck.needsRedraw({clearRedrawFlags: true});
+          movePointer(type);
+          expect(deck.needsRedraw(), type).toBeTruthy();
+        }
+
+        if (interleaved) {
+          // The interleaved Deck draws in the map's frame, so the redraw has to reach the map
+          const triggerRepaint = vi.spyOn(map, 'triggerRepaint');
+          movePointer('move');
+          await expect.poll(() => triggerRepaint.mock.calls.length).toBeGreaterThan(0);
+        }
+
+        map.removeControl(overlay);
+      } finally {
+        map.remove();
+        container.remove();
       }
     }
   );

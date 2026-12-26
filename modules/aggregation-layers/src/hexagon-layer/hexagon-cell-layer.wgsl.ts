@@ -61,7 +61,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   geometry.position = vec4<f32>(commonPosition, 0.0, 1.0);
   geometry.normal = project_normal(attributes.normals);
 
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     var elevation = interpolate(
       attributes.instanceElevationValues,
       hexagon.elevationDomain.xy,
@@ -73,7 +73,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   output.position = project_common_position_to_clipspace(geometry.position);
   var colorValue = sampleColorRange(attributes.instanceColorValues, hexagon.colorDomain.xy);
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     colorValue = vec4<f32>(
       lighting_getLightColor2(
         colorValue.rgb,
@@ -94,7 +94,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(varyings.pickingColor, 1.0);
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
   }
 
   var color = varyings.color;
