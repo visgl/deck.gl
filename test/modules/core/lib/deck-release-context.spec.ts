@@ -42,6 +42,49 @@ function attachCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
+/** Makes the browser drop the context without going through luma.gl. */
+function loseContext(gl: WebGL2RenderingContext): void {
+  gl.getExtension('WEBGL_lose_context')!.loseContext();
+}
+
+test.each(['its own canvas', 'an app canvas'])(
+  'Deck#onError is called once when the context of %s is lost',
+  async canvasOwner => {
+    const canvas = canvasOwner === 'an app canvas' ? attachCanvas() : undefined;
+    const errors: Error[] = [];
+    const deck = await createDeck({canvas, onError: error => errors.push(error)});
+
+    try {
+      loseContext(getContext(deck));
+      await nextTask();
+      deck.redraw('test');
+      await nextTask();
+
+      expect(errors.map(error => error.message)).toEqual([
+        expect.stringMatching(/^GPU device is lost: ./)
+      ]);
+    } finally {
+      deck.finalize();
+      canvas?.remove();
+    }
+  }
+);
+
+test('Deck#onError is not called when the context is lost after finalize', async () => {
+  const canvas = attachCanvas();
+  const errors: Error[] = [];
+  const deck = await createDeck({canvas, onError: error => errors.push(error)});
+  const gl = getContext(deck);
+
+  deck.finalize();
+  loseContext(gl);
+  await nextTask();
+  canvas.remove();
+
+  expect(gl.isContextLost()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('Deck#finalize releases the context of a canvas Deck created', async () => {
   const deck = await createDeck();
   const gl = getContext(deck);

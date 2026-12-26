@@ -633,6 +633,8 @@ Receives arguments:
 * `error` ([Error](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error))
 * `layer` (Layer?) - the layer where the error is originated, if applicable
 
+Also called once if the browser takes away the device that Deck created, for example after sleep mode or when too many tabs use the GPU. The canvas then stays blank. To recover, call [`finalize`](#finalize) and create a new `Deck` with new layers on a new canvas. To tell this case from other errors, keep the `device` passed to [`onDeviceInitialized`](#ondeviceinitialized) and check `device.isLost`.
+
 
 #### `_onMetrics` (Function) {#_onmetrics}
 
