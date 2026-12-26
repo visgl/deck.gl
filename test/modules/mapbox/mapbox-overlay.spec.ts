@@ -801,6 +801,269 @@ webglTest('MapboxOverlay#interleaved', async () => {
   await renderPromise;
 });
 
+/** Records the viewports and rendered layers of each widget redraw */
+class RedrawLogWidget extends Widget {
+  className = 'deck-redraw-log-widget';
+  placement = 'top-left' as const;
+  redraws: {viewportIds: string[]; layerIds: string[]}[] = [];
+
+  onRenderHTML(): void {}
+
+  onRedraw({viewports, renderedLayers}: Parameters<Widget['onRedraw']>[0]): void {
+    this.redraws.push({
+      viewportIds: viewports.map(viewport => viewport.id),
+      layerIds: viewports
+        .flatMap(viewport => [...(renderedLayers?.get(viewport) ?? [])].map(layer => layer.id))
+        .sort()
+    });
+  }
+}
+
+webglTest('MapboxOverlay#interleaved redraws widgets once per frame', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    layers: [
+      new ScatterplotLayer({id: 'below-water', beforeId: 'water', data, getPosition: d => d}),
+      new ScatterplotLayer({id: 'top', data, getPosition: d => d})
+    ],
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+    widget.redraws.length = 0;
+
+    // One map frame draws each layer group in its own screen pass
+    map._render();
+    expect(widget.redraws, 'one widget redraw with both layer groups').toEqual([
+      {viewportIds: ['mapbox'], layerIds: ['below-water', 'top']}
+    ]);
+
+    // Removing the last layer leaves no pass to draw, but widgets still get the empty frame
+    overlay.setProps({layers: []});
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'one widget redraw without layers').toEqual([
+      {viewportIds: ['mapbox'], layerIds: []}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
+webglTest('MapboxOverlay#interleaved merges a second view into the widget redraw', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    views: [new MapView({id: 'minimap', x: '75%', y: '75%', width: '25%', height: '25%'})],
+    layers: [
+      new ScatterplotLayer({id: 'a', data, getPosition: d => d}),
+      new ScatterplotLayer({id: 'b', data, getPosition: d => d})
+    ],
+    // `a` is drawn by its layer group pass, `b` by the extra pass for the minimap
+    layerFilter: ({layer, viewport}) => (viewport.id === 'minimap') === (layer.id === 'b'),
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+    widget.redraws.length = 0;
+
+    map._render();
+    expect(widget.redraws, 'one widget redraw with both views').toEqual([
+      {viewportIds: ['mapbox', 'minimap'], layerIds: ['a', 'b']}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
+webglTest('MapboxOverlay#interleaved drops widget passes of an aborted frame', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const belowWater = new ScatterplotLayer({
+    id: 'below-water',
+    beforeId: 'water',
+    data,
+    getPosition: d => d
+  });
+  const top = new ScatterplotLayer({id: 'top', data, getPosition: d => d});
+  let abortAtTop = false;
+  let topFilterCalls = 0;
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    layers: [belowWater, top],
+    // Each group pass filters every layer, so the second call for `top` is in the `top` group
+    layerFilter: ({layer}) => {
+      if (abortAtTop && layer.id === 'top' && ++topFilterCalls === 2) {
+        throw new Error('abort frame');
+      }
+      return true;
+    },
+    widgets: [widget]
+  });
+
+  /** Draws `below-water`, then throws in the `top` group so the map never fires `render` */
+  const renderAbortedFrame = () => {
+    abortAtTop = true;
+    topFilterCalls = 0;
+    expect(() => map.style.render()).toThrow('abort frame');
+    abortAtTop = false;
+  };
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+
+    renderAbortedFrame();
+    overlay.setProps({layers: [top]});
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'next frame without the aborted pass').toEqual([
+      {viewportIds: ['mapbox'], layerIds: ['top']}
+    ]);
+
+    overlay.setProps({layers: [belowWater, top]});
+    map._render();
+    renderAbortedFrame();
+    overlay.setProps({layers: []});
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'empty frame without the aborted pass').toEqual([
+      {viewportIds: ['mapbox'], layerIds: []}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
+webglTest('MapboxOverlay#interleaved drops an aborted frame with a second view', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  let abortAtTop = false;
+  let topFilterCalls = 0;
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    // Fixed size: the mock map's Deck can be 1 x 1, where a relative minimap is empty
+    views: [new MapView({id: 'minimap', width: 1, height: 1})],
+    layers: [
+      new ScatterplotLayer({id: 'below-water', beforeId: 'water', data, getPosition: d => d}),
+      new ScatterplotLayer({id: 'top', data, getPosition: d => d})
+    ],
+    // Each group pass filters every layer, so the second call for `top` is in the `top` group
+    layerFilter: ({layer, viewport}) => {
+      if (abortAtTop && layer.id === 'top' && ++topFilterCalls === 2) {
+        throw new Error('abort frame');
+      }
+      return viewport.id !== 'minimap';
+    },
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+
+    // `below-water` draws, then the `top` group throws so the map never fires `render`
+    abortAtTop = true;
+    expect(() => map.style.render()).toThrow('abort frame');
+    abortAtTop = false;
+
+    // Without layer groups, the next frame draws only the pass for both views
+    overlay.setProps({layers: []});
+    // Apply the layers now; waiting for Deck's frame would let the map render in between
+    map.__deck.layerManager.updateLayers();
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'second view pass without the aborted pass').toEqual([
+      {viewportIds: ['mapbox', 'minimap'], layerIds: []}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
+webglTest('MapboxOverlay#interleaved drops a frame whose second view pass throws', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const belowWater = new ScatterplotLayer({
+    id: 'below-water',
+    beforeId: 'water',
+    data,
+    getPosition: d => d
+  });
+  const top = new ScatterplotLayer({id: 'top', data, getPosition: d => d});
+  let abortAtMinimap = false;
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    // Fixed size: the mock map's Deck can be 1 x 1, where a relative minimap is empty
+    views: [new MapView({id: 'minimap', width: 1, height: 1})],
+    layers: [belowWater, top],
+    layerFilter: ({viewport}) => {
+      if (abortAtMinimap && viewport.id === 'minimap') {
+        throw new Error('abort frame');
+      }
+      return viewport.id !== 'minimap';
+    },
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+
+    // Both layer groups draw, then the pass for the minimap throws at the end of the frame
+    abortAtMinimap = true;
+    expect(() => map._render()).toThrow('abort frame');
+    abortAtMinimap = false;
+
+    overlay.setProps({layers: [top]});
+    // Apply the layers now; waiting for Deck's frame would let the map render in between
+    map.__deck.layerManager.updateLayers();
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'next frame without the removed layer').toEqual([
+      {viewportIds: ['mapbox', 'minimap'], layerIds: ['top']}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
 test('MapboxOverlay#interleaved drops useDevicePixels', () => {
   // The base map owns the drawing buffer size in interleaved mode, so useDevicePixels cannot apply
   const interleaved = new MapboxOverlay({interleaved: true, useDevicePixels: 1.5});
