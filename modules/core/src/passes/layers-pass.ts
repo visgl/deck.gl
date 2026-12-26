@@ -700,21 +700,31 @@ function getGLViewport(
 
   // Default framebuffer is used when writing to canvas
   const [, drawingBufferHeight] = canvasContext.getDrawingBufferSize();
-  const height = framebuffer ? framebuffer.height : drawingBufferHeight;
+  const targetHeight = framebuffer ? framebuffer.height : drawingBufferHeight;
 
   // Viewports are in top-left CSS coordinates. WebGPU framebuffers also have a top-left origin,
   // WebGL framebuffers have a bottom-left origin.
-  const dimensions = viewport;
-  const y =
-    device.type === 'webgpu'
-      ? dimensions.y * pixelRatio
-      : height - (dimensions.y + dimensions.height) * pixelRatio;
-  return [
-    dimensions.x * pixelRatio,
-    y,
-    dimensions.width * pixelRatio,
-    dimensions.height * pixelRatio
-  ];
+  const x = viewport.x * pixelRatio;
+  let y = viewport.y * pixelRatio;
+  let width = viewport.width * pixelRatio;
+  let height = viewport.height * pixelRatio;
+  if (device.type !== 'webgpu') {
+    y = targetHeight - (viewport.y + viewport.height) * pixelRatio;
+  } else if (framebuffer) {
+    width = trimPartialPixel(x, width, framebuffer.width);
+    height = trimPartialPixel(y, height, framebuffer.height);
+  }
+  return [x, y, width, height];
+}
+
+/**
+ * Removes the part of a pixel by which a viewport extends past its framebuffer. A framebuffer at a
+ * lower resolution has a rounded size, for example 50 pixels for a viewport of 50.5 pixels. WebGL
+ * drops the fraction. WebGPU draws with it, so the content does not align with the texture.
+ */
+function trimPartialPixel(start: number, size: number, framebufferSize: number): number {
+  const overflow = start + size - framebufferSize;
+  return overflow > 0 && overflow < 1 ? size - overflow : size;
 }
 
 function mergeModuleParameters(

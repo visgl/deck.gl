@@ -4,7 +4,7 @@
 
 import {Device, Framebuffer, Texture} from '@luma.gl/core';
 import {equals} from '@math.gl/core/matrix';
-import {_deepEqual as deepEqual} from '@deck.gl/core';
+import {_deepEqual as deepEqual, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
 import type {Effect, EffectContext, Layer, PreRenderOptions, Viewport} from '@deck.gl/core';
 import CollisionFilterPass from './collision-filter-pass';
 import {MaskPreRenderStats} from '../mask/mask-effect';
@@ -22,6 +22,46 @@ type RenderInfo = {
   layerBounds: ([number[], number[]] | null)[];
   allLayersLoaded: boolean;
 };
+
+/**
+ * Returns the clip-space offset that puts the common-space origin on a texel center of the
+ * collision map. Objects are drawn into the map, and tested against it, with this offset. A pan by
+ * part of a texel then gives the same map, shifted by whole texels, so the visibility of partly
+ * covered objects does not change while the view moves. The result depends only on the viewport
+ * and the map size. GlobeView uses no offset.
+ *
+ * This holds for views without pitch. In a pitched view, a pan moves points at other depths by a
+ * different distance on screen, so their visibility can still change.
+ */
+export function getCollisionGridOffset(
+  viewport: Viewport | undefined,
+  collisionFBO: {width: number; height: number} | undefined
+): [number, number] {
+  // On a globe a pan turns the sphere, so a fixed offset cannot follow the world
+  if (!viewport || !collisionFBO || viewport instanceof GlobeViewport) {
+    return [0, 0];
+  }
+  // The common-space origin [0, 0, 0, 1] in screen pixels is the last column of the matrix
+  const m = viewport.pixelProjectionMatrix;
+  const w = m[15];
+  if (!(w > 0)) {
+    // The origin is behind the camera
+    return [0, 0];
+  }
+  const {width, height} = viewport;
+  // The position in texels, with y down as in screen pixels
+  const texelX = ((m[12] / w) * collisionFBO.width) / width;
+  const texelY = ((m[13] / w) * collisionFBO.height) / height;
+  if (!Number.isFinite(texelX) || !Number.isFinite(texelY)) {
+    return [0, 0];
+  }
+  // Use a texel center: points on whole pixels then stay away from the texel edges, where
+  // nearest sampling is not stable.
+  return [
+    ((Math.round(texelX - 0.5) + 0.5 - texelX) * 2) / collisionFBO.width,
+    (-(Math.round(texelY - 0.5) + 0.5 - texelY) * 2) / collisionFBO.height
+  ];
+}
 
 export default class CollisionFilterEffect implements Effect {
   id = 'collision-filter-effect';
@@ -91,9 +131,10 @@ export default class CollisionFilterEffect implements Effect {
       const renderInfo = channels[collisionGroup];
       const [width, height] = device.canvasContext!.getDrawingBufferSize();
       const {width: oldWidth, height: oldHeight} = collisionFBO;
+      // Textures have whole sizes, and the grid offset needs the exact number of texels
       collisionFBO.resize({
-        width: width / DOWNSCALE,
-        height: height / DOWNSCALE
+        width: Math.max(1, Math.floor(width / DOWNSCALE)),
+        height: Math.max(1, Math.floor(height / DOWNSCALE))
       });
       // Resizing clears the collision map, so it must be redrawn
       const sizeChanged = collisionFBO.width !== oldWidth || collisionFBO.height !== oldHeight;
@@ -166,6 +207,7 @@ export default class CollisionFilterEffect implements Effect {
         shaderModuleProps: {
           collision: {
             enabled: true,
+            gridOffset: getCollisionGridOffset(viewport, collisionFBO),
             // To avoid feedback loop forming between Framebuffer and active Texture.
             dummyCollisionMap: this.dummyCollisionMap
           },
@@ -230,6 +272,7 @@ export default class CollisionFilterEffect implements Effect {
     return {
       collision: {
         enabled,
+        gridOffset: getCollisionGridOffset(layer.context?.viewport, collisionFBO),
         collisionFBO,
         dummyCollisionMap: dummyCollisionMap!
       }

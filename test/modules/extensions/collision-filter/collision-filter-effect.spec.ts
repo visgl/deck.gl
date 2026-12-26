@@ -3,12 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {MapView, LayerManager} from 'deck.gl';
+import {MapView, OrthographicView, LayerManager} from 'deck.gl';
 
 import {SolidPolygonLayer} from '@deck.gl/layers';
 import {CollisionFilterExtension} from '@deck.gl/extensions';
 import MaskEffect from '@deck.gl/extensions/mask/mask-effect';
-import CollisionFilterEffect from '@deck.gl/extensions/collision-filter/collision-filter-effect';
+import CollisionFilterEffect, {
+  getCollisionGridOffset
+} from '@deck.gl/extensions/collision-filter/collision-filter-effect';
 import * as FIXTURES from 'deck.gl-test/data';
 import {device} from '@deck.gl/test-utils/vitest';
 
@@ -209,14 +211,14 @@ test('CollisionFilterEffect#render', () => {
   const [width, height] = device.canvasContext!.getDrawingBufferSize();
   const sizeSpy = vi
     .spyOn(device.canvasContext!, 'getDrawingBufferSize')
-    .mockReturnValue([width * 2, height * 2]);
+    .mockReturnValue([width * 4, height * 4]);
   preRenderWithLayers([TEST_LAYER], 'canvas resized', {viewports: [testViewport2]});
   expect(spy, 'Should render when canvas size changes').toHaveBeenCalledTimes(6);
   const collisionFBO = collisionFilterEffect.collisionFBOs['COLLISION_GROUP'];
   expect(
     [collisionFBO.width, collisionFBO.height],
     'Collision FBO is sized from the drawing buffer'
-  ).toEqual([width, height]);
+  ).toEqual([width * 2, height * 2]);
 
   preRenderWithLayers([TEST_LAYER], 'canvas size unchanged', {viewports: [testViewport2]});
   expect(spy, 'Should not render when canvas size is unchanged').toHaveBeenCalledTimes(6);
@@ -224,6 +226,158 @@ test('CollisionFilterEffect#render', () => {
 
   collisionFilterEffect.cleanup();
   layerManager.finalize();
+});
+
+/** Returns the fraction of `value` in [0, 1). */
+function fract(value: number): number {
+  return value - Math.floor(value);
+}
+
+/**
+ * Returns the texel position of the world origin, after the grid offset, in a collision map of
+ * `mapWidth` x `mapHeight`. The x and y parts must be texel centers (fraction 0.5).
+ */
+function getOriginTexel(viewport, origin: number[], gridOffset: number[], mapWidth, mapHeight) {
+  const [x, y] = viewport.project(origin);
+  return [
+    (x * mapWidth) / viewport.width + (gridOffset[0] * mapWidth) / 2,
+    (y * mapHeight) / viewport.height - (gridOffset[1] * mapHeight) / 2
+  ];
+}
+
+// Two viewports of the same size and zoom must each get their own grid phase, also when they are
+// drawn in turns, and a pan of one viewport must not change the phase of the other.
+test('CollisionFilterEffect#grid phase follows the current viewport only', () => {
+  const mapSize = {width: 50, height: 40};
+  const cases = [
+    {
+      name: 'OrthographicView',
+      origin: [0, 0, 0],
+      make: (target: number[]) =>
+        new OrthographicView().makeViewport({
+          width: 100,
+          height: 80,
+          viewState: {target, zoom: 0}
+        }),
+      a: [0.13, 0.41, 0],
+      b: [20.77, -3.29, 0],
+      // Pan by 0.3 pixels in x and 0.2 pixels in y
+      aPanned: [0.13 - 0.3, 0.41 - 0.2, 0]
+    },
+    {
+      name: 'MapView',
+      // Common-space origin of the Web Mercator projection
+      origin: [-180, 85.0511287798066],
+      make: ([longitude, latitude]: number[]) =>
+        new MapView().makeViewport({
+          width: 100,
+          height: 80,
+          viewState: {longitude, latitude, zoom: 13}
+        }),
+      a: [-122.4001, 37.7801],
+      b: [-122.3907, 37.7713],
+      aPanned: [-122.40011, 37.78012]
+    }
+  ];
+
+  for (const {name, origin, make, a, b, aPanned} of cases) {
+    const viewportA = make(a);
+    const viewportB = make(b);
+    const viewportAPanned = make(aPanned);
+    const offsetA = getCollisionGridOffset(viewportA, mapSize);
+    const offsetB = getCollisionGridOffset(viewportB, mapSize);
+    expect(offsetA, `${name}: views have different phases`).not.toEqual(offsetB);
+
+    for (const [viewport, offset, label] of [
+      [viewportA, offsetA, 'A'],
+      [viewportB, offsetB, 'B'],
+      [viewportAPanned, getCollisionGridOffset(viewportAPanned, mapSize), 'A panned']
+    ] as const) {
+      const texel = getOriginTexel(viewport, origin, offset, mapSize.width, mapSize.height);
+      expect(fract(texel[0]), `${name} ${label}: origin x is on a texel center`).toBeCloseTo(
+        0.5,
+        6
+      );
+      expect(fract(texel[1]), `${name} ${label}: origin y is on a texel center`).toBeCloseTo(
+        0.5,
+        6
+      );
+    }
+
+    // Draw the two views in turns, then pan only view A
+    const effect = new CollisionFilterEffect();
+    effect.setup({device});
+    const layerManager = new LayerManager(device, {viewport: viewportA});
+    layerManager.setLayers([TEST_LAYER]);
+    layerManager.updateLayers();
+    const preRender = viewport =>
+      effect.preRender({
+        layers: layerManager.getLayers(),
+        onViewportActive: layerManager.activateViewport,
+        pass: 'screen',
+        preRenderStats: {},
+        viewports: [viewport]
+      });
+    // The first call creates the collision map, the second draws it
+    preRender(viewportA);
+    const collisionFBO = effect.collisionFBOs['COLLISION_GROUP'];
+    const spy = vi.spyOn(effect.collisionFilterPass, 'renderCollisionMap');
+    const getDrawnOffset = () => spy.mock.lastCall![1].shaderModuleProps.collision.gridOffset;
+    const getLayerOffset = viewport => {
+      layerManager.activateViewport(viewport);
+      return effect.getShaderModuleProps(layerManager.getLayers()[0]).collision.gridOffset;
+    };
+
+    const sequence = [viewportB, viewportA, viewportB, viewportA, viewportAPanned, viewportB];
+    for (const viewport of sequence) {
+      preRender(viewport);
+      const expected = getCollisionGridOffset(viewport, collisionFBO);
+      expect(getDrawnOffset(), `${name}: map is drawn with the phase of its view`).toEqual(
+        expected
+      );
+      expect(getLayerOffset(viewport), `${name}: layer reads with the phase of its view`).toEqual(
+        expected
+      );
+    }
+    expect(spy, `${name}: each view change draws the map`).toHaveBeenCalledTimes(sequence.length);
+    expect(
+      getCollisionGridOffset(viewportB, collisionFBO),
+      `${name}: a pan of view A does not change the phase of view B`
+    ).toEqual(getCollisionGridOffset(make(b), collisionFBO));
+    expect(
+      getCollisionGridOffset(viewportAPanned, collisionFBO),
+      `${name}: the phase of view A follows the pan`
+    ).not.toEqual(getCollisionGridOffset(viewportA, collisionFBO));
+
+    effect.cleanup();
+    layerManager.finalize();
+  }
+});
+
+test('CollisionFilterEffect#collision map has a whole size when the canvas size is odd', () => {
+  const effect = new CollisionFilterEffect();
+  effect.setup({device});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  const size = vi.spyOn(device.canvasContext!, 'getDrawingBufferSize').mockReturnValue([101, 81]);
+  try {
+    layerManager.setLayers([TEST_LAYER]);
+    layerManager.updateLayers();
+    effect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      pass: 'screen',
+      preRenderStats: {},
+      viewports: [testViewport]
+    });
+    const collisionFBO = effect.collisionFBOs['COLLISION_GROUP'];
+    const {texture} = collisionFBO.colorAttachments[0];
+    expect([collisionFBO.width, collisionFBO.height]).toEqual([50, 40]);
+    expect([texture.width, texture.height]).toEqual([50, 40]);
+  } finally {
+    size.mockRestore();
+    effect.cleanup();
+    layerManager.finalize();
+  }
 });
 
 test('CollisionFilterEffect#render ignores the layerFilter of one draw', () => {
