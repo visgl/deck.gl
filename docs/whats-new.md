@@ -2,6 +2,17 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+Release date: TBD
+
+### Projections
+
+- [`PathLayer`](./api-reference/layers/path-layer.md#_geographicclip), [`PolygonLayer`](./api-reference/layers/polygon-layer.md#_geographicclip)
+  and [`SolidPolygonLayer`](./api-reference/layers/solid-polygon-layer.md#_geographicclip) accept
+  `_geographicClip` (experimental). Set it to `true` to clip WGS84 geometry to the seam and latitude
+  band of a custom projection view.
+
 ## deck.gl v10
 
 Release date: December 2026
