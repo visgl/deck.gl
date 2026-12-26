@@ -153,6 +153,11 @@ requires React 19. To move from the previous API, see
 - On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and
   point-cloud tiles, are lit by their local east, north and up.
 
+### Interaction
+
+- [`getCursor`](./api-reference/core/deck.md#getcursor) receives `shiftKey`, `ctrlKey`, `altKey` and
+  `metaKey`, so the cursor can reflect modifier-key interactions such as Shift + drag selection.
+
 ### Layers and extensions
 
 - [`ArcLayer`](./api-reference/layers/arc-layer.md#heightmode) adds `heightMode`. Set it to
