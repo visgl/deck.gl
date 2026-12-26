@@ -2884,9 +2884,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vis.gl/react-mapbox@npm:8.2.0-beta.1":
-  version: 8.2.0-beta.1
-  resolution: "@vis.gl/react-mapbox@npm:8.2.0-beta.1"
+"@vis.gl/react-mapbox@npm:8.2.0":
+  version: 8.2.0
+  resolution: "@vis.gl/react-mapbox@npm:8.2.0"
   dependencies:
     "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
   peerDependencies:
@@ -2896,13 +2896,13 @@ __metadata:
   peerDependenciesMeta:
     mapbox-gl:
       optional: true
-  checksum: 10c0/710563b7ee96ea1f9b7c54697ba97eb6575f96523ce328fc38bc33ee317a5a1de14b6b227d36ee4edec752f23280473081ff0823325fbdb7a1eba67e6b392d97
+  checksum: 10c0/83fd869d96d9f8da8233b6182dbdff5bbc5f97b444fe0f218b4465f3c3765d1732d241107f456d7c84dd0dc762e5ec8d928334507d6902ba9dcd58a69893f272
   languageName: node
   linkType: hard
 
-"@vis.gl/react-maplibre@npm:8.2.0-beta.1":
-  version: 8.2.0-beta.1
-  resolution: "@vis.gl/react-maplibre@npm:8.2.0-beta.1"
+"@vis.gl/react-maplibre@npm:8.2.0":
+  version: 8.2.0
+  resolution: "@vis.gl/react-maplibre@npm:8.2.0"
   dependencies:
     "@maplibre/maplibre-gl-style-spec": "npm:^19.2.1"
     "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
@@ -2913,7 +2913,7 @@ __metadata:
   peerDependenciesMeta:
     maplibre-gl:
       optional: true
-  checksum: 10c0/fceb5ba68eeb8e8318d9b12d46f427ca885f4b10d6db814f675ce9cc4b7b41681ff1c84a9358325b2a052628f47ae45a00bdd5299e09354e8406047d8527068e
+  checksum: 10c0/da98509e9dd849c9e2040a48bd9ea5d86cf9fc17a905081126d4535d983c7b6df50adac34c473489b165b61aedf395de7301ad02cac3aff247ff55ed39a9500a
   languageName: node
   linkType: hard
 
@@ -3232,7 +3232,7 @@ __metadata:
     maplibre-gl: "npm:^5.0.0"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"
-    react-map-gl: "npm:^8.2.0-beta.1"
+    react-map-gl: "npm:^8.2.0"
     typescript: "npm:^4.6.0"
     vite: "npm:^8.4.2"
   languageName: unknown
@@ -4006,12 +4006,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-map-gl@npm:^8.2.0-beta.1":
-  version: 8.2.0-beta.1
-  resolution: "react-map-gl@npm:8.2.0-beta.1"
+"react-map-gl@npm:^8.2.0":
+  version: 8.2.0
+  resolution: "react-map-gl@npm:8.2.0"
   dependencies:
-    "@vis.gl/react-mapbox": "npm:8.2.0-beta.1"
-    "@vis.gl/react-maplibre": "npm:8.2.0-beta.1"
+    "@vis.gl/react-mapbox": "npm:8.2.0"
+    "@vis.gl/react-maplibre": "npm:8.2.0"
   peerDependencies:
     mapbox-gl: ">=1.13.0"
     maplibre-gl: ">=1.13.0"
@@ -4022,7 +4022,7 @@ __metadata:
       optional: true
     maplibre-gl:
       optional: true
-  checksum: 10c0/c30bfc23bc225fdba8c84ac1343cc18c1dba0d7136a66a57e268e634cc12e90f019619e848b1a2207208bd633101a45ae3eb23982293daab33413d6659e449ee
+  checksum: 10c0/2c2eab681ad89f2b0b539df06849fc61d966b5b067bc6fdc7a2782cdab1c9dbe53f10f5a63d974393743bc0fb3af27fffd959d613b8c14418403f2d32b45dbd4
   languageName: node
   linkType: hard
 

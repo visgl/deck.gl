@@ -252,7 +252,6 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
   initializeState() {
     const attributeManager = this.getAttributeManager();
-    const supportsTransitions = this.context.device.type !== 'webgpu';
     // attributeManager is always defined for primitive layers
     attributeManager!.addInstanced({
       instancePositions: {
@@ -261,7 +260,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         fp64: this.use64bitPositions(),
         ...this.usePositionTransforms(),
         accessor: 'getPosition',
-        transition: supportsTransitions
+        transition: true
       },
       instanceColors: {
         type: 'unorm8',
@@ -269,7 +268,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         accessor: 'getColor',
         semanticType: 'color',
         defaultValue: DEFAULT_COLOR,
-        transition: supportsTransitions
+        transition: true
       },
       instanceModelMatrix: MATRIX_ATTRIBUTES
     });

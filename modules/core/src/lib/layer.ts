@@ -1133,7 +1133,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         this.setShaderModuleProps(shaderModuleProps);
       }
 
-      // Use the pass's pipeline overrides or fall back to legacy layer parameters.
+      // Use the pass's pipeline overrides or fall back to the layer's parameters.
       // Resolve depth defaults per model so explicit overrides and model settings can take precedence.
       const modelDrawOptions: ModelDrawOptions = {
         pipelineParameters: pipelineParameters ?? parameters

@@ -63,7 +63,7 @@ import type {TransitionTarget} from '../controllers/transition-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type {PickByPointOptions, PickByRectOptions} from './deck-picker';
 import type {LayersList} from './layer-manager';
-import type {TooltipContent} from './tooltip-widget';
+import type {DeckTooltipContent} from './tooltip-widget';
 import type {ViewStateMap, AnyViewStateOf, ViewOrViews, ViewStateObject} from './view-manager';
 import {CreateDeviceProps} from '@luma.gl/core';
 
@@ -284,7 +284,7 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** A custom callback to retrieve the cursor type. */
   getCursor?: (state: CursorState) => string;
   /** Callback that takes a hovered-over point and renders a tooltip. */
-  getTooltip?: ((info: PickingInfo) => TooltipContent) | null;
+  getTooltip?: ((info: PickingInfo) => DeckTooltipContent) | null;
 
   /**
    * Enables GPU debug mode when initializing a device. Overridden by `deviceProps.debug`.
@@ -1119,7 +1119,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    this.cursorState.isHovering = result.length > 0;
+    // The result also lists the layer the pointer just left, which is not picked.
+    this.cursorState.isHovering = result.some(info => info.picked);
 
     let pickedInfo = emptyInfo;
     let handled = false;

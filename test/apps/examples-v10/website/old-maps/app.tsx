@@ -4,16 +4,16 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, useControl} from 'react-map-gl/maplibre';
-import {MapLibreOverlay as DeckOverlay} from '@deck.gl/maplibre';
-import {BitmapLayer} from '@deck.gl/layers';
+import {Map} from 'react-map-gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {BitmapLayer} from '@deck.gl/react/layers';
 
-import PinLayer from './pin-layer';
+import DeckPinLayer from './pin-layer';
 import TourControls from './tour-controls';
 
 import type {MapRef, ViewStateChangeEvent} from 'react-map-gl/maplibre';
 import type {Map as MapLibreMap} from 'maplibre-gl';
-import type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 import type {MapViewState, PickingInfo} from '@deck.gl/core';
 import type {Device} from '@luma.gl/core';
 
@@ -151,11 +151,8 @@ function getTooltip({layer, object}: PickingInfo<OldMap>) {
   return map ? `${map.title}\n${map.author}, ${map.date}` : null;
 }
 
-function DeckGLOverlay(props: MapLibreOverlayProps) {
-  const overlay = useControl(() => new DeckOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
+/** The pin layer as a JSX element for `DeckGL`. */
+const PinLayer = createLayerComponent(DeckPinLayer);
 
 // Flights are tagged with the map they fly to, which is passed on to their move events
 type TourMoveEvent = ViewStateChangeEvent & {tourId?: string};
@@ -233,32 +230,9 @@ export default function App({
   // Only keep the current, upcoming and on-screen images on the GPU. Removed layers release
   // their textures, which matters for large scans on memory-constrained devices.
   const visibleMapIds = visibleIds.split(',');
-  const bitmapLayers = OLD_MAPS.filter(
+  const loadedMaps = OLD_MAPS.filter(
     m => m.id === currentId || m === nextMap || visibleMapIds.includes(m.id)
-  ).map(
-    m =>
-      new BitmapLayer({
-        id: m.id,
-        image: `${DATA_URL}/${m.id}.webp`,
-        bounds: m.bounds,
-        opacity,
-        visible: visibleMapIds.includes(m.id),
-        pickable: true
-      })
   );
-
-  const pins = new PinLayer<OldMap>({
-    id: 'old-map-pins',
-    data: OLD_MAPS.filter(m => !visibleMapIds.includes(m.id)),
-    getPosition: ({viewState: {longitude, latitude}}) => [longitude, latitude],
-    pickable: true,
-    onClick: ({object}: PickingInfo<OldMap>) => {
-      if (object) {
-        setPlaying(false);
-        navigate(object, true);
-      }
-    }
-  });
 
   return (
     <div style={{position: 'absolute', width: '100%', height: '100%', top: 0, left: 0}}>
@@ -278,7 +252,31 @@ export default function App({
         // Ends when a flight lands or is interrupted, by the user or by the next flight
         onMoveEnd={(e: TourMoveEvent) => e.tourId && setArrivedId(e.tourId)}
       >
-        <DeckGLOverlay device={device} layers={[...bitmapLayers, pins]} getTooltip={getTooltip} />
+        <DeckGL device={device} getTooltip={getTooltip}>
+          {loadedMaps.map(m => (
+            <BitmapLayer
+              key={m.id}
+              id={m.id}
+              image={`${DATA_URL}/${m.id}.webp`}
+              bounds={m.bounds}
+              opacity={opacity}
+              visible={visibleMapIds.includes(m.id)}
+              pickable
+            />
+          ))}
+          <PinLayer<OldMap>
+            id="old-map-pins"
+            data={OLD_MAPS.filter(m => !visibleMapIds.includes(m.id))}
+            getPosition={({viewState: {longitude, latitude}}) => [longitude, latitude]}
+            pickable
+            onClick={({object}: PickingInfo<OldMap>) => {
+              if (object) {
+                setPlaying(false);
+                navigate(object, true);
+              }
+            }}
+          />
+        </DeckGL>
       </Map>
       <TourControls
         playing={playing}

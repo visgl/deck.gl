@@ -4,10 +4,10 @@
 
 ## Install
 
-This walkthrough uses the deck.gl 10 prerelease. Pin all deck.gl packages, including any base map packages you add, to the same version:
+Install the same version of every deck.gl package, including any base map packages you add:
 
 ```bash
-npm install react@^19.0.0 react-dom@^19.0.0 @deck.gl/react@10.0.0-alpha.3 @deck.gl/core@10.0.0-alpha.3 @deck.gl/layers@10.0.0-alpha.3 @deck.gl/widgets@10.0.0-alpha.3
+npm install react@^19.0.0 react-dom@^19.0.0 @deck.gl/react@^10.0.0 @deck.gl/core@^10.0.0 @deck.gl/layers@^10.0.0 @deck.gl/widgets@^10.0.0
 ```
 
 For deck.gl 9.4, follow the [deck.gl 9.4 React walkthrough](https://github.com/visgl/deck.gl/blob/v9.4.2/docs/get-started/using-with-react.md). The v10 React component subpaths used below are not available in v9.

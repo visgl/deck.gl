@@ -15,6 +15,7 @@
     "label": "Getting Started",
     "items": [
       "get-started/getting-started",
+      "get-started/use-a-coding-agent",
       "get-started/using-standalone",
       "get-started/using-with-react",
       "get-started/using-with-typescript",

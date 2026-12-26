@@ -177,8 +177,9 @@ const optimizeDepsConfig = {
     'mapbox-gl',
     'maplibre-gl'
   ],
-  // MapLibre v6 is native ESM. Add future ESM-only major aliases here.
-  exclude: ['maplibre-gl-v6']
+  // MapLibre v6 is native ESM. Add each v6 alias here. test/modules/maplibre/README.md says why
+  // each MapLibre alias exists.
+  exclude: ['maplibre-gl-v6', 'maplibre-gl-v6-22']
 };
 
 // Server configuration for serving test data files with correct MIME types
@@ -235,7 +236,9 @@ const projects = [
             enabled: true,
             include: [
               'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
-              'test/modules/layers/**/*.test-d.ts'
+              'test/modules/layers/**/*.test-d.ts',
+              'test/modules/core/**/*.test-d.ts',
+              'test/modules/mesh-layers/**/*.test-d.ts'
             ],
             tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
@@ -254,11 +257,8 @@ const projects = [
         server: serverConfig,
         test: {
           name: 'headless',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. These browser-input tests have become flaky across
-          // headless and render, so keep them in `browser` only for manual
-          // debugging until the shared interaction harness is reworked.
-          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', ...privateBrowserTests],
+          // Unit and browser-input interaction tests. test-webgpu runs them on WebGPU too.
+          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
           exclude: [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
@@ -355,7 +355,7 @@ const projects = [
         }
       },
 
-      // Render project - visual regression and interaction tests (separate from headless for easier debugging)
+      // Render project - visual regression tests (separate from headless for easier debugging)
       // Used by test-render
       {
         extends: true,
@@ -366,9 +366,7 @@ const projects = [
         server: serverConfig,
         test: {
           name: 'render',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. Keep render focused on visual regression until the
-          // flaky browser-input specs are stabilized in a later pass.
+          // Visual regression only. The interaction suite runs in the headless project.
           include: ['test/render/**/*.spec.ts'],
           globals: false,
           testTimeout: 300000, // Render tests need longer timeout

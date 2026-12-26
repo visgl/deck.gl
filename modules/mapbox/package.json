@@ -3,7 +3,7 @@
   "description": "Use deck.gl layers as custom mapbox-gl-js layers",
   "license": "MIT",
   "type": "module",
-  "version": "10.0.0-rc.2",
+  "version": "10.0.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -47,7 +47,7 @@
   },
   "peerDependencies": {
     "@deck.gl/core": "~10.0.0-alpha",
-    "@luma.gl/core": "~10.0.6",
+    "@luma.gl/core": "~10.0.7",
     "@math.gl/geospatial": "~5.0.6"
   },
   "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"

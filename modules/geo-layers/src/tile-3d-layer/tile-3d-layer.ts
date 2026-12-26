@@ -3,6 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 import {Geometry} from '@luma.gl/engine';
+import {mat4, vec3} from '@math.gl/core/matrix';
+import {eastNorthUpToFixedFrame} from '@math.gl/geospatial/coordinates';
+import {Ellipsoid} from '@math.gl/geospatial/ellipsoid';
 
 import {
   Accessor,
@@ -11,14 +14,17 @@ import {
   CompositeLayerProps,
   CoordinateSystem,
   FilterContext,
+  GlobeViewport,
   GetPickingInfoParams,
   Layer,
   LayersList,
   PickingInfo,
+  Unit,
   UpdateParameters,
   Viewport,
   DefaultProps,
-  LayerContext
+  LayerContext,
+  _CustomProjectionViewport
 } from '@deck.gl/core';
 import {PointCloudLayer} from '@deck.gl/layers';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
@@ -105,6 +111,140 @@ type _Tile3DLayerProps<DataT> = {
   /** (Experimental) Mesh color accessor. Plain arrays use 0–1 with Deck normalizedColors. */
   _getMeshColor?: (tile: Tile3D) => Color;
 };
+
+/** Screen margin, in pixels, added around a tile's projected bounds before comparing to a pick area. */
+const PICKING_CULL_MARGIN = 2;
+
+/** Corner order for the 8 corners of a [min, max] box. */
+const BOX_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * Bounds of the tile's bounding volume, in meters, along the east, north and up directions at the
+ * tile's origin. The content is drawn in this frame. Returns null if the tile does not have one.
+ */
+function getLocalBounds(tile: Tile3D): [min: number[], max: number[]] | null {
+  const {center, halfAxes, radius} = tile.boundingVolume || {};
+  const origin = tile.content?.cartesianOrigin;
+  if (!center || !origin) {
+    return null;
+  }
+  const frame = eastNorthUpToFixedFrame(Ellipsoid.WGS84, origin);
+  const min: number[] = [];
+  const max: number[] = [];
+  for (let i = 0; i < 12; i += 4) {
+    const x = frame[i];
+    const y = frame[i + 1];
+    const z = frame[i + 2];
+    const offset =
+      (center[0] - origin[0]) * x + (center[1] - origin[1]) * y + (center[2] - origin[2]) * z;
+    const extent = halfAxes
+      ? Math.abs(halfAxes[0] * x + halfAxes[1] * y + halfAxes[2] * z) +
+        Math.abs(halfAxes[3] * x + halfAxes[4] * y + halfAxes[5] * z) +
+        Math.abs(halfAxes[6] * x + halfAxes[7] * y + halfAxes[8] * z)
+      : radius;
+    min.push(offset - extent);
+    max.push(offset + extent);
+  }
+  return [min, max];
+}
+
+/**
+ * Matrix from meters east, north and up of `coordinateOrigin` to clip space. It leaves out the
+ * change of the Web Mercator scale with latitude.
+ */
+function getLocalToClipMatrix(viewport: Viewport, coordinateOrigin: number[]): number[] {
+  const origin = viewport.projectPosition(coordinateOrigin);
+  const {unitsPerMeter} = viewport.getDistanceScales(coordinateOrigin);
+  const matrix = mat4.translate([], viewport.viewProjectionMatrix, origin);
+  if (viewport instanceof GlobeViewport) {
+    // Same axes as `project_get_orientation_matrix` in the project shader module
+    const [x, y, z] = vec3.normalize([], origin);
+    const r = Math.hypot(x, y);
+    const [eastX, eastY] = r > 0 ? [-y / r, x / r] : [1, 0];
+    const east = [eastX, eastY, 0, 0];
+    const north = [-z * eastY, z * eastX, x * eastY - y * eastX, 0];
+    const up = [x, y, z, 0];
+    mat4.multiply(matrix, matrix, [...east, ...north, ...up, 0, 0, 0, 1]);
+  }
+  return mat4.scale(matrix, matrix, unitsPerMeter);
+}
+
+/** Radius of the sub layer's points at the focal distance, in pixels. 0 if it does not draw points. */
+function getPointRadius(layer: Layer, viewport: Viewport): number {
+  const {pointSize = 0, sizeUnits} = layer.props as {pointSize?: number; sizeUnits?: Unit};
+  switch (sizeUnits) {
+    case 'meters':
+      return pointSize * viewport.distanceScales.unitsPerMeter[2] * viewport.scale;
+    case 'common':
+      return pointSize * viewport.scale;
+    default:
+      return pointSize;
+  }
+}
+
+/**
+ * Whether the tile's content can be drawn inside the rectangle. Projects the tile's bounding volume
+ * the way the sub layer projects the content. Returns true when this cannot be decided, so that the
+ * tile is still drawn.
+ */
+function isTileNearRect(
+  tile: Tile3D,
+  layer: Layer,
+  viewport: Viewport,
+  rect: NonNullable<FilterContext['cullRect']>
+): boolean {
+  const {coordinateOrigin, coordinateSystem} = layer.props;
+  if (
+    !viewport.isGeospatial ||
+    viewport instanceof _CustomProjectionViewport ||
+    coordinateSystem !== 'meter-offsets'
+  ) {
+    return true;
+  }
+  const bounds = getLocalBounds(tile);
+  if (!bounds) {
+    return true;
+  }
+
+  const {projectionMatrix, focalDistance, width, height} = viewport;
+  const {unitsPerMeter, unitsPerMeter2} = viewport.getDistanceScales(coordinateOrigin);
+  const matrix = getLocalToClipMatrix(viewport, coordinateOrigin);
+  // A point is this large at the focal distance, where w is `focalW`, and larger closer to the camera
+  const pointRadius = getPointRadius(layer, viewport);
+  const focalW = projectionMatrix[15] - projectionMatrix[11] * focalDistance;
+  // Relative change of the scale per meter to the north, as in `project_offset_` in the project
+  // shader module. It keeps the edges of the box straight, so the corners bound everything inside.
+  const scaleSlope = unitsPerMeter2[0] / unitsPerMeter[0];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const corner of BOX_CORNERS) {
+    const y = bounds[(corner >> 1) & 1][1];
+    const scale = 1 + scaleSlope * y;
+    const x = bounds[corner & 1][0] * scale;
+    const z = bounds[corner >> 2][2] * scale;
+    const w = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+    if (!(w > 0)) {
+      // A corner at or behind the camera has no usable screen position
+      return true;
+    }
+    const clipX = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12];
+    const clipY = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
+    const screenX = ((clipX / w + 1) / 2) * width;
+    const screenY = ((1 - clipY / w) / 2) * height;
+    const margin = PICKING_CULL_MARGIN + (pointRadius * focalW) / w;
+    minX = Math.min(minX, screenX - margin);
+    maxX = Math.max(maxX, screenX + margin);
+    minY = Math.min(minY, screenY - margin);
+    maxY = Math.max(maxY, screenY + margin);
+  }
+
+  // The pick area is in canvas pixels, the projection is relative to the viewport
+  const left = rect.x - viewport.x;
+  const top = rect.y - viewport.y;
+  return maxX >= left && minX <= left + rect.width && maxY >= top && minY <= top + rect.height;
+}
 
 /** Render 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [`ESRI I3S`](https://github.com/Esri/i3s-spec) */
 export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
@@ -216,18 +356,10 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       return false;
     }
 
-    // When picking, skip tiles whose content center is far from the
-    // pick point on screen. Avoids unnecessary draw calls.
-    if (isPicking && cullRect && tile.content?.cartographicOrigin) {
-      const [sx, sy] = viewport.project(tile.content.cartographicOrigin);
-      const cx = cullRect.x + cullRect.width / 2;
-      const cy = cullRect.y + cullRect.height / 2;
-      const threshold = Math.max(viewport.width, viewport.height) / 4;
-      const dx = sx - cx;
-      const dy = sy - cy;
-      if (dx * dx + dy * dy > threshold * threshold) {
-        return false;
-      }
+    // When picking, skip tiles that cannot be drawn in the pick area.
+    // Avoids unnecessary draw calls.
+    if (isPicking && cullRect && !isTileNearRect(tile, layer, viewport, cullRect)) {
+      return false;
     }
 
     return true;

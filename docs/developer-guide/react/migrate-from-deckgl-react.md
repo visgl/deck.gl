@@ -145,7 +145,7 @@ function child of `<Html>` receives the view state of its view, like the `viewSt
   <MapView id="minimap" x="75%" width="25%" height="25%">
     {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
   </MapView>
-</DeckGL>
+</DeckGL>;
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -176,7 +176,7 @@ To pin content to a position, which needed `viewport.project` in a function chil
     const [x, y] = viewport.project([-122.45, 37.78]);
     return <div className="marker" style={{position: 'absolute', left: x, top: y}} />;
   }}
-</DeckGL>
+</DeckGL>;
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -199,7 +199,7 @@ as a child of `DeckGL`:
 
 ```tsx
 // Before
-<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />;
 
 // After
 <DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)} />
