@@ -209,6 +209,18 @@ How to render `Point` and `MultiPoint` features in the data. Supported types are
 
 To use more than one type, join the names with `+`, for example `pointType: 'icon+text'`.
 
+#### `_geographicClip` (`true` | object, optional) {#_geographicclip}
+
+* Default: `null`
+
+> Experimental
+
+Clips CPU-preprojected WGS84 lines, polygon fills and polygon outlines at the seam and latitude band of [`_CustomProjectionView`](../core/custom-projection-view.md). The value goes to the `PathLayer` and `SolidPolygonLayer` sublayers. See [`PolygonLayer`](./polygon-layer.md#_geographicclip) for the options.
+
+One value applies to all features. For example, `enclosedPole` applies to each ring that winds once around a pole without pole vertices.
+
+Points are not clipped. The layer does not support this prop with [binary data](#using-binary-data): when clipping is active, it throws an error.
+
 ### Fill Options
 
 The following props control the solid fill of `Polygon` and `MultiPolygon`

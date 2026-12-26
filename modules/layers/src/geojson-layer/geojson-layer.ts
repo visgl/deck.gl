@@ -25,6 +25,7 @@ import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 import type {Feature, Geometry, GeoJSON} from 'geojson';
 
 import {replaceInRange} from '../utils';
+import type {GeographicClip} from '../utils/geographic-clip';
 import type {UnpackedIcon} from '../icon-layer/icon-manager';
 import {BinaryFeatureTypes, binaryToFeatureForAccesor} from './geojson-binary';
 import {
@@ -67,6 +68,15 @@ export type _GeoJsonLayerProps<FeaturePropertiesT> = {
    * @default 'circle'
    */
   pointType?: string;
+
+  /**
+   * Clip CPU-preprojected WGS84 lines, polygon fills and polygon outlines. Points are not clipped.
+   * Use true for the view's seam and latitude band. Pass an object to override these values.
+   * Not supported with binary data.
+   * @experimental
+   * @default null
+   */
+  _geographicClip?: true | GeographicClip | null;
 } & _GeoJsonLayerFillProps<FeaturePropertiesT> &
   _GeoJsonLayerStrokeProps<FeaturePropertiesT> &
   _GeoJsonLayer3DProps<FeaturePropertiesT> &

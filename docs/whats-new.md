@@ -8,8 +8,9 @@ Release date: TBD
 
 ### Projections
 
-- [`PathLayer`](./api-reference/layers/path-layer.md#_geographicclip), [`PolygonLayer`](./api-reference/layers/polygon-layer.md#_geographicclip)
-  and [`SolidPolygonLayer`](./api-reference/layers/solid-polygon-layer.md#_geographicclip) accept
+- [`GeoJsonLayer`](./api-reference/layers/geojson-layer.md#_geographicclip), [`PathLayer`](./api-reference/layers/path-layer.md#_geographicclip),
+  [`PolygonLayer`](./api-reference/layers/polygon-layer.md#_geographicclip) and
+  [`SolidPolygonLayer`](./api-reference/layers/solid-polygon-layer.md#_geographicclip) accept
   `_geographicClip` (experimental). Set it to `true` to clip WGS84 geometry to the seam and latitude
   band of a custom projection view.
 

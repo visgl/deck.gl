@@ -101,6 +101,7 @@ export const LINE_LAYER = {
     lineMiterLimit: 'miterLimit',
     lineBillboard: 'billboard',
     lineAntialiasing: 'antialiasing',
+    _geographicClip: '_geographicClip',
 
     getLineColor: 'getColor',
     getLineWidth: 'getWidth'
@@ -116,6 +117,7 @@ export const POLYGON_LAYER = {
     elevationScale: 'elevationScale',
     material: 'material',
     _full3d: '_full3d',
+    _geographicClip: '_geographicClip',
 
     getElevation: 'getElevation',
     getFillColor: 'getFillColor',
