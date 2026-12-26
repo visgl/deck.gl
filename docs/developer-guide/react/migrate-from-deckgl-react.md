@@ -7,7 +7,7 @@ renderer. In deck.gl 10, `@deck.gl/react` is the renderer, and the previous API 
 
 ## Requirements
 
-- React 19.2 or later.
+- React 19 or later.
 - deck.gl 10.
 - TypeScript 5.3 or later, if you use TypeScript. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`.
 - A client module: in an app that uses React Server Components, import `DeckGL` from a
@@ -145,7 +145,7 @@ function child of `<Html>` receives the view state of its view, like the `viewSt
   <MapView id="minimap" x="75%" width="25%" height="25%">
     {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
   </MapView>
-</DeckGL>
+</DeckGL>;
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -176,7 +176,7 @@ To pin content to a position, which needed `viewport.project` in a function chil
     const [x, y] = viewport.project([-122.45, 37.78]);
     return <div className="marker" style={{position: 'absolute', left: x, top: y}} />;
   }}
-</DeckGL>
+</DeckGL>;
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -199,7 +199,7 @@ as a child of `DeckGL`:
 
 ```tsx
 // Before
-<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />;
 
 // After
 <DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)} />
@@ -211,7 +211,8 @@ as a child of `DeckGL`:
   elements, and components that render them. Wrap HTML in
   [`<Html>`](../../api-reference/react/html.md). See [Replace HTML and function children](#replace-html-and-function-children).
 - **react-map-gl `<Map>` as a child.** To let the map own the camera, use a map root. To keep
-  deck.gl owning the camera, render the map in an `<Html behind>` function child, which passes it
+  deck.gl owning the camera, render the map in `<Html behind>`. React Map GL 8.2 and later follows
+  the view's camera there; with an earlier version, use an `<Html>` function child, which passes it
   the view state as the previous API did. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.

@@ -5,7 +5,7 @@
 /* global fetch */
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {GeoJsonLayer, ArcLayer} from '@deck.gl/react/layers';
@@ -117,18 +117,9 @@ export default function App({
 
   const arcs = useMemo(() => calculateArcs(data, selectedCounty), [data, selectedCounty]);
 
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
-
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={15}
-    >
-      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={15}>
+      <DeckGL device={device} getTooltip={getTooltip}>
         <GeoJsonLayer<CountyProperties>
           id="geojson"
           data={data}

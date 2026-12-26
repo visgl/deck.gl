@@ -27,6 +27,19 @@ function readDependency(name: string): PackageJson {
   }
 }
 
+/**
+ * Dependencies allowed a React peer range narrower than ours: the range each declares, and the
+ * range it runs on, which the `test-react-min` CI job checks. Installs below the declared range
+ * succeed with a peer warning from npm and pnpm. A changed declared range fails the test, so the
+ * exception is checked again.
+ */
+const NARROWER_PEERS: Record<string, {declared: string; runsOn: string}> = {
+  // react-reconciler 0.33 declares React 19.2, but deck.gl's renderer needs nothing newer than 19.0.
+  'react-reconciler': {declared: '^19.2.0', runsOn: '^19.0.0'}
+};
+/** The CI workflow, whose `test-react-min` job runs the React tests on our lowest React. */
+const WORKFLOW = resolve(import.meta.dirname, '../../../../.github/workflows/test.yml');
+
 // A workspace install hoists one React for every package, so a dependency whose React peer range
 // is narrower than ours would still install here, but fail with ERESOLVE for an app that installs
 // the React version we declare as the minimum.
@@ -42,8 +55,14 @@ test('React peer ranges fit every dependency that peers on React', () => {
       const required = dependency.peerDependencies?.[peer];
       if (!required) continue;
       expect(peers[peer], `${peer} peer`).toBeDefined();
+      const exception = NARROWER_PEERS[name];
+      if (exception) {
+        expect(required, `${name}'s ${peer} peer changed; check it against the exception`).toBe(
+          exception.declared
+        );
+      }
       expect(
-        semver.subset(peers[peer], required),
+        semver.subset(peers[peer], exception?.runsOn ?? required),
         `${peer} "${peers[peer]}" must fit ${name}'s "${required}"`
       ).toBe(true);
       checked.push(`${name}:${peer}`);
@@ -54,4 +73,12 @@ test('React peer ranges fit every dependency that peers on React', () => {
   expect(semver.minVersion(peers['react-dom'])?.version).toBe(
     semver.minVersion(peers.react)?.version
   );
+});
+
+test('CI runs the React tests on the lowest React we accept', () => {
+  const workflow = readFileSync(WORKFLOW, 'utf8');
+  const job = workflow.slice(workflow.indexOf('test-react-min:'));
+  const pinned = /react:'([\d.]+)'/.exec(job)?.[1];
+  expect(pinned, 'test-react-min pins React').toBeDefined();
+  expect(pinned).toBe(semver.minVersion(pkg.peerDependencies?.react ?? '')?.version);
 });

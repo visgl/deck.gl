@@ -113,7 +113,7 @@ const deckInstance = new Deck({
 ```tsx
 import React, {useEffect, useState} from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {Tile3DLayer} from '@deck.gl/geo-layers';
+import {Tile3DLayer} from '@deck.gl/react/geo-layers';
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
 import type {MapViewState} from '@deck.gl/core';
 import type {Tileset3D} from '@loaders.gl/tiles-3d/tileset';
@@ -133,31 +133,31 @@ function App() {
     resolveCesiumIonTileset('<ion_access_token_for_your_asset>', 43978).then(setIonTileset, console.error);
   }, []);
 
-  const layer = ionTileset && new Tile3DLayer({
-    id: 'tile-3d-layer',
-    // Tileset json file url
-    data: ionTileset.url,
-    loadOptions: {
-      // Sends the endpoint access token with the tileset and tile requests
-      core: {credentials: ionTileset.credentials}
-    },
-    onTilesetLoad: (tileset: Tileset3D) => {
-      // Recenter to cover the tileset
-      const {cartographicCenter, zoom} = tileset;
-      setInitialViewState({
-        longitude: cartographicCenter[0],
-        latitude: cartographicCenter[1],
-        zoom
-      });
-    },
-    pointSize: 2
-  });
-
-  return <DeckGL
-    initialViewState={initialViewState}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL initialViewState={initialViewState} controller>
+      {ionTileset && (
+        <Tile3DLayer
+          id="tile-3d-layer"
+          // Tileset json file url
+          data={ionTileset.url}
+          loadOptions={{
+            // Sends the endpoint access token with the tileset and tile requests
+            core: {credentials: ionTileset.credentials}
+          }}
+          onTilesetLoad={(tileset: Tileset3D) => {
+            // Recenter to cover the tileset
+            const {cartographicCenter, zoom} = tileset;
+            setInitialViewState({
+              longitude: cartographicCenter[0],
+              latitude: cartographicCenter[1],
+              zoom
+            });
+          }}
+          pointSize={2}
+        />
+      )}
+    </DeckGL>
+  );
 }
 ```
 
@@ -215,12 +215,12 @@ new Tile3DLayer<TileDataT>(...props: Tile3DLayerProps<TileDataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

@@ -13,7 +13,7 @@ The base `Layer` class (which is inherited by all layers) supports a `parameters
 
 ```js
 const layer = new ScatterplotLayer({
-  ...,
+  // ...
   parameters: {depthCompare: 'always'}
 });
 ```
@@ -25,8 +25,8 @@ A common problem faced by 3D application developers is known as "z fighting". It
 If you are not using 3D extrusions, the easiest way to get rid of z fighting is typically just to turn off depth testing. It can be done globally or per-layer.
 
 ```js
-new ...Layer({
-  ...,
+new ScatterplotLayer({
+  // ...
   parameters: {
     depthCompare: 'always'
   }

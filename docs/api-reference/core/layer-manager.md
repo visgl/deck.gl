@@ -12,12 +12,12 @@ For more information consult the [Using Standalone](../../get-started/using-stan
 Creates a new `LayerManager` instance.
 
 ```js
-new LayerManager(gl, {eventManager: ...}})`
+new LayerManager(device, {eventManager});
 ```
 
 Parameters:
 
-* `gl` ([WebGL2RenderingContext](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext))
+* `device` ([Device](https://luma.gl/docs/api-reference/core/device))
 
 
 ## Methods

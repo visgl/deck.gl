@@ -90,7 +90,7 @@ webglTest('PostProcessEffect#postRender blends a native effect over a target', (
   const buffer2 = effect.postRender({
     inputBuffer,
     swapBuffer: outputBuffer,
-    target: testFbo
+    framebuffer: testFbo
   });
   expect(buffer2, 'post-processing effect rendered without throwing').toBeTruthy();
   expect(buffer2, 'post-processing effect rendered to target').toBe(testFbo);

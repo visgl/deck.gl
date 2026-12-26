@@ -553,7 +553,7 @@ test('LayersPass#WebGPU renders and picks each repeated world in a separate pass
     submit.mockClear();
 
     const renderStats = layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -674,7 +674,7 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
       })
     ]);
     layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -698,6 +698,154 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
     layerManager.finalize();
     framebuffer.destroy();
     colorTexture.destroy();
+  }
+});
+
+test('LayersPass#WebGPU view clear stays inside its viewport', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const size = 64;
+  const colorTexture = webgpuDevice.createTexture({
+    format: 'rgba8unorm',
+    width: size,
+    height: size,
+    usage: Texture.RENDER | Texture.COPY_SRC
+  });
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: size,
+    height: size,
+    colorAttachments: [colorTexture],
+    depthStencilAttachment: 'depth24plus-stencil8'
+  });
+  const layout = colorTexture.computeMemoryLayout();
+  const readbackBuffer = webgpuDevice.createBuffer({
+    byteLength: layout.byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  const base = new OrthographicView({id: 'base'});
+  const viewState = {target: [0, 0, 0], zoom: 0};
+  const baseViewport = base.makeViewport({width: size, height: size, viewState});
+  const layerManager = new LayerManager(webgpuDevice, {viewport: baseViewport});
+  const layersPass = new DrawLayersPass(webgpuDevice);
+
+  /** Draws a full-size view under an inset, and returns the colors at the left edge and the inset. */
+  const renderInset = async (insetProps, options = {}) => {
+    const inset = new OrthographicView({
+      id: 'inset',
+      x: '50%',
+      width: '50%',
+      clear: true,
+      ...insetProps
+    });
+    webgpuDevice.pushErrorScope('validation');
+    layersPass.render({
+      framebuffer,
+      viewports: [baseViewport, inset.makeViewport({width: size, height: size, viewState})!],
+      views: {base, inset},
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      ...options
+    });
+    let validationError = '';
+    webgpuDevice.popErrorScope(error => {
+      validationError = error.message;
+    });
+    colorTexture.readBuffer({}, readbackBuffer);
+    const pixels = await readbackBuffer.readAsync(0, layout.byteLength);
+    const getColor = (x: number, y: number) => {
+      const start = y * layout.bytesPerRow + x * 4;
+      return Array.from(pixels.subarray(start, start + 4));
+    };
+    expect(validationError).toBe('');
+    // The layer covers the middle of each view. The corner of the inset shows its background.
+    return {
+      base: getColor(16, 32),
+      insetLayer: getColor(48, 32),
+      insetBackground: getColor(62, 2)
+    };
+  };
+
+  const red = [255, 0, 0, 255];
+  const green = [0, 255, 0, 255];
+  try {
+    layerManager.setProps({
+      onError: error => {
+        throw error;
+      }
+    });
+    // Writes the nearest depth in the base view, so the inset's layer needs a cleared depth
+    layerManager.setLayers([
+      new ScatterplotLayer({
+        id: 'view-clear-base',
+        data: [[0, 0]],
+        getPosition: point => point,
+        getFillColor: red,
+        radiusUnits: 'pixels',
+        getRadius: 60,
+        parameters: {depthWriteEnabled: true, depthCompare: 'less'}
+      })
+    ]);
+
+    let colors = await renderInset({clearColor: [0, 255, 0]});
+    expect(colors.base, 'the other view is kept').toEqual(red);
+    expect(colors.insetLayer, 'the layer draws over the cleared depth').toEqual(red);
+
+    const layerFilter = ({viewport}) => viewport.id === 'base';
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter});
+    expect(colors.base).toEqual(red);
+    expect(colors.insetBackground, 'the inset is cleared to its color').toEqual(green);
+
+    colors = await renderInset({}, {layerFilter});
+    expect(colors.insetBackground, 'the default is transparent').toEqual([0, 0, 0, 0]);
+
+    colors = await renderInset({clearColor: false}, {layerFilter});
+    expect(colors.insetBackground, 'clearColor: false keeps the color').toEqual(red);
+
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter, isPicking: true});
+    expect(colors.insetBackground, 'picking ignores clearColor').toEqual([0, 0, 0, 0]);
+
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter, colorMask: 2});
+    expect(colors.insetBackground, 'the clear honors colorMask').toEqual([0, 255, 0, 0]);
+  } finally {
+    layersPass.cleanup();
+    layerManager.finalize();
+    readbackBuffer.destroy();
+    framebuffer.destroy();
+    colorTexture.destroy();
+  }
+});
+
+test('LayersPass#clears a view once for all of its world copies', () => {
+  const view = new MapView({id: 'repeat', repeat: true, clear: true, clearColor: [255, 0, 0]});
+  const viewport = view.makeViewport({
+    width: 400,
+    height: 400,
+    viewState: {longitude: 0, latitude: 0, zoom: -2}
+  })!;
+  expect(viewport.subViewports!.length, 'several world copies are visible').toBeGreaterThan(1);
+
+  const layerManager = new LayerManager(device, {viewport});
+  const layersPass = new DrawLayersPass(device);
+  const beginRenderPass = vi.spyOn(device, 'beginRenderPass');
+  try {
+    layersPass.render({
+      views: {[view.id]: view},
+      viewports: [viewport],
+      layers: [],
+      onViewportActive: layerManager.activateViewport
+    });
+    const viewClears = beginRenderPass.mock.calls.filter(
+      ([props]) => Array.isArray(props?.clearColor) && props.clearColor[0] === 1
+    );
+    expect(viewClears.length).toBe(1);
+  } finally {
+    beginRenderPass.mockRestore();
+    layersPass.cleanup();
+    layerManager.finalize();
   }
 });
 
@@ -815,12 +963,12 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer',
-      target: framebuffer,
+      framebuffer,
       viewport: {}
     },
     {
       name: 'external framebuffer pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {},
       shaderModuleProps: {
         project: {
@@ -830,17 +978,17 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer fill viewport',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 0, y: 0, width: 100, height: 100}
     },
     {
       name: 'external framebuffer offset',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30}
     },
     {
       name: 'external framebuffer offset pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30},
       shaderModuleProps: {
         project: {
@@ -850,9 +998,9 @@ test('LayersPass#GLViewport', () => {
     }
   ];
 
-  for (const {name, target, viewport, shaderModuleProps} of testCases) {
+  for (const {name, framebuffer: caseFramebuffer, viewport, shaderModuleProps} of testCases) {
     layersPass.render({
-      target,
+      framebuffer: caseFramebuffer,
       viewports: [new Viewport({id: 'A', ...viewport})],
       layers: layerManager.getLayers(),
       onViewportActive: layerManager.activateViewport,
@@ -862,7 +1010,7 @@ test('LayersPass#GLViewport', () => {
 
     const pixelRatio =
       shaderModuleProps?.project?.devicePixelRatio ?? device.canvasContext.cssToDeviceRatio();
-    const height = target ? target.height : drawingBufferHeight;
+    const height = caseFramebuffer ? caseFramebuffer.height : drawingBufferHeight;
     const dimensions = new Viewport({id: 'A', ...viewport});
     const expectedGLViewport = [
       dimensions.x * pixelRatio,

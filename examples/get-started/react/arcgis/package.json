@@ -11,17 +11,16 @@
   },
   "dependencies": {
     "@arcgis/core": "5.2.12",
-    "@deck.gl/arcgis": "10.0.0-alpha.3",
-    "@deck.gl/core": "10.0.0-alpha.3",
-    "@deck.gl/layers": "10.0.0-alpha.3",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "@deck.gl/arcgis": "^10.0.0-rc.1",
+    "@deck.gl/core": "^10.0.0-rc.1",
+    "@deck.gl/layers": "^10.0.0-rc.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "vite": "^8.4.2"
   },
   "resolutions": {
-    "tar": "8.0.2",
-    "fflate@npm:0.7.4": "0.7.5"
+    "tar": "8.0.2"
   }
 }

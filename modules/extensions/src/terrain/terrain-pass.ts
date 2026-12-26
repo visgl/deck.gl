@@ -36,18 +36,18 @@ export class TerrainPass extends LayersPass {
 
   renderHeightMap(heightMap: HeightMapBuilder, opts: Partial<TerrainPassRenderOptions>) {
     // console.log('Updating height map')
-    const target = heightMap.getRenderFramebuffer();
+    const framebuffer = heightMap.getRenderFramebuffer();
     const viewport = heightMap.renderViewport;
 
-    if (!target || !viewport) {
+    if (!framebuffer || !viewport) {
       return;
     }
 
-    target.resize(viewport);
+    framebuffer.resize(viewport);
 
     this.render({
       ...opts,
-      target,
+      framebuffer,
       pass: 'terrain-height-map',
       layers: opts.layers!,
       viewports: [viewport],
@@ -58,19 +58,19 @@ export class TerrainPass extends LayersPass {
 
   renderTerrainCover(terrainCover: TerrainCover, opts: Partial<TerrainPassRenderOptions>) {
     // console.log('Updating terrain cover ' + terrainCover.id)
-    const target = terrainCover.getRenderFramebuffer();
+    const framebuffer = terrainCover.getRenderFramebuffer();
     const viewport = terrainCover.renderViewport;
 
-    if (!target || !viewport) {
+    if (!framebuffer || !viewport) {
       return;
     }
 
     const layers = terrainCover.filterLayers(opts.layers!);
-    target.resize(viewport);
+    framebuffer.resize(viewport);
 
     this.render({
       ...opts,
-      target,
+      framebuffer,
       pass: `terrain-cover-${terrainCover.id}`,
       layers,
       viewports: [viewport],

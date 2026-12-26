@@ -86,7 +86,7 @@ class MyWidget extends Widget {
   onRenderHTML(rootElement) {
     render(
       <Tooltip content="My tooltip text">
-        <button onClick={...}>Do thing</button>
+        <button onClick={() => {/* ... */}}>Do thing</button>
       </Tooltip>,
       rootElement
     );

@@ -32,9 +32,9 @@ test('DeckRenderer#post processing renders to the supplied canvas framebuffer', 
     setup() {},
     cleanup() {},
     preRender() {},
-    postRender({target, swapBuffer}: PostRenderOptions) {
-      postRenderTargets.push(target);
-      return target || swapBuffer;
+    postRender({framebuffer, swapBuffer}: PostRenderOptions) {
+      postRenderTargets.push(framebuffer);
+      return framebuffer || swapBuffer;
     }
   });
   const deckRenderer = new DeckRenderer(device);
@@ -46,7 +46,7 @@ test('DeckRenderer#post processing renders to the supplied canvas framebuffer', 
     views: {},
     onViewportActive: () => {},
     effects: [createEffect('first-effect'), createEffect('last-effect')],
-    target: null,
+    framebuffer: null,
     canvasContext
   });
 

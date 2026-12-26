@@ -1,0 +1,28 @@
+{
+  "name": "deckgl-example-react-nextjs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "next dev",
+    "start-local": "DECK_GL_LOCAL=true next dev --webpack",
+    "build": "next build",
+    "serve": "next start"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^10.0.0-rc.1",
+    "@deck.gl/layers": "^10.0.0-rc.1",
+    "@deck.gl/react": "^10.0.0-rc.1",
+    "@deck.gl/widgets": "^10.0.0-rc.1",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.14",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}

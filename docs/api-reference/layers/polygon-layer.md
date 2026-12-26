@@ -94,7 +94,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {PolygonLayer} from '@deck.gl/layers';
+import {PolygonLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type ZipCode = {
@@ -105,29 +105,31 @@ type ZipCode = {
 };
 
 function App() {
-  const layer = new PolygonLayer<ZipCode>({
-    id: 'PolygonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-zipcodes.json',
-
-    getPolygon: (d: ZipCode) => d.contour,
-    getElevation: (d: ZipCode) => d.population / d.area / 10,
-    getFillColor: (d: ZipCode) => [d.population / d.area / 60, 140, 0],
-    getLineColor: [255, 255, 255],
-    getLineWidth: 20,
-    lineWidthMinPixels: 1,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<ZipCode>) => object && `${object.zipcode}\nPopulation: ${object.population}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<ZipCode>) =>
+        object && `${object.zipcode}\nPopulation: ${object.population}`
+      }
+    >
+      <PolygonLayer<ZipCode>
+        id="PolygonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-zipcodes.json"
+        getPolygon={(d: ZipCode) => d.contour}
+        getElevation={(d: ZipCode) => d.population / d.area / 10}
+        getFillColor={(d: ZipCode) => [d.population / d.area / 60, 140, 0]}
+        getLineColor={[255, 255, 255]}
+        getLineWidth={20}
+        lineWidthMinPixels={1}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -155,10 +157,10 @@ new PolygonLayer<DataT>(...props: PolygonLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

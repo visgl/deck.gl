@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, _GlobeView as GlobeView} from '@deck.gl/core';
+import {Deck, GlobeView} from '@deck.gl/core';
 import {SolidPolygonLayer, GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
 
 import type {Feature, FeatureCollection, Point} from 'geojson';
@@ -33,7 +33,8 @@ const INITIAL_VIEW_STATE = {
 };
 
 new Deck({
-  views: new GlobeView(),
+  // Subdivide large polygons so that they follow the globe
+  views: new GlobeView({resolution: 36}),
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [

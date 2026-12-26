@@ -166,7 +166,7 @@ Remarks:
 To attach the widget to one view of several, set its [`viewId`](../../api-reference/core/widget.md#viewid). Nesting the component inside a view component does not attach it to that view.
 
 ```tsx
-<DeckGL views={[new MapView({id: 'main'}), new MapView({id: 'minimap', ...})]}>
+<DeckGL views={[new MapView({id: 'main'}), new MapView({id: 'minimap', /* ... */})]}>
   <RotateWidget id="rotate" viewId="minimap" />
 </DeckGL>
 ```

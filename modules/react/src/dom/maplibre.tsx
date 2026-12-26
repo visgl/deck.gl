@@ -24,7 +24,9 @@ export const DeckGL = createDeckGL<MapLibreOverlayProps, MapLibreOverlay, Contro
   /** `MapLibreOverlay` renders deck.gl views beside the map's own view, which has the id 'maplibre'. */
   forwardViews: true,
   /** Adds the overlay to the `map` prop's map as a control. */
-  attach: attachControl
+  attach: attachControl,
+  /** Attaches to an enclosing React Map GL `<Map>` when `map` is not passed. */
+  hostTypes: ['maplibre']
 });
 
 export type {MapLibreOverlay, MapLibreOverlayProps};

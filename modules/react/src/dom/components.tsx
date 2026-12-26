@@ -24,6 +24,7 @@ import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
 import {FiberProvider, useContextMap} from 'its-fine';
+import {useMapView} from '@vis.gl/react-fiber/context';
 import type {ContextBridge} from 'its-fine';
 import {createElement, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, RefObject} from 'react';
@@ -219,6 +220,11 @@ export interface CreateDeckGLOptions<Props, Instance extends DeckGLRenderer, Map
    * `attach`, a `map` prop is an ordinary prop that reaches the overlay like any other.
    */
   attach?: (map: MapT, overlay: Instance) => () => void;
+  /**
+   * `MapView` host types whose host the root attaches to when it has no `map` prop, such as
+   * `'maplibre'` for a root inside React Map GL's `<Map>`. Requires `attach`.
+   */
+  hostTypes?: readonly string[];
 }
 
 type ComponentProps<Props, Instance extends DeckGLRenderer, MapT = never> = DeckGLRootProps<
@@ -226,6 +232,17 @@ type ComponentProps<Props, Instance extends DeckGLRenderer, MapT = never> = Deck
   Props,
   MapT
 >;
+
+/**
+ * Gives the root's commit a layout effect whenever `DeckGL`'s props change. React runs
+ * `prepareForCommit`, which applies the props before the children reach deck.gl, only for a commit
+ * with effects, and the children alone may not have any. The effect also applies the props, in
+ * case the commit had run without them.
+ */
+function CommitConfig({config, apply}: {config: DeckGLConfiguration; apply: () => void}): null {
+  useIsomorphicLayoutEffect(apply, [config]);
+  return null;
+}
 
 function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = never>(
   options?: CreateDeckGLOptions<Props, Instance, MapT>
@@ -261,10 +278,20 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     // ordinary prop that the overlay may declare and read itself.
     let map: MapT | null | undefined;
     let deckglProps: object = rootProps;
+    // The nearest map that shares itself in `MapViewContext`, such as React Map GL's `<Map>`
+    const enclosingView = useMapView();
     if (attach) {
       const {map: hostMap, ...overlayProps} = rootProps;
       map = hostMap;
       deckglProps = overlayProps;
+      // Without a `map` prop, attach to an enclosing map of a type this root supports
+      if (
+        map === undefined &&
+        enclosingView &&
+        options?.hostTypes?.includes(enclosingView.hostType)
+      ) {
+        map = enclosingView.host as MapT;
+      }
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
     // creates a new root and tooltip, and taking the overlay off its map removes the overlay's
@@ -393,30 +420,57 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       connection.setRoot(root);
       rootConfig = {...rootConfig, onAfterRender: connection.wrapAfterRender(config.onAfterRender)};
 
-      const tree = (
-        <Bridge>
-          <DeckConnectionContext.Provider value={connection}>
-            <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
-          </DeckConnectionContext.Provider>
-        </Bridge>
-      );
-      // A new root commits its first tree before `configure`, which creates deck.gl with it.
-      const isNewRoot = configured.current?.root !== root;
-      if (isNewRoot) {
-        root.render(tree);
-      }
-
-      // Each `configure` calls deck.gl `setProps`. Only call it for a new root or a changed
-      // config; new children reach deck.gl through the render commit alone.
-      if (isNewRoot || configured.current?.config !== config) {
+      /**
+       * Passes the props to deck.gl with `configure`, unless this root already has them. Only a
+       * new root or a changed config calls deck.gl `setProps`.
+       */
+      const applyConfig = () => {
+        if (configured.current?.root === root && configured.current.config === config) {
+          return;
+        }
         configured.current = {config, root};
         root.configure(rootConfig);
         overlay.current = root.store.getState().deckgl as Instance | null;
         notifyDeckChange(overlay.current);
         // `useDeck` returns the new instance before its first frame
         connection.notify();
-      }
-      if (!isNewRoot) {
+      };
+      /**
+       * Applies the props when the root commits, just before the children reach deck.gl. An
+       * error goes to the same handler as one thrown while the children render.
+       */
+      const applyConfigOnCommit = () => {
+        // A new root is configured below, after its first commit.
+        if (configured.current?.root !== root) {
+          return;
+        }
+        try {
+          applyConfig();
+        } catch (error) {
+          handleRootError(error as Error);
+        }
+      };
+
+      const tree = (
+        <Bridge>
+          <DeckConnectionContext.Provider value={connection}>
+            <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
+            {/* Beside the error boundary, so it adds nothing to the ids of the children's elements. */}
+            <CommitConfig config={config} apply={applyConfigOnCommit} />
+          </DeckConnectionContext.Provider>
+        </Bridge>
+      );
+      if (configured.current?.root !== root) {
+        // A new root commits its first tree before `configure`, which creates deck.gl with it.
+        root.render(tree);
+        applyConfig();
+      } else if (children != null) {
+        // JSX children reach deck.gl in a later task, when the root commits. The props wait for that
+        // commit, so deck.gl never draws them with layers from an earlier render.
+        root.configureOnCommit(applyConfigOnCommit);
+        root.render(tree);
+      } else {
+        applyConfig();
         root.render(tree);
       }
     }, [children, config, Bridge, contextValues, handleRootError, connection]);

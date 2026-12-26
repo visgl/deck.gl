@@ -50,7 +50,7 @@ export default class PostProcessEffect implements Effect {
   postRender({
     inputBuffer,
     swapBuffer,
-    target,
+    framebuffer,
     clearCanvas,
     depthTexture,
     viewports
@@ -105,11 +105,11 @@ export default class PostProcessEffect implements Effect {
     this.outputModel.setProps({backgroundTexture: outputTexture});
     this.outputModel.predraw(commandEncoder);
 
-    const outputBuffer = target === undefined ? swapBuffer : target;
+    const outputBuffer = framebuffer === undefined ? swapBuffer : framebuffer;
     const renderPass = commandEncoder.beginRenderPass({
       framebuffer: outputBuffer,
       parameters: {viewport: [0, 0, inputBuffer.width, inputBuffer.height]},
-      clearColor: target === undefined || clearCanvas ? [0, 0, 0, 0] : false,
+      clearColor: framebuffer === undefined || clearCanvas ? [0, 0, 0, 0] : false,
       clearDepth: device.type === 'webgpu' ? false : 1,
       clearStencil: false
     });
