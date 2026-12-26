@@ -212,7 +212,10 @@ export default class DataColumn<Options, State> {
   }
 
   set numInstances(n: number) {
-    this.state.numInstances = n;
+    if (n !== this.state.numInstances) {
+      this.state.bounds = null;
+      this.state.numInstances = n;
+    }
   }
 
   /** @internal Whether this column's GPU buffer contains interleaved high and low components. */
@@ -328,6 +331,8 @@ export default class DataColumn<Options, State> {
   }
 
   setAccessor(accessor: DataColumnSettings<Options>) {
+    // The bounds depend on the size, stride and offset of the accessor.
+    this.state.bounds = null;
     this.state.bufferAccessor = accessor;
   }
 
@@ -346,14 +351,23 @@ export default class DataColumn<Options, State> {
       const min = Array.from(this.value);
       result = [min, min];
     } else {
-      const {value, numInstances, size} = this;
-      const len = numInstances * size;
-      if (value && len && value.length >= len) {
+      const {value, numInstances} = this;
+      const accessor = this.getAccessor();
+      const {size, offset = 0, bytesPerElement} = accessor;
+      const first = offset / bytesPerElement;
+      // A split float32 value has a GPU stride of two float32 values for each component.
+      const gpuElementsPerValue =
+        this._shouldSplitDoublePrecisionValue(value) && value instanceof Float32Array ? 2 : 1;
+      const stride = getStride(accessor) / bytesPerElement / gpuElementsPerValue;
+      // Padding after the last row is optional. Ignore any unused capacity.
+      const end = first + (numInstances - 1) * stride + size;
+      if (value && numInstances > 0 && end <= value.length) {
         const min = new Array(size).fill(Infinity);
         const max = new Array(size).fill(-Infinity);
-        for (let i = 0; i < len; ) {
+        for (let row = 0; row < numInstances; row++) {
+          const start = first + row * stride;
           for (let j = 0; j < size; j++) {
-            const v = value[i++];
+            const v = value[start + j];
             if (v < min[j]) min[j] = v;
             if (v > max[j]) max[j] = v;
           }
