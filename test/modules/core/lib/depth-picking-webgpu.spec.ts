@@ -8,7 +8,7 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Geometry} from '@luma.gl/engine';
 import {GridLayer, HexagonLayer} from '@deck.gl/aggregation-layers';
-import {Deck, MapView} from '@deck.gl/core';
+import {Deck, MapView, TerrainController} from '@deck.gl/core';
 import type {Layer} from '@deck.gl/core';
 import {
   ArcLayer,
@@ -254,6 +254,45 @@ async function pickCenter(type: 'webgl' | 'webgpu', layer: Layer, pitch: number 
 }
 
 for (const type of ['webgl', 'webgpu'] as const) {
+  test(`depthPicking#overlapping picks on different canvases on ${type}`, async context => {
+    if (type === 'webgpu' && !(await getWebGPUTestDevice())) return context.skip();
+    const smallSize = 32;
+    const canvases = [SIZE, smallSize].map(size => {
+      const canvas = document.createElement('canvas');
+      canvas.id = `depth-picking-${size}`;
+      canvas.style.width = canvas.style.height = `${size}px`;
+      document.body.appendChild(canvas);
+      return canvas;
+    });
+    const errors: Error[] = [];
+    const deck = new Deck({
+      _canvases: canvases,
+      useDevicePixels: false,
+      deviceProps: {type, adapters: [type === 'webgpu' ? webgpuAdapter : webgl2Adapter]},
+      pickAsync: 'async',
+      views: canvases.map(({id}) => new MapView({id, canvasId: id})),
+      viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 14},
+      layers: [LAYERS.ScatterplotLayer[0]()],
+      onError: error => errors.push(error)
+    });
+    try {
+      await expect.poll(() => deck.isInitialized).toBe(true);
+      const [center, pointer] = await Promise.all([
+        deck['_pickPositionAsyncForController'](SIZE / 2, SIZE / 2, canvases[0].id),
+        deck.pickObjectAsync({x: smallSize / 2, y: smallSize / 2, canvasId: canvases[1].id})
+      ]);
+      expect(errors).toEqual([]);
+      expect(pointer?.viewport?.id).toBe(canvases[1].id);
+      expect(center?.viewport?.id).toBe(canvases[0].id);
+      expect(Math.abs(center!.coordinate![2] - ALTITUDE)).toBeLessThan(2);
+    } finally {
+      const ownedDevice = deck['device'];
+      deck.finalize();
+      ownedDevice?.destroy();
+      for (const canvas of canvases) canvas.remove();
+    }
+  });
+
   for (const [name, [makeLayer, index]] of Object.entries(LAYERS)) {
     test(`depthPicking#${name} on ${type}`, async context => {
       if (type === 'webgpu' && !(await getWebGPUTestDevice())) return context.skip();
@@ -286,4 +325,42 @@ test('depthPicking#BitmapLayer in a tilted view on webgpu', async ({skip}) => {
     Math.abs(info.coordinate![2] - ALTITUDE),
     `picked height ${info.coordinate![2]} is within 2 m of the surface`
   ).toBeLessThan(2);
+});
+
+test('TerrainController#follows the center of a pitched mesh on WebGPU', async ({skip}) => {
+  if (!(await getWebGPUTestDevice())) return skip();
+  const errors: Error[] = [];
+  const deck = new Deck({
+    width: 400,
+    height: 400,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgpu', adapters: [webgpuAdapter]},
+    views: new MapView({controller: {type: TerrainController}}),
+    initialViewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 15, pitch: 50, bearing: 30},
+    layers: [
+      new MeshLayer({
+        id: 'terrain',
+        data: [0],
+        pickable: '3d',
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: DATA[PICKED_INDEX],
+        getPosition: [0, 0, 0],
+        mesh: makeSquareMesh(500),
+        pbrMaterial: {pbrMetallicRoughness: {baseColorFactor: [1, 1, 1, 1]}}
+      })
+    ],
+    onError: error => errors.push(error)
+  });
+  try {
+    await expect
+      .poll(() => Math.abs((deck.getViewports()[0]?.position[2] ?? 0) - ALTITUDE), {
+        timeout: 10000
+      })
+      .toBeLessThan(2);
+    expect(errors).toEqual([]);
+  } finally {
+    const ownedDevice = deck['device'];
+    deck.finalize();
+    ownedDevice?.destroy();
+  }
 });

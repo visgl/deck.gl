@@ -3,11 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {MapView, log} from '@deck.gl/core';
+import {MapView, TerrainController, log} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {equals} from '@math.gl/core/matrix';
 import {EventManager} from 'mjolnir.js';
 import type {CanvasContext} from '@luma.gl/core';
+import {Timeline} from '@luma.gl/engine';
 
 test('ViewManager#constructor', () => {
   const viewManager = new ViewManager({
@@ -170,6 +171,155 @@ test('ViewManager#controllers', () => {
     'controllers are deleted'
   ).toBeFalsy();
 });
+
+test('ViewManager keeps the top view first when its controller type changes', () => {
+  const element = document.createElement('div');
+  const eventManager = new EventManager(element);
+  const main = new MapView({id: 'main', controller: true});
+  const inset = {id: 'inset', width: 50, height: 50};
+  const changedViews: string[] = [];
+  const viewManager = new ViewManager({
+    eventManager,
+    views: [main, new MapView({...inset, controller: {type: TerrainController}})],
+    viewState: {longitude: -122, latitude: 38, zoom: 12},
+    width: 100,
+    height: 100,
+    onViewStateChange: ({viewId}) => changedViews.push(viewId)
+  });
+  try {
+    const finalize = vi.spyOn(viewManager.controllers.inset!, 'finalize');
+    viewManager.setProps({views: [main, new MapView({...inset, controller: true})]});
+    expect(finalize).toHaveBeenCalledOnce();
+
+    // Zoom inside the inset, then over the part of the main view it leaves exposed.
+    changedViews.length = 0;
+    for (const clientX of [25, 75]) {
+      element.dispatchEvent(new WheelEvent('wheel', {clientX, clientY: 25, deltaY: -120}));
+    }
+    expect(changedViews).toEqual(['inset', 'main']);
+  } finally {
+    viewManager.finalize();
+    eventManager.destroy();
+  }
+});
+
+test.each([100, 150])(
+  'TerrainController#keeps the camera stable when a recreated controller samples %i m',
+  async altitude => {
+    vi.useFakeTimers({toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
+    const main = new MapView({id: 'main', controller: {type: TerrainController}});
+    const inset = {id: 'inset', width: 50, height: 50};
+    const initial = {longitude: 0, latitude: 0, zoom: 15, pitch: 50};
+    const onViewStateChange = vi.fn();
+    const pickPositionAsync = vi.fn(async (x: number, y: number, viewId: string) =>
+      viewId === 'main' ? {coordinate: [0, 0, 100]} : null
+    );
+    const viewManager = new ViewManager({
+      timeline: new Timeline(),
+      views: [main, new MapView({...inset, controller: {type: TerrainController}})],
+      viewState: {main: initial, inset: initial},
+      width: 400,
+      height: 300,
+      onViewStateChange,
+      pickPositionAsync
+    });
+    try {
+      onViewStateChange.mockClear();
+      await vi.advanceTimersByTimeAsync(20);
+      const rebased = onViewStateChange.mock.calls[0][0].viewState;
+      expect(rebased.position).toEqual([0, 0, 100]);
+
+      // Changing the inset's controller recreates the lower controller to keep event order.
+      viewManager.setProps({
+        views: [main, new MapView({...inset, controller: true})],
+        viewState: {main: rebased, inset: initial}
+      });
+      const cameraZ = viewManager.getViewport('main')!.cameraPosition[2];
+      onViewStateChange.mockClear();
+      pickPositionAsync.mockClear().mockResolvedValue({coordinate: [0, 0, altitude]});
+      await vi.advanceTimersByTimeAsync(20);
+      expect(pickPositionAsync).toHaveBeenCalledExactlyOnceWith(200, 150, 'main');
+      if (altitude === 100) {
+        expect(onViewStateChange).not.toHaveBeenCalled();
+      } else {
+        const next = onViewStateChange.mock.calls[0][0].viewState;
+        expect(next.position).toEqual([0, 0, altitude]);
+        viewManager.setProps({viewState: {main: next, inset: initial}});
+        expect(viewManager.getViewport('main')!.cameraPosition[2]).toBeCloseTo(cameraZ, 8);
+      }
+    } finally {
+      viewManager.finalize();
+      vi.useRealTimers();
+    }
+  }
+);
+
+test.each(['move', 'drag', 'replace', 'finalize', 'equal bounds'])(
+  'TerrainController#handles a pending center pick after %s',
+  async change => {
+    vi.useFakeTimers({toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
+    const viewState = {longitude: -122, latitude: 38, zoom: 15, pitch: 50};
+    const onViewStateChange = vi.fn();
+    let resolvePick!: (result: {coordinate: number[]}) => void;
+    const pending = new Promise<{coordinate: number[]}>(resolve => {
+      resolvePick = resolve;
+    });
+    const pickPositionAsync = vi.fn(() => pending);
+    const makeView = () =>
+      new MapView({
+        id: 'map',
+        x: 10,
+        width: 200,
+        controller: {
+          type: TerrainController,
+          maxBounds: [
+            [-123, 37],
+            [-121, 39]
+          ]
+        }
+      });
+    const viewManager = new ViewManager({
+      timeline: new Timeline(),
+      eventManager: null,
+      views: [makeView()],
+      viewState,
+      width: 400,
+      height: 300,
+      onViewStateChange,
+      pickPositionAsync
+    });
+    try {
+      vi.advanceTimersByTime(600);
+      expect(pickPositionAsync).toHaveBeenCalledExactlyOnceWith(110, 150, 'map');
+      if (change === 'move') {
+        viewManager.setProps({viewState: {...viewState, zoom: 16}});
+      } else if (change === 'drag') {
+        vi.spyOn(viewManager.controllers.map!, 'isDragging').mockReturnValue(true);
+      } else if (change === 'replace') {
+        viewManager.setProps({views: [new MapView({id: 'map', controller: true})]});
+      } else if (change === 'equal bounds') {
+        viewManager.setProps({views: [makeView()]});
+      } else {
+        viewManager.finalize();
+      }
+      onViewStateChange.mockClear();
+      resolvePick({coordinate: [-122, 38, 100]});
+      await pending;
+      if (change === 'equal bounds') {
+        expect(onViewStateChange.mock.calls[0]?.[0].viewState.position).toEqual([0, 0, 100]);
+      } else {
+        expect(onViewStateChange).not.toHaveBeenCalled();
+      }
+      if (change === 'replace' || change === 'finalize') {
+        vi.advanceTimersByTime(600);
+        expect(pickPositionAsync).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      viewManager.finalize();
+      vi.useRealTimers();
+    }
+  }
+);
 
 test('ViewManager#duplicate view ids', () => {
   const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});

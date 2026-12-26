@@ -51,6 +51,8 @@ Supports all [MapController options](./map-controller.md#options) with the follo
 
 - `rotationPivot` - default `'3d'` (rotate around the picked object under the pointer)
 
+On WebGPU and with `pickAsync: 'async'`, the controller samples elevation at the viewport center asynchronously. The `'3d'` rotation pivot falls back to the viewport center because rotation starts before a pointer pick can finish.
+
 ## Source
 
 [modules/core/src/controllers/terrain-controller.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/controllers/terrain-controller.ts)

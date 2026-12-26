@@ -167,6 +167,12 @@ export type ViewStateChangeParameters<ViewStateT = any> = {
 
 const pinchEventWorkaround: any = {};
 
+/** Starts a deferred position query, or returns undefined to use synchronous picking. */
+type AsyncPositionPicker = (
+  x: number,
+  y: number
+) => Promise<{coordinate?: number[] | null} | null> | undefined;
+
 export default abstract class Controller<ControllerState extends IViewState<ControllerState>> {
   abstract get ControllerState(): ConstructorOf<ControllerState>;
   abstract get transition(): TransitionProps;
@@ -181,6 +187,9 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
   protected onStateChange: (state: InteractionState) => void;
   protected makeViewport: (opts: Record<string, any>) => Viewport;
   protected pickPosition?: (x: number, y: number) => {coordinate?: number[] | null} | null;
+
+  /** Optional readback for controllers that can wait for a position. */
+  protected pickPositionAsync?: AsyncPositionPicker;
 
   private _controllerState?: ControllerState;
   private _events: Record<string, boolean> = {};
@@ -224,6 +233,8 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     onViewStateChange: (params: ViewStateChangeParameters) => void;
     onStateChange: (state: InteractionState) => void;
     pickPosition?: (x: number, y: number) => {coordinate?: number[] | null} | null;
+    /** Query a position asynchronously when the picking mode requires it. */
+    pickPositionAsync?: AsyncPositionPicker;
   }) {
     this.transitionManager = new TransitionManager<ControllerState>({
       ...opts,
@@ -244,6 +255,7 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     this.onStateChange = opts.onStateChange || (() => {});
     this.makeViewport = opts.makeViewport;
     this.pickPosition = opts.pickPosition;
+    this.pickPositionAsync = opts.pickPositionAsync;
   }
 
   set events(customEvents) {

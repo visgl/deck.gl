@@ -1520,6 +1520,43 @@ test('Deck#controller pickPosition returns null in async mode', async () => {
   deck.finalize();
 });
 
+test('Deck#deferred controller picks reject other views and recover after readback errors', async () => {
+  const onError = vi.fn();
+  const deck = new Deck({
+    device,
+    width: 100,
+    height: 100,
+    pickAsync: 'async',
+    views: [new MapView({id: 'map'}), new MapView({id: 'inset'})],
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    onError
+  });
+  try {
+    await waitForRender(deck);
+    const [map, inset] = deck.getViewports();
+    const failure = new Error('Readback failed');
+    const pick = vi.spyOn(deck, 'pickObjectAsync');
+    const info = {
+      ...createPickingInfo(),
+      picked: true,
+      index: 0,
+      color: null,
+      pixelRatio: 1,
+      coordinate: [0, 0, 100]
+    };
+    pick.mockRejectedValueOnce(failure);
+    pick.mockResolvedValueOnce({...info, viewport: inset});
+    pick.mockResolvedValueOnce({...info, viewport: map});
+    const pickCenter = () => deck['_pickPositionAsyncForController'](50, 50, 'map');
+    expect(await pickCenter()).toBeNull();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(await pickCenter()).toBeNull();
+    expect((await pickCenter())?.coordinate).toEqual([0, 0, 100]);
+  } finally {
+    deck.finalize();
+  }
+});
+
 test('Deck#pickAsync sync on WebGPU reports an error', async () => {
   const errors: Error[] = [];
   const deck = new Deck({
