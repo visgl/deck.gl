@@ -377,6 +377,34 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
       expect(totalBrightness(faded) / brightness).toBeCloseTo(Math.pow(0.5, 1 / 2.2), 2);
     });
 
+  it('picks offset paths at the rendered height when a pick filter excludes terrain', async () => {
+    const terrain = createTerrain(() => 40, true);
+    await renderFrame(
+      {extensions: [new TerrainExtension()], terrainDrawMode: 'offset'},
+      35,
+      0,
+      terrain
+    );
+    deck!.setProps({layerFilter: ({layer, isPicking}) => !isPicking || layer.id !== terrain.id});
+    const viewport = deck!.getViewports()[0];
+    const [x, y] = viewport.project([-50, 0, 40]);
+    const pick = await deck!.pickObjectAsync({x, y, radius: 3});
+    expect(pick?.layer?.id).toBe('path-offset');
+  });
+
+  it('does not pick a flat copy of a draped path when layerIds excludes terrain', async () => {
+    const terrain = createTerrain(() => 40, true);
+    await renderFrame(
+      {extensions: [new TerrainExtension()], terrainDrawMode: 'drape'},
+      35,
+      0,
+      terrain
+    );
+    const viewport = deck!.getViewports()[0];
+    const [x, y] = viewport.project([-50, 0, 0]);
+    expect(await deck!.pickObjectAsync({x, y, radius: 3, layerIds: ['path-drape']})).toBeNull();
+  });
+
   it('encodes terrain picking only when the terrain is pickable', async () => {
     const terrain = createTerrain(() => 25, true);
     const props = {extensions: [new TerrainExtension()], terrainDrawMode: 'offset' as const};
