@@ -452,9 +452,13 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
       !subdivisionStep &&
       getProjectionBend(normalizedBounds as Position[], transform) > MAX_QUAD_BEND
     ) {
+      // `_projectionTolerance` throws when the packed CRS has no linear units.
+      const toleranceHint = getMetersPerUnit(this.state.packedCrs)
+        ? ' or `_projectionTolerance` on the layer'
+        : '';
       // The logger shows equal messages once, so the tiles of one layer give one warning.
       log.warn(
-        `${this.root.id}: the view projection bends this image, but only its corners are projected. Set \`resolution\` on the view or \`_projectionTolerance\` on the layer.`
+        `${this.root.id}: the view projection bends this image, but only its corners are projected. Set \`resolution\` on the view${toleranceHint}.`
       )();
     }
     return createMesh(

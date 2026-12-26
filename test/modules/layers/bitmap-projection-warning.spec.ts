@@ -14,6 +14,8 @@ import {
 } from '@deck.gl/core';
 import {BitmapLayer, type BitmapLayerProps} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
+// @ts-expect-error internal module
+import {getProjectionBend} from '@deck.gl/layers/bitmap-layer/create-mesh';
 
 /** Polar stereographic grid of sea ice data (EPSG:3412). */
 const SEA_ICE_CRS =
@@ -51,6 +53,7 @@ async function getProjectedViewport(crs: string, resolution = 0): Promise<Viewpo
 /** Returns the warnings of a layer, or of a bitmap layer with the given props, in a viewport. */
 function getWarnings(viewport: Viewport, input: Layer | Partial<BitmapLayerProps>): string[] {
   const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  warn.mockClear();
   const manager = new LayerManager(device, {viewport});
   manager.setProps({
     onError: error => {
@@ -116,4 +119,45 @@ test('does not warn when a resolution or a tolerance refines the image', async (
 test('does not warn in a Web Mercator view', () => {
   const viewport = new WebMercatorViewport({width: 800, height: 600, longitude: 0, latitude: 0});
   expect(getWarnings(viewport, {bounds: [-180, -80, 180, 80]})).toEqual([]);
+});
+
+test('measures the bend against the two triangles that are drawn', () => {
+  const quad = [
+    [0, 0],
+    [0, 1],
+    [1, 1],
+    [1, 0]
+  ];
+  // The center is projected to [0.75, 0.5], and the diagonal edge draws it at [1, 0.5].
+  const bend = getProjectionBend(quad, ([x, y, z]) => [x * (1 + y), y, z]);
+  expect(bend).toBeCloseTo(0.25 / Math.sqrt(5), 6);
+  expect(getProjectionBend(quad, ([x, y, z]) => [2 * x + y + 5, y - x, z])).toBeCloseTo(0, 12);
+});
+
+test('gives only the options that work in a Web Mercator view', () => {
+  const flat = new WebMercatorViewport({width: 800, height: 600, longitude: 0, latitude: -80});
+  const image = {...seaIce, bounds: [500000, 500000, 3950000, 4350000]} as typeof seaIce;
+  const warnings = getWarnings(flat, image);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain('`resolution`');
+  expect(warnings[0]).not.toContain('_projectionTolerance');
+  const refined = new WebMercatorViewport({
+    width: 800,
+    height: 600,
+    longitude: 0,
+    latitude: -80,
+    resolution: 72
+  });
+  expect(getWarnings(refined, image)).toEqual([]);
+});
+
+test('ignores heights, which can have another unit than the horizontal position', () => {
+  const quad = [
+    [-20, -20],
+    [-20, 20],
+    [20, 20],
+    [20, -20]
+  ];
+  // A change of ellipsoid moves the height by some meters, and XY stays in degrees.
+  expect(getProjectionBend(quad, ([x, y]) => [x, y, 40 - y * y])).toBe(0);
 });
