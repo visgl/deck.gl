@@ -376,10 +376,10 @@ test('BitmapLayer keeps its projected mesh when bounds are equal by value', () =
       inverse: ([x, y, z = 0]) => [x, y - x * x, z]
     }
   });
-  const corners = () => [
+  const corners = (topRightX = 3) => [
     [0, 0],
     [0, 2],
-    [3, 3],
+    [topRightX, 3],
     [2, 0]
   ];
   let initialCalls = 0;
@@ -403,6 +403,13 @@ test('BitmapLayer keeps its projected mesh when bounds are equal by value', () =
         onAfterUpdate({layer, oldState}) {
           expect(layer.state.mesh).toBe(oldState.mesh);
           expect(forward).toBe(initialCalls);
+        }
+      },
+      {
+        updateProps: {bounds: corners(4)},
+        onAfterUpdate({layer, oldState}) {
+          expect(layer.state.mesh).not.toBe(oldState.mesh);
+          expect(Math.max(...layer.state.mesh.positions)).toBe(4);
         }
       },
       {
