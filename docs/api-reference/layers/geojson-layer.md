@@ -486,6 +486,8 @@ This section is about the special requirements when [supplying attributes direct
 
 The most common way to supply binary data is to use the [flat GeoJSON format](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary), this is done by default when using the [MVTLayer](../geo-layers/mvt-layer.md). 
 
+With binary data, accessors such as `getFillColor` get an object `{properties, id}` in place of a full GeoJSON feature. `properties` holds the string and numeric properties of the feature. `id` is set only when `fields` has an `id` for that feature.
+
 ### Binary format details
 
 In general this format is not intended to be human readable, and rather than being edited by hand should be generated with [geojsonToBinary](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary). The purpose of this section is to help explain how this format works.
