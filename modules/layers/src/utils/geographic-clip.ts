@@ -84,7 +84,7 @@ function getClipOptions(
     size,
     edgeModel: 'linear',
     linearLongitude,
-    seamLongitude: clip.seamLongitude,
+    seamLongitude: clip.seamLongitude ?? 180,
     latitudeRange: clip.latitudeRange ?? [-90, 90]
   };
 }
@@ -136,40 +136,35 @@ function hasPoleClosure(positions: NumericArray, size: number): boolean {
   return poleEdgeSpan > 0 && (poleEdgeSpan >= 360 || windsOnce(positions, size));
 }
 
-/** Check whether a ring has a longitude step of exactly ±360°, a full turn. */
-function hasFullTurnStep(positions: NumericArray, size: number): boolean {
-  for (let i = size; i < positions.length; i += size) {
-    if (Math.abs(positions[i] - positions[i - size]) === 360) return true;
+/**
+ * Split each longitude step of exactly ±360° of a ring into three steps. The step is a full turn,
+ * as for the ±180° corners of a latitude band, and its shortest step would be 0.
+ */
+function splitFullTurnSteps(positions: NumericArray, size: number): NumericArray {
+  const split: number[] = [];
+  for (let i = 0; i < positions.length; i += size) {
+    const next = (i + size) % positions.length;
+    for (let axis = 0; axis < size; axis++) split.push(positions[i + axis]);
+    if (Math.abs(positions[next] - positions[i]) !== 360) continue;
+    for (const fraction of [1 / 3, 2 / 3]) {
+      for (let axis = 0; axis < size; axis++) {
+        const start = positions[i + axis];
+        split.push(start + (positions[next + axis] - start) * fraction);
+      }
+    }
   }
-  return false;
+  return split;
 }
 
-/**
- * Replace each longitude step with its shortest step, so supplied and shortest edges agree.
- * A step of exactly ±360° stays a full turn, as for the ±180° corners of a pole-closed ring.
- * With `closeRing`, a closed ring ends on its first longitude again. A path can keep its unrolled
- * last longitude, which is the same place but keeps the closing step short.
- */
-function unrollShortestLongitudes(
-  positions: NumericArray,
-  size: number,
-  closeRing = true
-): NumericArray {
+/** Replace each longitude step of a ring with its shortest step, so both edge modes agree. */
+function unrollShortestLongitudes(positions: NumericArray, size: number): NumericArray {
   const unrolled = Array.from(positions);
   for (let i = size; i < unrolled.length; i += size) {
-    const supplied = positions[i] - positions[i - size];
-    const delta = supplied % 360;
-    const step =
-      Math.abs(supplied) === 360
-        ? supplied
-        : delta > 180
-          ? delta - 360
-          : delta < -180
-            ? delta + 360
-            : delta;
+    const delta = (positions[i] - positions[i - size]) % 360;
+    const step = delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
     unrolled[i] = unrolled[i - size] + step;
   }
-  if (closeRing && isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
+  if (isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
   return unrolled;
 }
 
@@ -237,8 +232,9 @@ export function clipPolygon(
   const hasClosure = poleClosed.some(Boolean);
   const rings = ringPositions.map<GeographicPolygonRing>((ring, i) => {
     if (poleClosed[i]) return {positions: ring};
-    const clipRing = getClipRing(ring, size, clip);
-    if (hasClosure && !clipRing.pole) clipRing.positions = unrollShortestLongitudes(ring, size);
+    const split = splitFullTurnSteps(ring, size);
+    const clipRing = getClipRing(split, size, clip);
+    if (hasClosure && !clipRing.pole) clipRing.positions = unrollShortestLongitudes(split, size);
     return clipRing;
   });
 
@@ -301,22 +297,18 @@ export function clipPath(
 ): number[][] {
   const closed = isClosedRing(path, size);
   const positions = loop && !closed ? [...path, ...path.slice(0, size)] : path;
-  // Follow the fill: a pole-closed loop keeps its supplied longitudes. A loop with a full-turn
-  // step, such as a latitude-band hole of a pole-closed polygon, keeps its full turns the same way.
-  // In shortest mode they would collapse to zero-length steps.
+  // Follow the fill: a pole-closed loop keeps its supplied longitudes, and another loop keeps its
+  // full turns.
   const isLoop = closed || loop;
   const poleClosed = isLoop && hasPoleClosure(positions, size);
-  const fullTurn = isLoop && !poleClosed && hasFullTurnStep(positions, size);
-  // Keep the unrolled closing vertex: moving it to the first longitude would turn the closing edge
-  // by 360° when another edge was shortened.
-  const input = fullTurn ? unrollShortestLongitudes(positions, size, false) : positions;
-  const linearLongitude = poleClosed || fullTurn ? 'supplied' : 'shortest';
+  const input = isLoop && !poleClosed ? splitFullTurnSteps(positions, size) : positions;
+  const linearLongitude = poleClosed ? 'supplied' : 'shortest';
   const parts = clipGeographicPolyline(input, getClipOptions(clip, size, linearLongitude)).map(
     part => Array.from(part.positions)
   );
 
   // If the loop was cut, rejoin the pieces incident to its original start vertex.
-  if ((closed || loop) && parts.length > 1) {
+  if (isLoop && parts.length > 1) {
     const first = parts[0];
     const last = parts[parts.length - 1];
     if (first.slice(0, size).every((value, i) => value === last[last.length - size + i])) {
