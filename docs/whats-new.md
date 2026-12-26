@@ -2,6 +2,10 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## Unreleased
+
+- [`TerrainExtension`](./api-reference/extensions/terrain-extension.md) layers can follow terrain that a base map draws, through a terrain layer with an experimental `externalTerrain` prop that the base map integration adds.
+
 ## deck.gl v10
 
 Release date: December 2026

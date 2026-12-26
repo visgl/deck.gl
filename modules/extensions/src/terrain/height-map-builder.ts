@@ -70,8 +70,19 @@ export class HeightMapBuilder {
     return this.fbo;
   }
 
-  /** Called every render cycle to check if the framebuffer needs update */
-  shouldUpdate({layers, viewport}: {layers: Layer[]; viewport: Viewport}): boolean {
+  /**
+   * Called every render cycle to check if the framebuffer needs update.
+   * `padding` widens the layers' bounds by that many pixels of the viewport on each side.
+   */
+  shouldUpdate({
+    layers,
+    viewport,
+    padding = 0
+  }: {
+    layers: Layer[];
+    viewport: Viewport;
+    padding?: number;
+  }): boolean {
     const layersChanged =
       layers.length !== this.layers.length ||
       layers.some(
@@ -126,11 +137,12 @@ export class HeightMapBuilder {
     if (!this.layersBoundsCommon) {
       this.renderViewport = null;
     } else if (layersChanged || viewportChanged) {
+      const margin = padding / viewport.scale;
+      const [minX, minY, maxX, maxY] = this.layersBoundsCommon;
+      const paddedBounds: Bounds = [minX - margin, minY - margin, maxX + margin, maxY + margin];
       // On GlobeView, viewport bounds are sphere cartesian — skip intersection
       const bounds =
-        viewport instanceof GlobeViewport
-          ? this.layersBoundsCommon
-          : getRenderBounds(this.layersBoundsCommon, viewport);
+        viewport instanceof GlobeViewport ? paddedBounds : getRenderBounds(paddedBounds, viewport);
       if (bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) {
         this.renderViewport = null;
         return false;

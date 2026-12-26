@@ -10,6 +10,8 @@ import {TerrainCover} from './terrain-cover';
 import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
 import {HeightMapBuilder} from './height-map-builder';
+import {ExternalTerrainManager} from './external-terrain-manager';
+import {getExternalTerrain} from './external-terrain';
 
 import type {Effect, EffectContext, PreRenderOptions, Layer, Viewport} from '@deck.gl/core';
 
@@ -31,6 +33,10 @@ export class TerrainEffect implements Effect {
   private terrainPickingPass!: TerrainPickingPass;
   /** One texture for each primitive terrain layer, into which the draped layers render */
   private terrainCovers: Map<string, TerrainCover> = new Map();
+  /** True if a terrain layer is present, which offset and draped layers follow */
+  private hasTerrain: boolean = false;
+  /** Lets the layers follow terrain drawn by another renderer, if the device supports it */
+  private externalTerrainManager?: ExternalTerrainManager;
 
   setup({device, deck}: EffectContext) {
     this.dummyHeightMap = device.createTexture({
@@ -48,6 +54,17 @@ export class TerrainEffect implements Effect {
       log.warn('Terrain offset mode is not supported by this browser')();
     }
 
+    if (ExternalTerrainManager.isSupported(device)) {
+      this.externalTerrainManager = new ExternalTerrainManager({
+        device,
+        deck,
+        heightMap: this.heightMap,
+        dummyHeightMap: this.dummyHeightMap,
+        terrainPass: this.terrainPass,
+        terrainPickingPass: this.terrainPickingPass
+      });
+    }
+
     deck._addDefaultShaderPlugin(terrainPlugin);
   }
 
@@ -56,6 +73,7 @@ export class TerrainEffect implements Effect {
     if (opts.pickZ) {
       // Do not update if picking attributes
       this.isDrapingEnabled = false;
+      this.externalTerrainManager?.prePickDepth();
       return;
     }
 
@@ -71,7 +89,36 @@ export class TerrainEffect implements Effect {
       opts as TerrainPickingPassRenderOptions
     );
 
-    const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
+    if (!isPicking) {
+      // Includes terrain layers that have not loaded yet, which keep the draped layers hidden
+      let allTerrainLayers = opts.layers.filter(l => l.props.operation.includes('terrain'));
+      if (!this.externalTerrainManager && allTerrainLayers.some(getExternalTerrain)) {
+        log.warn('TerrainExtension cannot follow the terrain of a base map on WebGPU')();
+        allTerrainLayers = allTerrainLayers.filter(l => !getExternalTerrain(l));
+      }
+      this.hasTerrain = allTerrainLayers.length > 0;
+      this.externalTerrainManager?.setTerrainLayers(allTerrainLayers);
+    }
+
+    // Filter out the terrain effect itself to avoid feedback loops when rendering terrain covers
+    // (the terrain cover FBO would be both read and written to). Other effects like MaskEffect
+    // need to be passed through so they can apply to draped layers.
+    const drapeOpts = {...opts, effects: opts.effects?.filter(e => e !== this)};
+
+    if (this.externalTerrainManager?.isActive) {
+      if (isPicking) {
+        this.externalTerrainManager.prePick(layers, viewport, drapeOpts);
+      } else {
+        this.externalTerrainManager.preRender(viewport, drapeOpts);
+        // Covers of terrain layers that deck.gl drew before
+        this._pruneTerrainCovers();
+      }
+      return;
+    }
+
+    const terrainLayers = layers.filter(
+      l => l.props.operation.includes('terrain') && !getExternalTerrain(l)
+    );
     if (terrainLayers.length === 0) {
       return;
     }
@@ -84,14 +131,7 @@ export class TerrainEffect implements Effect {
     }
 
     const drapeLayers = layers.filter(l => l.state.terrainDrawMode === 'drape');
-    // Filter out the terrain effect itself to avoid feedback loops when rendering terrain covers
-    // (the terrain cover FBO would be both read and written to). Other effects like MaskEffect
-    // need to be passed through so they can apply to draped layers.
-    const nonTerrainEffects = opts.effects?.filter(e => e !== this);
-    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, {
-      ...opts,
-      effects: nonTerrainEffects
-    });
+    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, drapeOpts);
   }
 
   getShaderModuleProps(
@@ -123,13 +163,18 @@ export class TerrainEffect implements Effect {
         heightMapBounds: this.heightMap?.bounds,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
-        useTerrainHeightMap: terrainDrawMode === 'offset',
-        terrainSkipRender: terrainDrawMode === 'drape' || !layer.props.operation.includes('draw')
+        useTerrainHeightMap: terrainDrawMode === 'offset' && this.hasTerrain,
+        terrainSkipRender:
+          (terrainDrawMode === 'drape' && this.hasTerrain) ||
+          !layer.props.operation.includes('draw'),
+        drawPickingSurface: this.externalTerrainManager?.getPickingSurfaceRenderer(layer) ?? null
       }
     };
   }
 
   cleanup({deck}: EffectContext): void {
+    this.externalTerrainManager?.delete();
+    this.externalTerrainManager = undefined;
     this.terrainPass.cleanup();
     this.terrainPickingPass.cleanup();
 

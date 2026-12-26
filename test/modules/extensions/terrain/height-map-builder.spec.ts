@@ -134,6 +134,30 @@ test('HeightMapBuilder#diffing#globe', async () => {
   lifecycle.finalize();
 });
 
+test.each([
+  ['WebMercatorViewport', WebMercatorViewport],
+  ['GlobeViewport', GlobeViewport]
+] as const)('HeightMapBuilder#padding keeps its size in pixels in %s', async (_, ViewportType) => {
+  const lifecycle = new LifecycleTester();
+  const [longitude, latitude] = [8, 46.5];
+  const makeViewport = (zoom: number) =>
+    new ViewportType({width: 400, height: 300, longitude, latitude, zoom});
+  const layer = new ScatterplotLayer({data: [[longitude, latitude]], getPosition: d => d});
+  await lifecycle.update({viewport: makeViewport(8), layers: [layer]});
+
+  const heightMap = new HeightMapBuilder(layer.context.device);
+  for (const zoom of [8, 11, 4]) {
+    const viewport = makeViewport(zoom);
+    expect(heightMap.shouldUpdate({layers: [layer], viewport, padding: 32})).toBe(true);
+    const [minX, minY, maxX, maxY] = heightMap.bounds!;
+    expect((maxX - minX) * viewport.scale, `Width at zoom ${zoom}`).toBeCloseTo(64);
+    expect((maxY - minY) * viewport.scale, `Height at zoom ${zoom}`).toBeCloseTo(64);
+  }
+
+  heightMap.delete();
+  lifecycle.finalize();
+});
+
 test('HeightMapBuilder#delete releases the height map texture', async () => {
   const lifecycle = new LifecycleTester();
   const viewport = new WebMercatorViewport({
