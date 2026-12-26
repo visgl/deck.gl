@@ -86,3 +86,114 @@ test('toDoublePrecisionArray', () => {
     'array reconstructs ok'
   ).toBeTruthy();
 });
+
+// Copy of the general loop that toDoublePrecisionArray used before the size 2 and size 3 paths.
+// The exactness test compares the current output with this reference, bit for bit.
+function toDoublePrecisionArrayReference(
+  typedArray: Float64Array,
+  options: {size?: number; startIndex?: number; endIndex?: number}
+): Float32Array {
+  const {size = 1, startIndex = 0} = options;
+  const endIndex = options.endIndex !== undefined ? options.endIndex : typedArray.length;
+  const count = (endIndex - startIndex) / size;
+  const target = new Float32Array((Math.ceil(count) + 1) * size * 2);
+  let sourceIndex = startIndex;
+  let targetIndex = 0;
+  while (sourceIndex < endIndex) {
+    for (let j = 0; j < size; j++) {
+      const value = typedArray[sourceIndex++];
+      target[targetIndex + j] = value;
+      target[targetIndex + j + size] = value - Math.fround(value);
+    }
+    targetIndex += size * 2;
+  }
+  return target.subarray(0, count * size * 2);
+}
+
+const EDGE_VALUES = [
+  0,
+  -0,
+  1,
+  -1,
+  Math.PI,
+  11.576 + 1e-9,
+  48.137 - 1e-10,
+  NaN,
+  Infinity,
+  -Infinity,
+  1e-40, // float32 subnormal
+  -1e-45,
+  5e-324, // float64 subnormal
+  -1e-300,
+  3.4028234663852886e38, // float32 max
+  3.5e38, // float32 overflow
+  -3.5e38,
+  1.7976931348623157e308,
+  Number.MIN_VALUE,
+  2 ** 53 + 2,
+  -123456789.123456789,
+  6378137.000000001
+];
+
+function makeInput(length: number): Float64Array {
+  const array = new Float64Array(length);
+  for (let i = 0; i < length; i++) {
+    array[i] =
+      i < EDGE_VALUES.length * 2
+        ? EDGE_VALUES[i % EDGE_VALUES.length]
+        : ((i * 7919.123456789) % 360) - 180 + i * 1e-11;
+  }
+  return array;
+}
+
+function expectSameBits(actual: Float32Array, expected: Float32Array, message: string): void {
+  expect(actual.length, `${message}: length`).toBe(expected.length);
+  const actualBits = new Uint32Array(actual.buffer, actual.byteOffset, actual.length);
+  const expectedBits = new Uint32Array(expected.buffer, expected.byteOffset, expected.length);
+  let firstMismatch = -1;
+  for (let i = 0; i < expectedBits.length; i++) {
+    if (actualBits[i] !== expectedBits[i]) {
+      firstMismatch = i;
+      break;
+    }
+  }
+  expect(firstMismatch, `${message}: first word that differs`).toBe(-1);
+}
+
+test('toDoublePrecisionArray#matches the general loop bit for bit', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const vertexCount = 37;
+    const input = makeInput(vertexCount * size);
+    const ranges: {startIndex?: number; endIndex?: number}[] = [
+      {},
+      {startIndex: 0, endIndex: input.length},
+      {startIndex: size * 3},
+      {endIndex: size * 20},
+      {startIndex: size * 5, endIndex: size * 30},
+      {startIndex: size * 7, endIndex: size * 7},
+      {startIndex: size * 36, endIndex: size * 37}
+    ];
+    for (const range of ranges) {
+      const options = {size, ...range};
+      const expected = toDoublePrecisionArrayReference(input, options);
+      const actual = toDoublePrecisionArray(input, options);
+      expectSameBits(actual, expected, `size ${size} ${JSON.stringify(range)}`);
+    }
+  }
+  // Default size is 1
+  const input = makeInput(50);
+  expectSameBits(
+    toDoublePrecisionArray(input, {}),
+    toDoublePrecisionArrayReference(input, {}),
+    'default size'
+  );
+  // Plain arrays are also accepted
+  const plainArray = Array.from(makeInput(30));
+  for (const size of [2, 3]) {
+    expectSameBits(
+      toDoublePrecisionArray(plainArray as unknown as Float64Array, {size}),
+      toDoublePrecisionArrayReference(plainArray as unknown as Float64Array, {size}),
+      `plain array size ${size}`
+    );
+  }
+});

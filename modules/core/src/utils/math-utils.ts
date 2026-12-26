@@ -137,8 +137,37 @@ export function toDoublePrecisionArray(
     size: size * 2
   });
 
+  const target = scratchArray;
   let sourceIndex = startIndex;
   let targetIndex = 0;
+  // Size 2 and size 3 are the common position sizes. A fixed loop body is faster than the
+  // general loop. The values that are written are the same.
+  if (size === 3) {
+    for (; sourceIndex < endIndex; sourceIndex += 3, targetIndex += 6) {
+      const x = typedArray[sourceIndex];
+      const y = typedArray[sourceIndex + 1];
+      const z = typedArray[sourceIndex + 2];
+      target[targetIndex] = x;
+      target[targetIndex + 1] = y;
+      target[targetIndex + 2] = z;
+      target[targetIndex + 3] = x - Math.fround(x);
+      target[targetIndex + 4] = y - Math.fround(y);
+      target[targetIndex + 5] = z - Math.fround(z);
+    }
+    return target.subarray(0, count * 6);
+  }
+  if (size === 2) {
+    for (; sourceIndex < endIndex; sourceIndex += 2, targetIndex += 4) {
+      const x = typedArray[sourceIndex];
+      const y = typedArray[sourceIndex + 1];
+      target[targetIndex] = x;
+      target[targetIndex + 1] = y;
+      target[targetIndex + 2] = x - Math.fround(x);
+      target[targetIndex + 3] = y - Math.fround(y);
+    }
+    return target.subarray(0, count * 4);
+  }
+
   while (sourceIndex < endIndex) {
     for (let j = 0; j < size; j++) {
       const value = typedArray[sourceIndex++];
