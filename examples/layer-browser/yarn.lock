@@ -5,24 +5,24 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@deck.gl/react@npm:^10.0.0-rc.2":
-  version: 10.0.0-rc.2
-  resolution: "@deck.gl/react@npm:10.0.0-rc.2"
+"@deck.gl/react@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "@deck.gl/react@npm:10.0.0"
   dependencies:
     "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
     react-reconciler: "npm:0.33.0"
   peerDependencies:
-    "@deck.gl/aggregation-layers": ~10.0.0-alpha
-    "@deck.gl/core": ~10.0.0-alpha
-    "@deck.gl/geo-layers": ~10.0.0-alpha
-    "@deck.gl/google-maps": ~10.0.0-alpha
-    "@deck.gl/layers": ~10.0.0-alpha
-    "@deck.gl/mapbox": ~10.0.0-alpha
-    "@deck.gl/maplibre": ~10.0.0-alpha
-    "@deck.gl/mesh-layers": ~10.0.0-alpha
-    "@deck.gl/widgets": ~10.0.0-alpha
+    "@deck.gl/aggregation-layers": ~10.0.0
+    "@deck.gl/core": ~10.0.0
+    "@deck.gl/geo-layers": ~10.0.0
+    "@deck.gl/google-maps": ~10.0.0
+    "@deck.gl/layers": ~10.0.0
+    "@deck.gl/mapbox": ~10.0.0
+    "@deck.gl/maplibre": ~10.0.0
+    "@deck.gl/mesh-layers": ~10.0.0
+    "@deck.gl/widgets": ~10.0.0
     react: ^19.0.0
     react-dom: ^19.0.0
   peerDependenciesMeta:
@@ -42,7 +42,7 @@ __metadata:
       optional: true
     "@deck.gl/widgets":
       optional: true
-  checksum: 10c0/74ab78d969d1ad6c8173dd58585fac30c3bc366e926451f8ebfccce8256c81daca80f4fb12230de4a0c6a0116742b3c3e4f1bf83c120f6b1a7bce5f218630462
+  checksum: 10c0/7c95843862bb0a7d958d4686b82d70e80856bfcdde3b0893e18ac343dd6487dc83639d1b5e61e640a5486b41b3266e384999529de8128821648d67b448e72671
   languageName: node
   linkType: hard
 
@@ -749,7 +749,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-layer-browser@workspace:."
   dependencies:
-    "@deck.gl/react": "npm:^10.0.0-rc.2"
+    "@deck.gl/react": "npm:^10.0.0"
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/pointclouds": "npm:~5.0.10"
     "@loaders.gl/scene": "npm:~5.0.10"
