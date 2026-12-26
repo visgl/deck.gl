@@ -7,8 +7,9 @@ import {
   joinLayerBounds,
   getRenderBounds,
   makeViewport,
-  getMercatorReferenceViewport,
+  getFlatReferenceViewport,
   lngLatToMercatorCommon,
+  isCustomProjectionViewport,
   Bounds
 } from '../utils/projection-utils';
 import {createRenderTarget} from './utils';
@@ -88,10 +89,10 @@ export class HeightMapBuilder {
       );
 
     if (layersChanged) {
-      // Recalculate cached bounds in absolute Mercator common space
+      // Recalculate cached bounds in flat common space
       this.layers = layers;
       this.layersBounds = layers.map(layer => layer.getBounds());
-      const referenceViewport = getMercatorReferenceViewport(viewport);
+      const referenceViewport = getFlatReferenceViewport(viewport);
       this.layersBoundsCommon = joinLayerBounds(layers, referenceViewport);
       if (this.device.type === 'webgpu') {
         let minHeight = 0;
@@ -143,13 +144,15 @@ export class HeightMapBuilder {
       const pixelWidth = (bounds[2] - bounds[0]) * scale;
       const pixelHeight = (bounds[3] - bounds[1]) * scale;
 
-      // Use Mercator center — viewport.center on GlobeView is sphere cartesian
-      const centerMerc = viewport.isGeospatial
-        ? lngLatToMercatorCommon([
-            (viewport as {longitude?: number}).longitude ?? 0,
-            (viewport as {latitude?: number}).latitude ?? 0
-          ])
-        : [viewport.center[0], viewport.center[1]];
+      // Use the flat center: viewport.center on GlobeView is sphere cartesian
+      const centerMerc = isCustomProjectionViewport(viewport)
+        ? [viewport.center[0], viewport.center[1]]
+        : viewport.isGeospatial
+          ? lngLatToMercatorCommon([
+              (viewport as {longitude?: number}).longitude ?? 0,
+              (viewport as {latitude?: number}).latitude ?? 0
+            ])
+          : [viewport.center[0], viewport.center[1]];
 
       this.renderViewport =
         pixelWidth > 0 || pixelHeight > 0
