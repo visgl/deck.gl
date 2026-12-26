@@ -250,6 +250,18 @@ The opacity of the layer. The same as defined in [layer](../core/layer.md).
 Global radius of all points in pixels.
 This value is only applied when [tile format](https://github.com/AnalyticalGraphicsInc/3d-tiles/tree/master/specification#introduction) is `pnts`.
 
+#### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
+
+Experimental. Limits how many loaded glTF tiles (`b3dm`, `i3dm` and `glb`) get new sublayers per frame.
+Creating a sublayer uploads tile data to the GPU. Set this to a positive integer to spread the work
+over several frames when many tiles arrive at once.
+
+The layer prioritizes siblings, but a group can span frames. A previously drawn parent can stay
+visible until its replacements draw. Point clouds, meshes and updates to existing sublayers do not
+count toward the limit.
+
+- Default: no limit
+
 ### Data Properties
 
 #### `data` (string) {#data}
