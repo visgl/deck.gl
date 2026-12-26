@@ -66,6 +66,32 @@ test('SQL accessors resolve through core, keep source rows, and survive cloning'
   }
 });
 
+test('A layer that waits for its SQL accessors does not request repeated updates', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const layer = new QueryLayer({
+    data: tableFromArrays({x: [1], y: [2]}),
+    getPosition: {sql: 'FLOAT64x2(x, y)'}
+  });
+
+  try {
+    manager.setProps({sqlParser});
+    manager.setLayers([layer]);
+    expect(layer.isLoaded).toBe(false);
+    // The query requests the next update itself once it resolves
+    expect(manager.needsUpdate()).toBe(false);
+
+    await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+    expect(manager.needsUpdate()).toBeTruthy();
+    manager.updateLayers();
+    expect(manager.needsUpdate()).toBe(false);
+    expect(Array.from((layer.props.getPosition as Vector).get(0))).toEqual([1, 2]);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
 test('SQL accessors evaluate new batches in source order and reuse existing buffers', () => {
   const first = tableFromArrays({x: [1, null], y: [3, 4]});
   const second = tableFromArrays({x: [2], y: [5]});
