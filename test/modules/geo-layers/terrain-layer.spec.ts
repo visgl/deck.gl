@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import {device, generateLayerTests, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {
   Deck,
@@ -41,6 +41,93 @@ const TEST_TERRAIN_MESH = {
 
 const fetchTerrainFixture: NonNullable<TerrainLayer['props']['fetch']> = (_url, {propName}) =>
   Promise.resolve(propName === 'texture' ? new ImageData(1, 1) : TEST_TERRAIN_MESH);
+
+test('TerrainLayer expands the elevation range as tiles load with a stationary viewport', async () => {
+  const viewport = new MapView().makeViewport({
+    width: 100,
+    height: 100,
+    // Four tiles meet here. Hold the last one open while the range grows in both directions.
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  })!;
+  const pending: ((mesh: typeof TEST_TERRAIN_MESH) => void)[] = [];
+  const onTileLoad = vi.fn();
+  const source = 'terrain/{z}/{x}/{y}.png';
+  let layer = new TerrainLayer({
+    elevationData: [source],
+    fetch: () => new Promise(resolve => pending.push(resolve)),
+    onTileLoad
+  });
+  const manager = new LayerManager(device, {viewport});
+  const readRange = () => {
+    manager.updateLayers();
+    return (layer.getSubLayers()[0] as TileLayer).props.zRange;
+  };
+  try {
+    manager.setLayers([layer]);
+    await expect.poll(() => pending.length).toBe(4);
+
+    for (const {range, expected} of [
+      {range: [0, 1], expected: [0, 1]},
+      {range: [-3, 0], expected: [-3, 1]},
+      {range: [0, 4], expected: [-3, 4]},
+      {range: [1, 2], expected: [-3, 4]}
+    ]) {
+      pending.shift()!({
+        ...TEST_TERRAIN_MESH,
+        header: {
+          boundingBox: [
+            [-1, -1, range[0]],
+            [1, 1, range[1]]
+          ]
+        }
+      });
+      await expect.poll(() => onTileLoad.mock.calls.length).toBe(4 - pending.length);
+      expect(readRange()).toEqual(expected);
+    }
+    expect(manager.needsUpdate(), 'updates settle').toBeFalsy();
+
+    // Recreating the same list while changing another prop preserves the loaded range.
+    layer = layer.clone({elevationData: [source], opacity: 0.5});
+    manager.setLayers([layer]);
+    expect(readRange()).toEqual([-3, 4]);
+
+    // A change in source shape or URL must both clear the range and reload the tiles.
+    for (const elevationData of [source, 'other/{z}/{x}/{y}.png']) {
+      layer = layer.clone({elevationData});
+      manager.setLayers([layer]);
+      expect(readRange()).toBeNull();
+      await expect.poll(() => pending.length).toBe(4);
+      for (const resolve of pending.splice(0)) resolve(TEST_TERRAIN_MESH);
+      await expect.poll(readRange).toEqual([0, 1]);
+    }
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('TerrainLayer distinguishes a single image from a list containing its URL', () => {
+  const viewport = new MapView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 0}
+  })!;
+  const manager = new LayerManager(device, {viewport});
+  const tiled = new TerrainLayer({elevationData: ['terrain.png'], fetch: fetchTerrainFixture});
+  try {
+    manager.setLayers([tiled]);
+    expect(tiled.getSubLayers()[0] instanceof TileLayer).toBe(true);
+
+    const single = tiled.clone({elevationData: 'terrain.png'});
+    manager.setLayers([single]);
+    expect(single.getSubLayers()[0] instanceof SimpleMeshLayer).toBe(true);
+
+    const restored = single.clone({elevationData: ['terrain.png']});
+    manager.setLayers([restored]);
+    expect(restored.getSubLayers()[0] instanceof TileLayer).toBe(true);
+  } finally {
+    manager.finalize();
+  }
+});
 
 class TestTerrainLayer extends TerrainLayer {
   static layerName = 'TestTerrainLayer';
