@@ -1570,7 +1570,9 @@ test.each([
   // @ts-expect-error testing private method override
   deck._pickAsync = () => Promise.resolve(createPointPickResult({index: 7}));
   deck._onPointerDown({offsetCenter: {x: 0, y: 0.5}} as never);
-  const spy = vi.spyOn(deck.getViewports()[0], 'unproject').mockImplementation(unproject);
+  // A stand-in for a projection that has no inverse at this position
+  const viewport = Object.create(deck.getViewports()[0], {unproject: {value: unproject}});
+  const spy = vi.spyOn(deck, 'getViewports').mockReturnValue([viewport]);
   deck._onEvent({type: 'panmove', offsetCenter: {x: 0.5, y: 0.5}} as never);
   await sleep(0);
 
