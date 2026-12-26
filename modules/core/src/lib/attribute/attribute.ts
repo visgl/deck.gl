@@ -255,8 +255,11 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       if (!this.value) {
         // no value was assigned during update
       } else {
+        // The buffer still holds the removed source's rows, so a partial write is not enough.
+        const needsFullUpload = this._clearRemovedPaddedSource();
         const paddedSourceOptions = this._getPaddedSourceOptions();
         if (
+          needsFullUpload ||
           this.constant ||
           !this.buffer ||
           (!paddedSourceOptions && this._needsWebGPUPadding()) ||
@@ -421,7 +424,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     if (!buffer) {
       if (state.lastExternalBuffer) {
         state.lastExternalBuffer = null;
-        this._clearPaddedSource();
+        this._markPaddedSourceRemoved();
       }
       return false;
     }
@@ -450,7 +453,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       if (state.binaryValue) {
         state.binaryValue = null;
         state.binaryAccessor = null;
-        this._clearPaddedSource();
+        this._markPaddedSourceRemoved();
       }
       return false;
     }

@@ -110,6 +110,8 @@ type PaddedSource = {
   stride: number;
   /** Vertex offset into the destination GPU buffer, in rows. */
   vertexOffset: number;
+  /** Whether the source was removed. The GPU buffer keeps the padded rows until the next upload. */
+  removed?: boolean;
 };
 
 /** Number of complete 3-component rows in `source`. */
@@ -635,12 +637,24 @@ export default class DataColumn<Options, State> {
     return this.device.type === 'webgpu' && accessor.size === 3 && isWebGLOnlyX3Type(accessor.type);
   }
 
-  /** Clears WebGPU 3-to-4 component padding metadata and restores base accessor settings. */
-  protected _clearPaddedSource(): void {
+  /**
+   * Marks the padded source as removed. The accessor keeps describing the padded rows, because
+   * they stay in the GPU buffer and can still be drawn until new data is uploaded.
+   */
+  protected _markPaddedSourceRemoved(): void {
     if (this._paddedSource) {
-      this._paddedSource = null;
-      this.setAccessor(this.settings);
+      this._paddedSource.removed = true;
     }
+  }
+
+  /** Restores the base accessor settings if the padded source was removed. Call before an upload. */
+  protected _clearRemovedPaddedSource(): boolean {
+    if (!this._paddedSource?.removed) {
+      return false;
+    }
+    this._paddedSource = null;
+    this.setAccessor(this.settings);
+    return true;
   }
 
   /** Bytes that uploading all of `value` takes in the GPU buffer, including any row padding. */

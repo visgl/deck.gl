@@ -482,13 +482,16 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
       ).toBe(true);
       expect(attribute.byteOffset).toBe(8);
 
-      // Dropping the external buffer clears the padded layout so updater RGBA writes are unpadded.
+      // The buffer still holds the padded rows, so a draw before the next upload needs their layout.
+      const paddedLayout = attribute.getBufferLayout();
       expect(attribute.setExternalBuffer(undefined)).toBe(false);
-      expect(attribute.byteOffset).toBe(0);
+      expect(attribute.getBufferLayout()).toEqual(paddedLayout);
+      expect(attribute.byteOffset).toBe(8);
 
       // In-place updater write (fits inside the 28-byte buffer) writes RGBA at byteOffset 0.
-      attribute.setNeedsUpdate();
+      attribute.setNeedsUpdate('instanceColors', {startRow: 1, endRow: 2});
       attribute.updateBuffer({numInstances: 3, data: [], props: {}, context: null});
+      expect(attribute.byteOffset).toBe(0);
       const initialWriteSpy = vi.mocked(attribute.getBuffer()!.write);
       expect(initialWriteSpy).toHaveBeenCalledTimes(2);
       const [inPlaceWritten, inPlaceOffset] = initialWriteSpy.mock.calls[1];
@@ -503,6 +506,29 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
         .calls[0];
       expect(reallocatedOffset).toBe(0);
       expect(Array.from(reallocatedWritten as Uint8Array)).toEqual(Array.from(rgba));
+    } finally {
+      attribute.delete();
+      device.destroy();
+    }
+  });
+
+  test('removing a padded binary value keeps the padded layout until the next upload', () => {
+    const device = createMockWebGPUDevice();
+    const attribute = new Attribute(device, {
+      id: 'colors',
+      size: 3,
+      type: 'unorm8',
+      accessor: 'getColor'
+    });
+
+    try {
+      expect(attribute.setBinaryValue({value: new Uint8Array([1, 2, 3, 4, 5, 6]), size: 3})).toBe(
+        true
+      );
+      expect(attribute.setBinaryValue(undefined)).toBe(false);
+      const layout = attribute.getBufferLayout();
+      expect(layout.byteStride).toBe(4);
+      expect(layout.attributes?.[0].format).toBe('unorm8x4');
     } finally {
       attribute.delete();
       device.destroy();
