@@ -649,6 +649,12 @@ export default class DataColumn<Options, State> {
     return true;
   }
 
+  /**
+   * Replaces the owned buffer with a new buffer.
+   * @param byteLength - Size of the new buffer in bytes.
+   * @param data - Data to copy into the buffer when it is created.
+   * @param byteOffset - Position of `data` in the new buffer, in bytes.
+   */
   protected _createBuffer(byteLength: number, data?: TypedArray, byteOffset = 0): Buffer {
     if (this._buffer) {
       this._buffer.destroy();
