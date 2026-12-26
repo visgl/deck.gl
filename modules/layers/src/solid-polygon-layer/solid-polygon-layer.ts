@@ -426,8 +426,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
         projectionToleranceScale: projectionToleranceScale ?? undefined,
         fp64: this.use64bitPositions(),
         dataChanged: projectionChanged || refinementChanged ? undefined : changeFlags.dataChanged,
-        // A geocentric target needs a polygon plane selected from XYZ, even for flat source data.
-        full3d: props._full3d || geocentric,
+        full3d: props._full3d,
         geocentric
       });
 

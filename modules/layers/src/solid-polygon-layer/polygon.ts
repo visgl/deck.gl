@@ -309,6 +309,12 @@ function permutePositions(positions: NumericArray, xIndex: number, yIndex: numbe
 
 /**
  * Get vertex indices for drawing polygon mesh (triangulation)
+ * @param polygon - Normalized polygon.
+ * @param positionSize - Number of values in one position.
+ * @param preproject - Converts a position to the space where the shader draws it.
+ * @param full3d - Select the triangulation plane from the XYZ positions.
+ * @param geocentric - Orient the triangles away from the center of the globe.
+ * @param useSourcePlane - Triangulate the source XY, and use `preproject` only for the orientation.
  */
 // eslint-disable-next-line complexity, max-statements
 export function getSurfaceIndices(
@@ -316,7 +322,8 @@ export function getSurfaceIndices(
   positionSize: number,
   preproject?: (xy: number[]) => number[],
   full3d?: boolean,
-  geocentric?: boolean
+  geocentric?: boolean,
+  useSourcePlane?: boolean
 ): number[] {
   let holeIndices = getHoleIndices(polygon);
   if (holeIndices) {
@@ -335,6 +342,7 @@ export function getSurfaceIndices(
     triangulationSize = 3;
   }
 
+  const sourcePositions = positions;
   if (preproject) {
     // When tesselating lnglat coordinates, project them to the common space for accuracy
     const n = positions.length;
@@ -364,7 +372,9 @@ export function getSurfaceIndices(
 
   const geocentricPositions = geocentric ? positions.slice() : null;
 
-  if (is3d) {
+  if (useSourcePlane) {
+    positions = sourcePositions;
+  } else if (is3d) {
     // calculate plane with largest area
     const xyArea = getPlaneArea(positions, 0, 1);
     const xzArea = getPlaneArea(positions, 0, 2);
@@ -395,17 +405,24 @@ export function getSurfaceIndices(
   const indices = earcut(positions, holeIndices, triangulationSize);
   if (geocentricPositions) {
     // Globe views cull inward-facing triangles. A planar earcut winding can face inward
-    // on either hemisphere; orient each triangle away from the geocentric origin.
+    // on either hemisphere; orient the triangles away from the geocentric origin.
+    const orientations: number[] = [];
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i] * triangulationSize;
       const b = indices[i + 1] * triangulationSize;
       const c = indices[i + 2] * triangulationSize;
       const p = geocentricPositions;
-      const orientation =
+      orientations.push(
         p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
-        p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
-        p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
-      if (orientation < 0) {
+          p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+          p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])
+      );
+    }
+    // In the source plane, all triangles have the same winding. A thin triangle along a chord can
+    // fold inward on the globe: keep its winding, so that it is culled and does not cover a hole.
+    const total = orientations.reduce((sum, orientation) => sum + orientation, 0);
+    for (let i = 0; i < indices.length; i += 3) {
+      if ((useSourcePlane ? total : orientations[i / 3]) < 0) {
         [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
       }
     }
