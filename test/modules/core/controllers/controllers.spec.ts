@@ -572,6 +572,32 @@ test('GlobeController zooms through the zoom 12 viewport handoff', () => {
   expect(underPointer[1], 'the pointer keeps its latitude').toBeCloseTo(anchor[1], 5);
 });
 
+test('GlobeController keeps a north-up pan on a polar view at its latitude', () => {
+  // A north-up pan redirects the horizontal drag onto the polar axis, so it must
+  // not change latitude. A view beyond MAX_LATITUDE has no room toward the pole
+  // either, and used to be pulled back to the cap by the vertical clamp (#10713).
+  for (const latitude of [89, -89]) {
+    const controller = createTestController({
+      view: new GlobeView({id: 'globe', controller: true}),
+      initialViewState: {
+        width: 1280,
+        height: 720,
+        longitude: 10,
+        latitude,
+        zoom: 13,
+        bearing: 0
+      }
+    });
+
+    controller.handleEvent(makeGestureEvent('panstart', {x: 50, y: 50}) as any);
+    controller.handleEvent(makeGestureEvent('panmove', {x: 42, y: 50}) as any);
+    controller.handleEvent(makeGestureEvent('panend', {x: 42, y: 50}) as any);
+
+    expect(controller.props.latitude, `latitude holds at ${latitude}`).toBeCloseTo(latitude, 5);
+    expect(controller.props.bearing, 'north stays up').toBe(0);
+  }
+});
+
 test('GlobeController initializes multipan like pointer pan', () => {
   const controller = createTestController({
     view: new GlobeView({controller: {multiTouchDrag: 'pan'}}),
