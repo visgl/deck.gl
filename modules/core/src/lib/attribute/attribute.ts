@@ -254,38 +254,71 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       }
       if (!this.value) {
         // no value was assigned during update
-      } else if (
-        this.constant ||
-        !this.buffer ||
-        this.buffer.byteLength < (this.value as TypedArray).byteLength + this.byteOffset
-      ) {
-        if (this.constant) {
-          // Route legacy constant updater output through the same path used by constant accessors.
-          const constantValue = this.value;
-          this.value = null;
-          this.setConstantValue(context, constantValue);
-        } else {
-          this.setData({
-            value: this.value,
-            constant: this.constant
-          });
-        }
-        // Setting attribute.constant in updater is a legacy approach that interferes with allocation in the next cycle
-        // Respect it here but reset after use
-        this.constant = false;
       } else {
-        for (const [startRow, endRow] of updateRanges) {
-          const startOffset = Number.isFinite(startRow) ? this.getVertexOffset(startRow) : 0;
-          let endOffset = Number.isFinite(endRow)
-            ? this.getVertexOffset(endRow)
-            : noAlloc || !Number.isFinite(numInstances)
-              ? this.value.length
-              : numInstances * this.size;
-
-          if (endPadding && endOffset === numInstances * this.size) {
-            endOffset = Math.min(endOffset + endPadding, this.value.length);
+        // The buffer still holds the removed source's rows, so a partial write is not enough.
+        const needsFullUpload = this._clearRemovedPaddedSource();
+        const paddedSourceOptions = this._getPaddedSourceOptions();
+        if (
+          needsFullUpload ||
+          this.constant ||
+          !this.buffer ||
+          (!paddedSourceOptions && this._needsWebGPUPadding()) ||
+          this.buffer.byteLength <
+            this._getUploadByteLength(this.value as TypedArray) + this.byteOffset
+        ) {
+          if (this.constant) {
+            // Route legacy constant updater output through the same path used by constant accessors.
+            const constantValue = this.value;
+            this.value = null;
+            this.setConstantValue(context, constantValue);
+          } else {
+            this.setData(
+              paddedSourceOptions
+                ? {
+                    ...paddedSourceOptions,
+                    value: this.value,
+                    constant: this.constant
+                  }
+                : {
+                    value: this.value,
+                    constant: this.constant
+                  }
+            );
           }
-          super.updateSubBuffer({startOffset, endOffset});
+          // Setting attribute.constant in updater is a legacy approach that interferes with allocation in the next cycle
+          // Respect it here but reset after use
+          this.constant = false;
+        } else if (paddedSourceOptions) {
+          for (const [startRow, endRow] of updateRanges) {
+            const startVertex = Number.isFinite(startRow) ? this._getVertexIndex(startRow) : 0;
+            let endVertex = Number.isFinite(endRow)
+              ? this._getVertexIndex(endRow)
+              : noAlloc || !Number.isFinite(numInstances)
+                ? undefined
+                : numInstances;
+
+            if (endPadding && endVertex === numInstances) {
+              const value = this.value as TypedArray;
+              endVertex += Math.ceil(
+                (endPadding * value.BYTES_PER_ELEMENT) / paddedSourceOptions.stride
+              );
+            }
+            this._updatePaddedSubBufferRows(startVertex, endVertex);
+          }
+        } else {
+          for (const [startRow, endRow] of updateRanges) {
+            const startOffset = Number.isFinite(startRow) ? this.getVertexOffset(startRow) : 0;
+            let endOffset = Number.isFinite(endRow)
+              ? this.getVertexOffset(endRow)
+              : noAlloc || !Number.isFinite(numInstances)
+                ? this.value.length
+                : numInstances * this.size;
+
+            if (endPadding && endOffset === numInstances * this.size) {
+              endOffset = Math.min(endOffset + endPadding, this.value.length);
+            }
+            super.updateSubBuffer({startOffset, endOffset});
+          }
         }
       }
       this._checkAttributeArray();
@@ -389,7 +422,10 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     const {state} = this;
 
     if (!buffer) {
-      state.lastExternalBuffer = null;
+      if (state.lastExternalBuffer) {
+        state.lastExternalBuffer = null;
+        this._removePaddedSource();
+      }
       return false;
     }
 
@@ -404,6 +440,13 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     return true;
   }
 
+  /** Makes the next update a full one, because every row in the GPU buffer is from the old source. */
+  private _removePaddedSource(): void {
+    if (this._markPaddedSourceRemoved()) {
+      this.state.updateRanges = range.FULL;
+    }
+  }
+
   // Binary value is a typed array packed from mapping the source data with the accessor
   // If the returned value from the accessor is the same as the attribute value, set it directly
   // Otherwise use the auto updater for transform/normalization
@@ -414,8 +457,11 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     const {state, settings} = this;
 
     if (!buffer) {
-      state.binaryValue = null;
-      state.binaryAccessor = null;
+      if (state.binaryValue) {
+        state.binaryValue = null;
+        state.binaryAccessor = null;
+        this._removePaddedSource();
+      }
       return false;
     }
 
@@ -485,14 +531,15 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     return true;
   }
 
-  getVertexOffset(row: number): number {
+  /** Resolves a data row index to its starting vertex index in the attribute buffer. */
+  private _getVertexIndex(row: number): number {
     const {startIndices} = this;
-    const vertexIndex = startIndices
-      ? row < startIndices.length
-        ? startIndices[row]
-        : this.numInstances
-      : row;
-    return vertexIndex * this.size;
+    return startIndices ? (row < startIndices.length ? startIndices[row] : this.numInstances) : row;
+  }
+
+  /** Resolves a data row index to its starting element offset in the attribute value array. */
+  getVertexOffset(row: number): number {
+    return this._getVertexIndex(row) * this.size;
   }
 
   getValue(): Record<string, Buffer | TypedArray | null> {
