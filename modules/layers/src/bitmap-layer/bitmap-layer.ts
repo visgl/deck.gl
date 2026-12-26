@@ -10,6 +10,7 @@ import {
   picking,
   CoordinateSystem,
   _deepEqual as deepEqual,
+  log,
   LayerProps,
   PickingInfo,
   GetPickingInfoParams,
@@ -25,13 +26,16 @@ import type {SamplerProps, Texture} from '@luma.gl/core';
 import {normalizeByteColor3, normalizeByteColor4} from '@luma.gl/shaders';
 import {lngLatToWorld} from '@math.gl/geospatial/web-mercator';
 
-import createMesh from './create-mesh';
+import createMesh, {getProjectionBend} from './create-mesh';
 import {getMetersPerUnit} from '../utils';
 
 import {bitmapUniforms, BitmapProps} from './bitmap-layer-uniforms';
 import source from './bitmap-layer.wgsl';
 import vs from './bitmap-layer-vertex';
 import fs from './bitmap-layer-fragment';
+
+/** Largest bend of an image that is drawn as one quad without a warning (see `getProjectionBend`). */
+const MAX_QUAD_BEND = 0.005;
 
 /** White tint in the legacy byte convention. */
 const DEFAULT_TINT_COLOR = [255, 255, 255] as const;
@@ -441,9 +445,21 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
     if (tolerance && !projectionToleranceScale) {
       throw new Error('_projectionTolerance requires projected coordinates with linear units');
     }
+    const subdivisionStep = this.getSubdivisionStep();
+    if (
+      transform &&
+      !tolerance &&
+      !subdivisionStep &&
+      getProjectionBend(normalizedBounds as Position[], transform) > MAX_QUAD_BEND
+    ) {
+      // The logger shows equal messages once, so the tiles of one layer give one warning.
+      log.warn(
+        `${this.root.id}: the view projection bends this image, but only its corners are projected. Set \`resolution\` on the view or \`_projectionTolerance\` on the layer.`
+      )();
+    }
     return createMesh(
       normalizedBounds,
-      this.getSubdivisionStep(),
+      subdivisionStep,
       tolerance ? {transform: transform!, tolerance, scale: projectionToleranceScale!} : undefined
     );
   }
