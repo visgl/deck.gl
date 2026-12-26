@@ -164,6 +164,8 @@ export class TerrainEffect implements Effect {
 
     this.terrainPass.renderHeightMap(this.heightMap, {
       ...opts,
+      // Other effects supply shader bindings. Never sample the height map we are writing.
+      effects: opts.effects?.filter(effect => effect !== this),
       layers: terrainLayers,
       shaderModuleProps: {
         terrain: {

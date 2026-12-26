@@ -69,8 +69,11 @@ export default class CollisionFilterEffect implements Effect {
       return;
     }
 
-    // Detect if mask has rendered. TODO: better dependency system for Effects
-    const effects = allEffects?.filter(e => e.useInPicking && preRenderStats[e.id]);
+    // Deck records the effect id even when preRender returns no stats. A completed
+    // effect such as LightingEffect can still supply bindings for the collision pass.
+    const effects = allEffects?.filter(
+      effect => effect.useInPicking && Object.hasOwn(preRenderStats, effect.id)
+    );
     const maskEffectRendered = (preRenderStats['mask-effect'] as MaskPreRenderStats)?.didRender;
 
     // Collect layers to render
