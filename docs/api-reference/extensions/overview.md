@@ -23,7 +23,7 @@ For instructions on authoring your own layer extensions, visit [developer guide]
 
 ## Using extensions
 
-An extension is a permanent part of its layer. Choose a layer's extensions and their constructor options when you create the layer, and keep them the same on every update. Then turn each extension on or off with the props it adds:
+An extension adds features to a layer, as a subclass does. Choose the extensions of a layer and their constructor options when you create it. Do not add, remove or change them later. To turn an extension on or off, use the props that it adds:
 
 ```js
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -52,6 +52,13 @@ new ScatterplotLayer({
 | [PathStyleExtension](./path-style-extension.md) | [`getDashArray: [0, 0]`](./path-style-extension.md#getdasharray) and [`getOffset: 0`](./path-style-extension.md#getoffset) |
 
 `ClipExtension`, `Fp64Extension` and `TerrainExtension` are always on.
+
+If `getDashArray` or `getOffset` is a function, replace it with one that returns `[0, 0]` or `0`, and change its [`updateTriggers`](../core/layer.md#updatetriggers):
+
+```js
+getDashArray: isDashed ? d => d.dashArray : () => [0, 0],
+updateTriggers: {getDashArray: isDashed}
+```
 
 A layer still pays for an extension that is turned off. For example, `getFilterValue` is called for each object when `filterEnabled` is `false`. Leave out extensions that a layer never uses.
 
