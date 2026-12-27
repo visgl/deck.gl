@@ -177,7 +177,7 @@ test('Stale and removed source CRS requests cannot update layers', async () => {
 
 test('CRS resolution failure is reported through layer.raiseError without initializing', async () => {
   const request = deferredCRS();
-  vi.spyOn(projectionEngine, 'getCRS').mockReturnValue(request.promise);
+  const getCRS = vi.spyOn(projectionEngine, 'getCRS').mockReturnValue(request.promise);
   const manager = new LayerManager(device, {viewport: new WebMercatorViewport()});
   const onError = vi.fn();
   manager.setProps({onError});
@@ -185,6 +185,7 @@ test('CRS resolution failure is reported through layer.raiseError without initia
   const raiseError = vi.spyOn(layer, 'raiseError');
   try {
     manager.setLayers([layer]);
+    await vi.waitFor(() => expect(getCRS).toHaveBeenCalledTimes(1));
     const error = new Error('Invalid CRS');
     request.reject(error);
     await expect(resolveCRS('test:invalid')).rejects.toBe(error);

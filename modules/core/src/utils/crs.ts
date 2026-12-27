@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {projectionEngine} from '@math.gl/geospatial/projection';
 import type {
   CRSConversion,
   CRSDescriptor,
@@ -53,6 +52,12 @@ export function areCRSEqual(a: TypeScriptCRSInput, b: TypeScriptCRSInput): boole
   return keyA === keyB;
 }
 
+/** Load math.gl's projection engine on first use, so that apps with only built-in CRSs don't bundle it at startup. */
+async function loadCRS(definition: TypeScriptCRSInput): Promise<CRSDescriptor> {
+  const {projectionEngine} = await import('@math.gl/geospatial/projection');
+  return projectionEngine.getCRS(definition);
+}
+
 /** Resolve built-in attribute CRSs synchronously, sharing loading and loaded math.gl descriptors.
  * Accepts the same CRS definitions and spatial-reference objects as math.gl.
  * Cartesian positions and meter offsets do not declare an absolute source CRS.
@@ -82,7 +87,7 @@ export function resolveCRS(
   const key = typeof definition === 'string' ? definition : JSON.stringify(definition);
   const existing = resolvedCRS.get(key);
   if (existing) return existing;
-  const pending = projectionEngine.getCRS(definition).then(
+  const pending = loadCRS(definition).then(
     crs => {
       resolvedCRS.set(key, crs);
       resolvedCRS.set(crs.signature, crs);
