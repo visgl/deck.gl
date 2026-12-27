@@ -1006,17 +1006,17 @@ const deckInstance = new Deck({
 ```tsx
 import React, {useRef, useCallback} from 'react';
 import {DeckGL} from '@deck.gl/react';
-import type {Deck, PickingInfo} from '@deck.gl/core';
+import {PickingInfo} from '@deck.gl/core';
 
 function App() {
-  const deckRef = useRef<Deck>(null);
+  const deckRef = useRef<DeckGL>();
 
   const onClick = useCallback(async (evt: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     // Get mouse position relative to the containing div
     const containerRect = evt.currentTarget.getBoundingClientRect();
     const x = evt.clientX - containerRect.left;
-    const y = evt.clientY - containerRect.top;
-    const pickInfo: PickingInfo | null | undefined = await deckRef.current?.pickObjectAsync({x, y, radius: 1});
+    const y = evt.clientY = containerRect.top;
+    const pickInfo: PickingInfo | null = await deckRef.current?.pickObjectAsync({x, y, radius: 1});
     console.log(pickInfo);
   }, [])
 
