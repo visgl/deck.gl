@@ -288,7 +288,7 @@ buffer and draw them without readback. This path supports numeric thresholds, wi
 picking disabled and no line sublayer overrides or rendering extensions.
 Isobands and other configurations use CPU contour geometry.
 
-ContourLayer also accepts [GPU column inputs](./aggregator.md#gpu-column-inputs), which need `dataBounds`.
+ContourLayer also accepts caller-owned GPU buffers in `positions` and `weights`, which need `dataBounds`. `weights` takes one vector. See [GPUVector inputs](./grid-layer.md#gpuvector-inputs-unstable) of `GridLayer` for the formats.
 
 
 ## Source

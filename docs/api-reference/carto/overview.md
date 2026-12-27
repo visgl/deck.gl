@@ -94,7 +94,7 @@ It is also straightforward to request data directly using the CARTO [SQL API](ht
 
 ```jsx
 import {DeckGL} from '@deck.gl/react';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/layers';
 import {query} from '@deck.gl/carto';
 
 function App() {
