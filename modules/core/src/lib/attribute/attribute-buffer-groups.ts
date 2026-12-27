@@ -225,7 +225,9 @@ export default class AttributeBufferGroups {
           (attribute.isConstant
             ? !attribute.getConstantValue() ||
               attribute.getConstantValue()!.byteLength < naturalStride
-            : !ArrayBuffer.isView(attribute.value) ||
+            : // An external buffer can have other data than `value`, and no storage usage.
+              attribute.getBuffer() !== attribute.buffer ||
+              !ArrayBuffer.isView(attribute.value) ||
               attribute.value.byteLength < rowCount * naturalStride))
       ) {
         return null;
@@ -445,6 +447,7 @@ export default class AttributeBufferGroups {
   }
 }
 
+/** Returns the buffer of a group that was packed on the CPU or by the GPU evaluator. */
 function getPackedBuffer(packed: Buffer | GPUDataEvaluator): Buffer {
   return packed instanceof Buffer ? packed : packed.buffer;
 }

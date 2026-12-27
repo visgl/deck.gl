@@ -429,6 +429,24 @@ test('AttributeManager buffer groups fall back for transitions and external buff
       {a: 5, b: 6},
       {a: 7, b: 8}
     ],
+    {a: {buffer: externalBuffer, value: new Float32Array([1, 3])}}
+  );
+  bindings = attributeManager.getBufferGroupBindings(attributeManager.getAttributes(), {
+    isInstanced: true
+  });
+  expect(
+    bindings.buffers['group-a'],
+    'an external buffer with a CPU value is not packed'
+  ).toBeUndefined();
+  expect(bindings.groupedAttributeIds.size).toBe(0);
+  expect(bindings.bufferLayouts.map(layout => layout.name)).toEqual(['a', 'b']);
+
+  updateSimpleGroup(
+    attributeManager,
+    [
+      {a: 5, b: 6},
+      {a: 7, b: 8}
+    ],
     {a: {value: new Float32Array([0, 5, 0, 7]), offset: 4, stride: 8}}
   );
   bindings = attributeManager.getBufferGroupBindings(attributeManager.getAttributes(), {
