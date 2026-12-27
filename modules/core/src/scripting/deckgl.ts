@@ -121,7 +121,8 @@ export default class DeckGL extends Deck {
     super.setProps(props);
   }
 
-  _drawLayers(redrawReason: string, options: any) {
+  /** Synchronize the base map and preserve Deck's render options and canvas target. */
+  _drawLayers(...args: Parameters<Deck['_drawLayers']>) {
     // Update the base map
     if (this._map) {
       const viewport = this.getViewports()[0] as WebMercatorViewport;
@@ -133,6 +134,6 @@ export default class DeckGL extends Deck {
         });
       }
     }
-    super._drawLayers(redrawReason, options);
+    super._drawLayers(...args);
   }
 }

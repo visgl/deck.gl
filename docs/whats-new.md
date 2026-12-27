@@ -6,7 +6,7 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 Release date: December 2026
 
-Experimental [selective multi-canvas redraw](./api-reference/core/deck.md#_selectiveredraw) avoids presenting unchanged canvases during isolated WebGL camera updates.
+* Experimental [selective multi-canvas redraw](./api-reference/core/deck.md#_selectiveredraw) avoids presenting unchanged canvases during isolated WebGL camera updates.
 
 deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer
 inputs, and draws maps in projections other than Web Mercator. `@deck.gl/react` is rewritten as a

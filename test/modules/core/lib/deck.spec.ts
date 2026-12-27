@@ -7,6 +7,7 @@ import {Deck, Layer, log, MapView, WebMercatorViewport, _getDeviceProps} from '@
 import {TileLayer} from '@deck.gl/geo-layers';
 import type {WidgetManager} from '../../../../modules/core/src/lib/widget-manager';
 import RedrawScope from '../../../../modules/core/src/lib/redraw-scope';
+import DeckGL from '../../../../modules/core/src/scripting/deckgl';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
@@ -2204,7 +2205,10 @@ test('Deck waits for asynchronous viewports before initializing and updating lay
   }
 });
 
-webglTest('Deck#selective multi-canvas preserves global invalidations and callbacks', async () => {
+webglTest.each([
+  {name: 'Deck', DeckClass: Deck},
+  {name: 'DeckGL', DeckClass: DeckGL}
+])('$name#selective multi-canvas invalidations and callbacks', async ({DeckClass}) => {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const canvases = ['left', 'right'].map(id => {
@@ -2234,7 +2238,8 @@ webglTest('Deck#selective multi-canvas preserves global invalidations and callba
     );
   const before = vi.fn();
   const after = vi.fn();
-  const deck = new Deck({
+  const deck = new DeckClass({
+    ...(DeckClass === DeckGL ? {container: parent, canvas: null, map: false} : {}),
     parent,
     width: 64,
     height: 64,
