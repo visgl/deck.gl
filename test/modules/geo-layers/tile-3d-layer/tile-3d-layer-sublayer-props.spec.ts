@@ -5,7 +5,12 @@
 import {test, expect, vi} from 'vitest';
 import {LayerTestCase, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {Tile3DLayer} from '@deck.gl/geo-layers';
-import {WebMercatorViewport} from '@deck.gl/core';
+import {LayerExtension, WebMercatorViewport} from '@deck.gl/core';
+
+/** An extension that adds nothing to the layer, for comparing extensions by class and options */
+class TestExtension extends LayerExtension<{size: number}> {
+  static extensionName = 'TestExtension';
+}
 
 /**
  * Loads the test tileset with `initial` overrides for the scenegraph sub layers, updates it
@@ -85,4 +90,18 @@ test('Tile3DLayer#a new promise in _subLayerProps is a change', async () => {
     {extraData: Promise.resolve(null)}
   );
   expect(rebuilt, 'sub layers rebuilt by a different promise').toBeGreaterThan(0);
+});
+
+test('Tile3DLayer#equal extensions in _subLayerProps do not rebuild the sub layers', async () => {
+  const equal = await updateSubLayerProps(
+    {extensions: [new TestExtension({size: 1})]},
+    {extensions: [new TestExtension({size: 1})]}
+  );
+  expect(equal.rebuilt, 'sub layers rebuilt by a new extension with equal options').toBe(0);
+
+  const changed = await updateSubLayerProps(
+    {extensions: [new TestExtension({size: 1})]},
+    {extensions: [new TestExtension({size: 2})]}
+  );
+  expect(changed.rebuilt, 'sub layers rebuilt by different options').toBeGreaterThan(0);
 });

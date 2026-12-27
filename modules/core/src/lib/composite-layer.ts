@@ -14,6 +14,7 @@ import type {FilterContext} from '../passes/layers-pass';
 import type {LayersList, LayerContext} from './layer-manager';
 import type {CompositeLayerProps, Accessor, AccessorContext, Color} from '../types/layer-props';
 import {ConstructorOf} from '../types/types';
+import {diffExtensions} from '../lifecycle/props';
 import type {DefaultProps} from '../lifecycle/prop-types';
 import {
   ACCESSOR_QUERIES_SYMBOL,
@@ -51,15 +52,15 @@ function keysEqual(
  */
 const SUB_LAYER_COMPARE_DEPTH: Record<string, number> = {
   parameters: 2,
-  updateTriggers: 2,
-  extensions: 1
+  updateTriggers: 2
 };
 
 /**
  * Compares one overriding prop value. Plain arrays and plain objects of primitives, such as a color,
  * are equal when their elements are. If an element is itself an object, such as a row or a buffer,
  * its contents may have changed in place, and a new array or object around it is how an application
- * says so. Such values, `data` and anything else are compared by reference.
+ * says so. Such values, `data` and anything else are compared by reference. `extensions` use the
+ * same check as the sub layer.
  */
 function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean {
   if (a === b) {
@@ -67,6 +68,9 @@ function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean
   }
   if (propName === 'data') {
     return false;
+  }
+  if (propName === 'extensions') {
+    return !diffExtensions({extensions: a}, {extensions: b});
   }
   if (propName in SUB_LAYER_COMPARE_DEPTH) {
     return deepEqual(a, b, SUB_LAYER_COMPARE_DEPTH[propName]);

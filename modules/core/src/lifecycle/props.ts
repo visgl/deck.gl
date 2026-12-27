@@ -245,8 +245,8 @@ function diffUpdateTriggers(props, oldProps): Record<string, true> | false {
   return changed ? reason : false;
 }
 
-// Returns true if any extensions have changed
-function diffExtensions(props, oldProps): boolean {
+/** Returns `true` if any extensions have changed, according to `LayerExtension.equals()` */
+export function diffExtensions(props, oldProps): boolean {
   if (oldProps === null) {
     return true;
   }
