@@ -129,6 +129,8 @@ Remarks:
 
 Add additional functionalities to this layer. See the [list of available extensions](../extensions/overview.md).
 
+Keep the same extensions for as long as the layer exists, and turn them on or off with the props they add. See [Using extensions](../extensions/overview.md#using-extensions).
+
 
 #### `onError` (Function, optional) {#onerror}
 

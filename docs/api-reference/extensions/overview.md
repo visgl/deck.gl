@@ -21,6 +21,43 @@ This module contains the following extensions:
 For instructions on authoring your own layer extensions, visit [developer guide](../../developer-guide/custom-layers/layer-extensions.md).
 
 
+## Using extensions
+
+An extension is a permanent part of its layer. Choose a layer's extensions and their constructor options when you create the layer, and keep them the same on every update. Then turn each extension on or off with the props it adds:
+
+```js
+import {ScatterplotLayer} from '@deck.gl/layers';
+import {DataFilterExtension} from '@deck.gl/extensions';
+
+new ScatterplotLayer({
+  id: 'stations',
+  data,
+  getPosition: d => d.coordinates,
+  extensions: [new DataFilterExtension({filterSize: 1})],
+
+  // props added by DataFilterExtension
+  getFilterValue: d => d.exits,
+  filterRange: [1000, 5000],
+  filterEnabled: isFilterOn // can change at any time
+});
+```
+
+| Extension | To turn it off |
+| --- | --- |
+| [BrushingExtension](./brushing-extension.md) | [`brushingEnabled: false`](./brushing-extension.md#brushingenabled) |
+| [CollisionFilterExtension](./collision-filter-extension.md) | [`collisionEnabled: false`](./collision-filter-extension.md#collisionenabled) |
+| [DataFilterExtension](./data-filter-extension.md) | [`filterEnabled: false`](./data-filter-extension.md#filterenabled) |
+| [FillStyleExtension](./fill-style-extension.md) | [`fillPatternEnabled: false`](./fill-style-extension.md#fillpatternenabled) |
+| [MaskExtension](./mask-extension.md) | [`maskId: ''`](./mask-extension.md#maskid) |
+| [PathStyleExtension](./path-style-extension.md) | [`getDashArray: [0, 0]`](./path-style-extension.md#getdasharray) and [`getOffset: 0`](./path-style-extension.md#getoffset) |
+
+`ClipExtension`, `Fp64Extension` and `TerrainExtension` are always on.
+
+A layer still pays for an extension that is turned off. For example, `getFilterValue` is called for each object when `filterEnabled` is `false`. Leave out extensions that a layer never uses.
+
+To add or remove an extension, or to change its constructor options, give the layer a new [`id`](../core/layer.md#id). deck.gl then creates a new layer and calculates all of its attributes again.
+
+
 ## Installation
 
 ### Install from NPM
