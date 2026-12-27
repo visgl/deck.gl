@@ -162,19 +162,17 @@ the optional `react` and `react-dom` peers are `^19.0.0`.
 
 #### React 18 and earlier {#react-18}
 
-This applies if your app can't move to React 19 yet. The `<DeckGL>` component in deck.gl 10 needs
-React 19, so choose one:
+This applies if your app can't move to React 19 yet. You can use deck.gl 10 without the `<DeckGL>`
+component, which needs React 19:
 
-- Stay on deck.gl 9.4, and keep your `<DeckGL>` component as it is.
-- Move to deck.gl 10 without `<DeckGL>`:
-  - Replace the `deck.gl` package, which also needs React 19, with the packages you import from,
-    such as `@deck.gl/core` and `@deck.gl/layers`.
-  - On a map, add the overlay class from a React component. See the React example for
-    [`MapboxOverlay`](./api-reference/mapbox/mapbox-overlay.md#example),
-    [`MapLibreOverlay`](./api-reference/maplibre/overview.md#example) or
-    [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md#example).
-  - Without a map library, create a [`Deck`](./api-reference/core/deck.md) in an effect, and call
-    its `finalize` method in the cleanup.
+- Replace the `deck.gl` package, which also needs React 19, with the packages you import from, such
+  as `@deck.gl/core` and `@deck.gl/layers`. Remove `@deck.gl/react`.
+- On a map, replace `<DeckGL>` with the overlay class. See the React example for
+  [`MapboxOverlay`](./api-reference/mapbox/mapbox-overlay.md#example),
+  [`MapLibreOverlay`](./api-reference/maplibre/overview.md#example) or
+  [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md#example).
+- Without a map library, create a [`Deck`](./api-reference/core/deck.md) in an effect, and call its
+  `finalize` method in the cleanup.
 
 ### Mapbox and MapLibre
 
