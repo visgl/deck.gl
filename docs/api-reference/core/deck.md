@@ -62,6 +62,7 @@ Notes:
 
 * Do not supply `canvas` and `_canvases` together.
 * In multi-canvas mode, each canvas gets its own event manager and controller routing.
+* On WebGPU, every canvas uses the `alphaMode` of the device's canvas context. Devices that Deck creates default to `'premultiplied'`, so the page shows through where nothing is drawn. When you supply a `device`, set `alphaMode: 'premultiplied'` in its `createCanvasContext` for the same result.
 * `_canvases: []` keeps the offscreen-backed device path active but does not create any presentation targets.
 
 Use `deck.getCanvasContext(viewId)` to access the presentation context assigned to a view. Canvas identifiers remain an internal presentation-target detail; Deck APIs that associate resources with a view accept its view id.

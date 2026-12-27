@@ -113,7 +113,9 @@ export default class CanvasManager {
           id,
           canvas,
           useDevicePixels: props.useDevicePixels,
-          autoResize: true
+          autoResize: true,
+          // Blend with the page the way the device's default canvas is configured to.
+          alphaMode: props.device.getDefaultCanvasContext().props.alphaMode
         });
         target = {
           id,
