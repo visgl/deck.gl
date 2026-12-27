@@ -122,9 +122,26 @@ let transverse = varyings.vPathPosition.x;
 let endDistance = length(vec2<f32>(max(gapDistance, 0.0), transverse));
 let pathStyle_edgePixels = (1.0 - endDistance) / max(fwidth(endDistance), 1e-6);
 pathStyle_capCoverage = smoothedge(0.0, pathStyle_edgePixels);
+// Each segment restarts the pattern. Slide a footprint that reaches past a joint back inside
+// the segment so it does not read this pattern's gap there and draw seams. Capping the slide at
+// half a footprint keeps coverage continuous into join and cap fragments beyond the segment ends.
+// Justified dashes end every segment on a half dash, so they keep the centered footprint.
+var filterCenter = phase;
+#ifndef DASH_MODE_PATH
+  let segmentPosition = varyings.vDashSegment.x;
+  let segmentLength = varyings.vDashSegment.y;
+  if (!justified && segmentLength > filterWidth) {
+    let halfFilter = 0.5 * filterWidth;
+    filterCenter += clamp(
+      clamp(segmentPosition, halfFilter, segmentLength - halfFilter) - segmentPosition,
+      -halfFilter,
+      halfFilter
+    );
+  }
+#endif
 let rectangularCoverage = (
-  pathStyle_dashIntegral(phase + 0.5 * filterWidth, solid, period) -
-  pathStyle_dashIntegral(phase - 0.5 * filterWidth, solid, period)
+  pathStyle_dashIntegral(filterCenter + 0.5 * filterWidth, solid, period) -
+  pathStyle_dashIntegral(filterCenter - 0.5 * filterWidth, solid, period)
 ) / filterWidth;
 let capSpan = 2.0 * sqrt(max(1.0 - transverse * transverse, 0.0));
 pathStyle_dutyCycle = clamp((solid + min(period - solid, capSpan)) / period, 0.0, 1.0);

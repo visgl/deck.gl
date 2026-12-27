@@ -16,6 +16,7 @@ export const {
   enforceWebGL2
 } = luma;
 export {Device, Buffer, Texture, Framebuffer} from '@luma.gl/core';
+export {webgl2Adapter, WebGLDevice, withDeviceParameters} from '@luma.gl/core/webgl';
 export {
   Model,
   BufferTransform,

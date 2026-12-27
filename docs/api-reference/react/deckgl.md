@@ -73,7 +73,9 @@ Each map subpath creates one kind of overlay:
 | `@deck.gl/react/maplibre` | [`MapLibreOverlay`](../maplibre/overview.md) | `MapLibreDeckGLProps` |
 | `@deck.gl/react/google-maps` | [`GoogleMapsOverlay`](../google-maps/google-maps-overlay.md) | `GoogleMapsDeckGLProps` |
 
-The map owns its canvas and camera, so a map root does not take `canvas`, `parent`, `device`, `viewState`, `initialViewState` or `controller`. The MapLibre root also does not take `width`, `height` or `gl`. Set those on the map. A map root renders no DOM, so it can sit inside a map container that must stay empty.
+The map owns its canvas and camera, so a map root does not take `canvas`, `parent`, `viewState`, `initialViewState` or `controller`. The MapLibre root also does not take `width`, `height` or `gl`. Set those on the map. A map root renders no DOM, so it can sit inside a map container that must stay empty.
+
+A map root takes `device`, such as a WebGPU device, when it is not `interleaved`. An interleaved overlay draws with the map's WebGL context. As on `DeckGL`, the root reads `device` only when it creates the overlay. See [Props that only apply at creation](#props-that-only-apply-at-creation).
 
 The Mapbox and MapLibre roots send `<deckView>` elements, merged with the `views` prop, to the overlay, which keeps one view in step with the map camera. See [Views beside the map](../../developer-guide/react/using-with-maps.md#views-beside-the-map).
 

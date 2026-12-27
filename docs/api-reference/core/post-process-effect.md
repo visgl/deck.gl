@@ -53,7 +53,7 @@ const deckgl = new Deck({
   // add effect to deck
   effects: [postProcessEffect],
   layers: [new GeoJsonLayer({
-    ...
+    // ...
   })]
 });
 ```

@@ -90,40 +90,40 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {TripsLayer} from '@deck.gl/geo-layers';
+import {TripsLayer} from '@deck.gl/react/geo-layers';
 
 type DataType = {
   waypoints: {
     coordinates: [longitude: number, latitude: number];
     timestamp: number;
-  }[]
+  }[];
 };
 
 function App() {
-  const layer = new TripsLayer<DataType>({
-    id: 'TripsLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.trips.json',
-    
-    getPath: (d: DataType) => d.waypoints.map(p => p.coordinates),
-    // Timestamp is stored as float32, do not return a long int as it will cause precision loss
-    getTimestamps: (d: DataType) => d.waypoints.map(p => p.timestamp - 1554772579000),
-    getColor: [253, 128, 93],
-    currentTime: 500,
-    trailLength: 600,
-    capRounded: true,
-    jointRounded: true,
-    widthMinPixels: 8
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+    >
+      <TripsLayer<DataType>
+        id="TripsLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.trips.json"
+        getPath={(d: DataType) => d.waypoints.map(p => p.coordinates)}
+        // Timestamp is stored as float32, do not return a long int as it will cause precision loss
+        getTimestamps={(d: DataType) => d.waypoints.map(p => p.timestamp - 1554772579000)}
+        getColor={[253, 128, 93]}
+        currentTime={500}
+        trailLength={600}
+        capRounded
+        jointRounded
+        widthMinPixels={8}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -152,11 +152,11 @@ new TripsLayer<DataT>(...props: TripsLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

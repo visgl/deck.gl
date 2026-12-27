@@ -4,7 +4,7 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 
 import {createLayerComponent} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
@@ -67,8 +67,6 @@ export default function App({
   timeWindow?: number;
   animationSpeed?: number;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
   const flightLayerProps: Partial<AnimatedArcLayerProps<Flight>> = {
@@ -83,14 +81,8 @@ export default function App({
 
   return (
     <>
-      <Map
-        ref={setMap}
-        reuseMaps
-        mapStyle={mapStyle}
-        initialViewState={INITIAL_VIEW_STATE}
-        maxZoom={6}
-      >
-        <DeckGL map={map} device={device}>
+      <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={6}>
+        <DeckGL device={device}>
           {showFlights && (
             <AnimatedArcLayer<Flight>
               {...flightLayerProps}

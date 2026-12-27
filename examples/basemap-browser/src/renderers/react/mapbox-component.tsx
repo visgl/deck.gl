@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {Map as MapboxMap, useControl as useMapboxControl} from 'react-map-gl/mapbox';
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {Map as MapboxMap} from 'react-map-gl/mapbox';
+import {DeckGL} from '@deck.gl/react/mapbox';
 import type {Config} from '../../types';
 import {getBaseMapViewState} from '../../config';
 
@@ -13,12 +13,6 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 // Set your Mapbox token here or via environment variable
 // eslint-disable-next-line no-process-env
 const MAPBOX_TOKEN = process.env.MapboxAccessToken;
-
-function MapboxDeckOverlay(props: any) {
-  const overlay = useMapboxControl(() => new MapboxOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
 
 type MapboxComponentProps = {
   config: Config;
@@ -39,6 +33,9 @@ export default function MapboxComponent({config}: MapboxComponentProps) {
 
   // For multi-view, extract the mapbox view state for the base map
   const mapInitialViewState = getBaseMapViewState(initialViewState);
+  // Multi-view props, untyped as in the pure-JS renderer: the overlay types leave out `views`
+  // and `initialViewState`, but the map roots pass them on to deck.gl
+  const multiViewProps: object = multiView ? {views, layerFilter, initialViewState} : {};
 
   return (
     <div style={{width: '100%', height: '100%'}}>
@@ -57,13 +54,11 @@ export default function MapboxComponent({config}: MapboxComponentProps) {
           });
         }}
       >
-        <MapboxDeckOverlay
+        <DeckGL
           layers={layers}
           interleaved={interleaved}
           useDevicePixels={useDevicePixels}
-          views={multiView ? views : undefined}
-          layerFilter={multiView ? layerFilter : undefined}
-          initialViewState={multiView ? initialViewState : undefined}
+          {...multiViewProps}
         />
       </MapboxMap>
     </div>

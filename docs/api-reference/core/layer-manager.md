@@ -12,7 +12,7 @@ For more information consult the [Using Standalone](../../get-started/using-stan
 Creates a new `LayerManager` instance.
 
 ```js
-new LayerManager(device, {eventManager: ...})
+new LayerManager(device, {eventManager});
 ```
 
 Parameters:

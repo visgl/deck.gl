@@ -507,7 +507,7 @@ Consider the code below, `getRadius` is shallowly changed every time `render()` 
 ```js
 function render() {
   const layer = new ScatterplotLayer({
-    ...
+    // ...
     getFillColor: x => x.color, // this creates a new function every render
     getRadius: this._getRadius.bind(this) // bind generates a new function every render
   });
@@ -518,7 +518,7 @@ function render() {
 In another example, `getFillColor` is shallowly changed, so would its execution result:
 
 ```js
-const DATA = [...];
+const DATA = [/* ... */];
 
 function setPillColor(index, color) {
   DATA[index].pill = color;
@@ -528,7 +528,7 @@ function setPillColor(index, color) {
 function render() {
   const layer = new ScatterplotLayer({
     data: DATA,
-    ...
+    // ...
     getFillColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
   });
   deck.setProps([layer]);

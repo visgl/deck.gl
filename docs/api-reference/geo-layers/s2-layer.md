@@ -88,7 +88,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {S2Layer} from '@deck.gl/geo-layers';
+import {S2Layer} from '@deck.gl/react/geo-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -97,28 +97,30 @@ type DataType = {
 };
 
 function App() {
-  const layer = new S2Layer<DataType>({
-    id: 'S2Layer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.s2cells.json',
-    
-    extruded: true,
-    getS2Token: (d: DataType) => d.token,
-    getFillColor: (d: DataType) => [d.value * 255, (1 - d.value) * 255, (1 - d.value) * 128],
-    getElevation: (d: DataType) => d.value,
-    elevationScale: 1000,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.token} value: ${object.value}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) =>
+        object && `${object.token} value: ${object.value}`
+      }
+    >
+      <S2Layer<DataType>
+        id="S2Layer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.s2cells.json"
+        extruded
+        getS2Token={(d: DataType) => d.token}
+        getFillColor={(d: DataType) => [d.value * 255, (1 - d.value) * 255, (1 - d.value) * 128]}
+        getElevation={(d: DataType) => d.value}
+        elevationScale={1000}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -166,11 +168,11 @@ new S2Layer<DataT>(...props: S2LayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

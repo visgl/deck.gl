@@ -37,7 +37,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
 };
 
 export default function App() {
-  const [map, setMap] = useState(null);
   const [resolution, setResolution] = useState(1);
   // The map zooms in to a new minimum zoom by itself, so the camera needs no other update.
   const [minZoom, setMinZoom] = useState(0);
@@ -50,13 +49,8 @@ export default function App() {
 
   return (
     <>
-      <Map
-        ref={setMap}
-        mapStyle={MAP_STYLE}
-        initialViewState={INITIAL_VIEW_STATE}
-        minZoom={minZoom}
-      >
-        <DeckGL map={map} getTooltip={info => info.object}>
+      <Map mapStyle={MAP_STYLE} initialViewState={INITIAL_VIEW_STATE} minZoom={minZoom}>
+        <DeckGL getTooltip={info => info.object}>
           <H3GridLayer
             resolution={resolution}
             maxHexCount={MAX_HEX_COUNT}

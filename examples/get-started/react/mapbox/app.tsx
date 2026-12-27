@@ -4,7 +4,6 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import type {MapRef} from 'react-map-gl/mapbox';
 import {Map, NavigationControl, Popup} from 'react-map-gl/mapbox';
 import {DeckGL} from '@deck.gl/react/mapbox';
 import {GeoJsonLayer, ArcLayer} from '@deck.gl/react/layers';
@@ -43,12 +42,10 @@ const INITIAL_VIEW_STATE = {
 const MAP_STYLE = 'mapbox://styles/mapbox/light-v9';
 
 function Root() {
-  const [map, setMap] = useState<MapRef | null>(null);
   const [selected, setSelected] = useState<Airport | null>(null);
 
   return (
     <Map
-      ref={setMap}
       initialViewState={INITIAL_VIEW_STATE}
       mapStyle={MAP_STYLE}
       mapboxAccessToken={MAPBOX_TOKEN}
@@ -64,7 +61,7 @@ function Root() {
           {selected.properties.name} ({selected.properties.abbrev})
         </Popup>
       )}
-      <DeckGL map={map} /* interleaved */>
+      <DeckGL /* interleaved */>
         <GeoJsonLayer<AirportProperties>
           id="airports"
           data={airports}
