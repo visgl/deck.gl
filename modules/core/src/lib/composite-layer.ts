@@ -113,7 +113,7 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
 > {
   static layerName: string = 'CompositeLayer';
   /** Prop types shared by every composite layer, merged into each subclass's `defaultProps` */
-  static defaultProps = defaultProps;
+  static defaultProps: DefaultProps = defaultProps;
 
   /** `true` if this layer renders other layers */
   get isComposite(): boolean {
