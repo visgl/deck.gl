@@ -56,7 +56,10 @@ export default class BrushingExtension extends LayerExtension {
 
     // Redraw when the pointer position that `draw` reads from the layer context changes
     const onMouseMove = () => {
-      this.getCurrentLayer()?.setNeedsRedraw();
+      const layer = this.getCurrentLayer() as Layer<BrushingExtensionProps> | null;
+      if (layer?.props.brushingEnabled) {
+        layer.setNeedsRedraw();
+      }
     };
     this.state.onMouseMove = onMouseMove;
     context.layerManager.addMousePositionListener(onMouseMove);
