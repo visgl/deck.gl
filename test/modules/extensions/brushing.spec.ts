@@ -111,6 +111,11 @@ test('BrushingExtension#redraws on mouse move only while enabled', () => {
         title: 'enabled again',
         updateProps: {brushingEnabled: true},
         onAfterUpdate: ({layer}) => expect(movePointer(layer, 3)).toBe(true)
+      },
+      {
+        title: 'undefined means enabled',
+        updateProps: {brushingEnabled: undefined},
+        onAfterUpdate: ({layer}) => expect(movePointer(layer, 4)).toBe(true)
       }
     ],
     onError: err => expect(err).toBeFalsy()
