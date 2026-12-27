@@ -22,6 +22,13 @@ import type {Effect} from './effect';
 import type View from '../views/view';
 import type Viewport from '../viewports/viewport';
 
+/**
+ * Depth format of the picking buffers. It must have the precision of the screen depth buffer:
+ * `autoDepthBias` moves each layer nearer by a number of depth steps, so with larger steps a hidden
+ * layer can come in front of the visible layer.
+ */
+const PICKING_DEPTH_FORMAT = 'depth24plus';
+
 /** CSS-pixel coordinates and routing options for picking a single point. */
 export type PickByPointOptions = {
   /** Horizontal position in CSS pixels relative to the selected canvas. */
@@ -193,7 +200,7 @@ export default class DeckPicker {
       });
       this.pickingFBO = this.device.createFramebuffer({
         colorAttachments: [pickingColorTexture],
-        depthStencilAttachment: 'depth16unorm'
+        depthStencilAttachment: PICKING_DEPTH_FORMAT
       });
 
       if (this.device.isTextureFormatRenderable('rgba32float')) {
@@ -205,7 +212,7 @@ export default class DeckPicker {
         });
         const depthFBO = this.device.createFramebuffer({
           colorAttachments: [depthColorTexture],
-          depthStencilAttachment: 'depth16unorm'
+          depthStencilAttachment: PICKING_DEPTH_FORMAT
         });
         this.depthFBO = depthFBO;
       }
