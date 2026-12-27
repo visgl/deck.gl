@@ -238,23 +238,23 @@ Requires `pickable` to be true.
 
 Normally only used when the application wants to work with coordinates that are not Web Mercator projected longitudes/latitudes.
 
-#### `coordinateSystem` (string, optional) {#coordinatesystem}
+#### `coordinateSystem` (string | object, optional) {#coordinatesystem}
 
 * Default: `'default'`
 
-Specifies the CRS of layer positions after `modelMatrix` and `coordinateOrigin` are applied. Built-in coordinate systems include:
+The coordinate system of the layer's positions. One of:
 
-- `'default'`
-- `'cartesian'`
-- `'lnglat'`
-- `'meter-offsets'`
-- `'lnglat-offsets'`
+- `'default'` - `'lnglat'` in geospatial views and `'cartesian'` in other views.
+- `'lnglat'` - WGS84 longitude and latitude in degrees, and altitude in meters. `'WGS84'`, `'EPSG:4326'` and `'EPSG:4979'` are the same.
+- `'cartesian'` - `x`, `y` and `z` with the same scale on every axis, as in `OrbitView`.
+- `'meter-offsets'` - offsets in meters from `coordinateOrigin`.
+- `'lnglat-offsets'` - offsets in degrees from `coordinateOrigin`.
+- `'globe'` - meters from the center of the sphere that `GlobeView` draws.
+- Another coordinate reference system, as an EPSG code such as `'EPSG:32633'`, a PROJ string, WKT or a PROJJSON object. See [Other coordinate reference systems](../../developer-guide/coordinate-systems.md#other-coordinate-reference-systems) for the supported EPSG codes.
 
-`'lnglat'`, `'WGS84'`, `'EPSG:4326'`, and `'EPSG:4979'` identify WGS84 longitude/latitude/elevation. `'globe'` identifies geocentric meter coordinates on deck.gl's existing sphere; `'EPSG:4978'` identifies WGS84 ellipsoid geocentric coordinates. Other CRS identifiers and PROJ strings are resolved by `@math.gl/geospatial/projection`. While resolution is pending, the layer waits before initialization or updates; failures are reported through the layer's error handler.
+Some coordinate reference systems load asynchronously. The layer draws once loading finishes. If the CRS is not supported, the layer calls [onError](#onerror).
 
-In [multi-view applications](../../developer-guide/views.md), the first viewport allowed by the layer filter determines the layer's CPU coordinate conversion. Use separate layer instances when views require different packed coordinate systems.
-
-`'default'` uses WGS84 in geospatial views and Cartesian coordinates in non-geospatial views. Shader-supported source CRSs retain their attribute coordinates. Other source CRSs are converted on the CPU to WGS84, or to the target CRS of a custom projection.
+To draw the same data in [views](../../developer-guide/views.md) with different projections, create one layer for each view.
 
 See the article on [Coordinate Systems](../../developer-guide/coordinate-systems.md) for details.
 
