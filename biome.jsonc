@@ -43,7 +43,6 @@
       "!**/.docusaurus/**",
       "!**/workers/**",
       "!examples/layer-browser/**",
-      "!test/apps/examples-v10/layer-browser/**",
       "!examples/vite.config.local.mjs",
       "!test/apps/examples-v10/vite.config.local.mjs"
     ],

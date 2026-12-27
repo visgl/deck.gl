@@ -82,7 +82,9 @@ export class JSONConverter {
    * @param config Additional catalogs or hooks to merge.
    */
   mergeConfiguration(config: JSONConfiguration | JSONConfigurationProps) {
-    this.configuration.merge(config instanceof JSONConfiguration ? config.getProps() : config);
+    this.configuration.merge(
+      config instanceof JSONConfiguration ? getChangedProps(config) : config
+    );
   }
 
   /**
@@ -263,4 +265,18 @@ function convertString(string: string, key: string, configuration: JSONConfigura
     return configuration.config.enumerations[enumVarName][enumValName];
   }
   return string;
+}
+
+/**
+ * Returns the props of `configuration` that differ from `JSONConfiguration.defaultProps`.
+ * `getProps()` also returns defaults such as `log: console`, which would reset values that the
+ * target configuration has set.
+ * @param configuration Configuration to read.
+ * @returns Props to merge into another configuration.
+ */
+function getChangedProps(configuration: JSONConfiguration): JSONConfigurationProps {
+  const defaultProps: Record<string, unknown> = JSONConfiguration.defaultProps;
+  return Object.fromEntries(
+    Object.entries(configuration.getProps()).filter(([key, value]) => value !== defaultProps[key])
+  );
 }

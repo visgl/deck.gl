@@ -47,7 +47,6 @@ struct ProjectUniforms {
   cameraPosition: vec3<f32>,
   coordinateOrigin: vec3<f32>,
   commonOrigin: vec3<f32>,
-  pseudoMeters: i32,
   sizeScaleSize: i32,
   sizeScaleTransform: vec4<f32>,
 };
@@ -103,8 +102,7 @@ fn _project_size_at_latitude_m(meters: f32, lat: f32) -> f32 {
 // (Note: This function relies on "geometry" being provided.)
 fn project_size() -> f32 {
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR &&
-      project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC &&
-      project.pseudoMeters == 0) {
+      project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
     if (geometry.position.w == 0.0) {
       return _project_size_at_latitude(geometry.worldPosition.y);
     }

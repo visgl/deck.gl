@@ -57,7 +57,7 @@ import {DarkTheme} from '@deck.gl/widgets';
 
 const CustomTheme = {
   ...DarkTheme,
-  ...
+  // ...
 } satisfies DeckWidgetTheme;
 ```
 

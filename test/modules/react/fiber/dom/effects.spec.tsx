@@ -75,8 +75,8 @@ webglTest('the effects prop applies, keeps and removes deck.gl effects', async (
         deviceProps={{type: 'webgl'}}
         effects={effects}
         initialViewState={{latitude: 0, longitude: 0, zoom: 0}}
-        onAfterRender={({gl}) => {
-          if (!gl) throw new Error('Expected WebGL context');
+        onAfterRender={({device}) => {
+          const gl = device.handle as WebGL2RenderingContext;
           // Read the center pixel before the frame is presented.
           const pixel = new Uint8Array(4);
           gl.readPixels(
@@ -168,8 +168,8 @@ webglTest('<deckEffect> elements apply and remove effects alongside the effects 
         deviceProps={{type: 'webgl'}}
         effects={[lighting]}
         initialViewState={{latitude: 0, longitude: 0, zoom: 0}}
-        onAfterRender={({gl}) => {
-          if (!gl) throw new Error('Expected WebGL context');
+        onAfterRender={({device}) => {
+          const gl = device.handle as WebGL2RenderingContext;
           const pixel = new Uint8Array(4);
           gl.readPixels(
             gl.drawingBufferWidth / 2,

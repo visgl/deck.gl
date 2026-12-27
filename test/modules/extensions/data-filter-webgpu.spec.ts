@@ -5,8 +5,8 @@
 import type {ShaderPlugin} from '@luma.gl/shaders';
 import {beforeEach, expect, test, vi} from 'vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {Deck, OrthographicView} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
+import {ArcLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {DataFilterExtension, BrushingExtension, ClipExtension} from '@deck.gl/extensions';
 import {luma, Texture, Buffer} from '@luma.gl/core';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
@@ -53,7 +53,7 @@ async function createFixture() {
   return {
     deck,
     errors,
-    async render(layer: ScatterplotLayer<any>) {
+    async render(layer: Layer<any>) {
       await new Promise<void>(resolve =>
         deck.setProps({layers: [layer], onAfterRender: () => resolve()})
       );
@@ -222,6 +222,48 @@ test.for([false, true])(
       for (const x of [24, 44, 84, 104]) expect(red(x)).toBe(0);
       expect(red(64)).toBe(255);
       expect((await fixture.deck.pickObjectAsync({x: 64, y: 64}))?.index).toBe(2);
+    } finally {
+      await fixture.finalize();
+    }
+  }
+);
+
+test.each([
+  {name: 'range and category', extensions: [new DataFilterExtension({categorySize: 1})]},
+  {name: 'range and brushing', extensions: [new DataFilterExtension(), new BrushingExtension()]}
+])(
+  'DataFilterExtension#WebGPU fits ArcLayer in 8 vertex buffers ($name)',
+  async ({name, extensions}) => {
+    const fixture = await createFixture();
+    try {
+      const layer = new ArcLayer({
+        id: `arc-${name}`,
+        data: [
+          {y: -30, red: 255, value: 0.5, category: 'drop'},
+          {y: 0, red: 200, value: 0.5, category: 'keep'},
+          {y: 30, red: 255, value: 2, category: 'keep'}
+        ],
+        getSourcePosition: object => [-40, object.y],
+        getTargetPosition: object => [40, object.y],
+        getSourceColor: object => [object.red, 0, 0],
+        getTargetColor: object => [object.red, 0, 0],
+        getWidth: 10,
+        getHeight: 0,
+        getFilterValue: object => object.value,
+        getFilterCategory: object => object.category,
+        filterRange: [0, 1],
+        filterCategories: ['keep'],
+        getBrushingTarget: object => [0, object.y],
+        brushingTarget: 'custom',
+        brushingRadius: 10,
+        extensions
+      });
+      const red = await fixture.render(layer);
+      // The number that every WebGPU device supports
+      expect(layer.state.model!.bufferLayout.length).toBeLessThanOrEqual(8);
+      expect(red(64, 34)).toBe(0);
+      expect(red(64, 64)).toBe(200);
+      expect(red(64, 94)).toBe(0);
     } finally {
       await fixture.finalize();
     }

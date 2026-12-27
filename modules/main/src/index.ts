@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,
@@ -107,7 +106,6 @@ export {
 
 export {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,

@@ -7,7 +7,6 @@ import {BitmapLayer} from '@deck.gl/layers';
 
 import {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   TileLayer,
   TripsLayer,
@@ -22,20 +21,6 @@ import {
 
 import {makeLayerDemo} from './demo-base';
 import {DATA_URI} from '../constants/defaults';
-
-export const GreatCircleLayerDemo = makeLayerDemo({
-  Layer: GreatCircleLayer,
-  getTooltip: '({object}) => object && `${object.from.name} to ${object.to.name}`',
-  props: `{
-    data: '${DATA_URI}/flights.json',
-    getSourcePosition: d => d.from.coordinates,
-    getTargetPosition: d => d.to.coordinates,
-    getSourceColor: [64, 255, 0],
-    getTargetColor: [0, 128, 200],
-    getWidth: 5,
-    pickable: true
-  }`
-});
 
 export const GeohashLayerDemo = makeLayerDemo({
   Layer: GeohashLayer,
@@ -170,7 +155,8 @@ export const TripsLayerDemo = makeLayerDemo({
     getColor: [253, 128, 93],
     opacity: 0.8,
     widthMinPixels: 8,
-    rounded: true,
+    capRounded: true,
+    jointRounded: true,
     trailLength: 600,
     currentTime: 500
   }`

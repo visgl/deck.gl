@@ -10,8 +10,6 @@ import type {ResourceSubscriber} from './resource';
 export type ResourceManagerContext = {
   device: Device;
   resourceManager: ResourceManager;
-  /** @deprecated */
-  gl: WebGL2RenderingContext;
 };
 
 type Consumer = Record<string, ResourceSubscriber & {resourceId: string}>;
@@ -29,8 +27,6 @@ export default class ResourceManager {
 
     this._context = {
       device: props.device,
-      // @ts-expect-error
-      gl: props.device?.gl,
       resourceManager: this
     };
     this._resources = {};

@@ -98,7 +98,7 @@ export default class PickLayersPass extends LayersPass {
     // Set blend mode for picking
     // always overwrite existing pixel with [r,g,b,layerIndex]
     const renderStatus = super._render({
-      target: pickingFBO,
+      framebuffer: pickingFBO,
       layers,
       layerFilter,
       views,

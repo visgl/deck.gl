@@ -174,3 +174,15 @@ test('JSONConverter#hooksSurviveMergeConfiguration', () => {
   expect(deckProps.mergedPostProcess, 'merged postProcessConvertedJson should run').toBeTruthy();
   expect(deckProps.item.props.merged, 'merged preProcessClassProps should run').toBeTruthy();
 });
+
+test('JSONConverter#mergeConfiguration keeps values that a merged configuration leaves at defaults', () => {
+  const React = {createElement: () => null};
+  const logger = {log: () => {}, warn: () => {}, error: () => {}};
+  const jsonConverter = new JSONConverter({configuration: {React, log: logger}});
+  jsonConverter.mergeConfiguration(new JSONConfiguration({constants: {VALUE: 1}}));
+
+  const {config} = jsonConverter.configuration;
+  expect(config.React, 'React kept').toBe(React);
+  expect(config.log, 'log kept').toBe(logger);
+  expect(config.constants.VALUE, 'catalog merged').toBe(1);
+});

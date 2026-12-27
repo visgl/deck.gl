@@ -58,7 +58,7 @@ const PointCloudLayerInfovisExample = {
     coordinateSystem: 'cartesian',
     coordinateOrigin: dataSamples.positionOrigin,
     opacity: 1,
-    radiusPixels: 4,
+    pointSize: 4,
     pickable: true,
 
     getPosition: d => d.position,

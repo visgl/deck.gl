@@ -9,6 +9,7 @@ import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import {OrthographicView, WebMercatorViewport} from '@deck.gl/core';
 import {GridLayer, CPUAggregator} from '@deck.gl/aggregation-layers';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {createTestViewport} from '../../core/viewports/test-crs';
 import {WebGPUGridAggregator} from '../../../../modules/aggregation-layers/src/grid-layer/webgpu-grid-aggregator';
 
 async function readVector(vector: GPUVector): Promise<number[]> {
@@ -297,6 +298,66 @@ test('Grid uses current accessor bounds when checking dense buffer limits', asyn
             [100000, 100000]
           ],
           getPosition: d => d,
+          cellSize: 1,
+          colorDomain: [0, 10],
+          elevationDomain: [0, 10]
+        },
+        onAfterUpdate({layer}) {
+          expect(layer.state.aggregator).toBeInstanceOf(CPUAggregator);
+          expect(layer.state.aggregator.binCount).toBe(2);
+        }
+      },
+      {
+        updateProps: {
+          data: [
+            [0, 0],
+            [0.5, 0.5]
+          ]
+        }
+      },
+      {
+        updateProps: {
+          data: [
+            [0, 0],
+            [200000, 200000]
+          ]
+        },
+        onAfterUpdate({layer}) {
+          expect(layer.state.aggregator).toBeInstanceOf(CPUAggregator);
+          expect(layer.state.aggregator.binCount).toBe(2);
+        }
+      }
+    ]
+  });
+});
+
+// Custom projections read the packed bounds, which must be refreshed before the limit check
+test('Grid uses current accessor bounds when checking dense buffer limits in custom views', async ({
+  skip
+}) => {
+  const device = await getWebGPUTestDevice();
+  if (!device) return skip();
+  await testLayerAsync({
+    Layer: GridLayer,
+    device,
+    viewport: createTestViewport({
+      width: 200,
+      height: 200,
+      signature: 'dense-limits',
+      converter: {forward: position => position, inverse: position => position}
+    }),
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          data: [
+            [0, 0],
+            [100000, 100000]
+          ],
+          getPosition: d => d,
+          coordinateSystem: 'cartesian',
           cellSize: 1,
           colorDomain: [0, 10],
           elevationDomain: [0, 10]

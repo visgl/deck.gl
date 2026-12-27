@@ -1,0 +1,34 @@
+/* Square corners and the website's blue for the play button, 44px inside its border */
+.deck-widget-timeline.wind-timeline {
+  --button-size: 46px;
+  --button-corner-radius: 0;
+  --button-background: #00ade6;
+  --button-icon-idle: #0c0f20;
+  --button-icon-hover: #0c0f20;
+  --button-stroke: #161b34;
+  --menu-background: transparent;
+  --menu-text: #e8ecf6;
+  --range-track-color: #4a5680;
+  --range-thumb-color: #e8ecf6;
+  width: calc(100% - 24px);
+  max-width: 560px;
+  margin: 0 auto 24px;
+}
+
+/* Gives the time a row of its own, so that it does not cover the play button or leave the panel */
+.deck-widget-timeline.wind-timeline .deck-widget-button-group.deck-widget-button-group {
+  padding: 28px 64px 12px 12px;
+}
+
+.deck-widget-timeline.wind-timeline button {
+  flex: none;
+}
+
+.deck-widget-timeline.wind-timeline .deck-widget-timeline-label--current {
+  transform: translate(-50%, calc(-100% - 14px));
+}
+
+.deck-widget-timeline.wind-timeline :focus-visible {
+  outline: 2px solid #e8ecf6;
+  outline-offset: 2px;
+}

@@ -119,19 +119,10 @@ fn fragmentMain(input: Varyings) -> @location(0) vec4<f32> {
   fragmentGeometry.uv = geometry.uv;
 
   if (picking.isActive > 0.5) {
-    if (picking.isAttribute > 0.5) {
-      // Depth picking reads the rasterized depth, converted from WebGPU's [0, 1] range to
-      // the WebGL NDC range that Viewport.unproject expects.
-      let pickingDepth = input.position.z * 2.0 - 1.0;
-      var extensionColor = vec4<f32>(pickingDepth, 0.0, 0.0, 1.0);
-      DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
-      // Color filters may discard, but must not alter the picking payload.
-      return vec4<f32>(pickingDepth, 0.0, 0.0, 1.0);
-    }
     var extensionColor = vec4<f32>(packUVsIntoRGB(uv), 1.0);
     DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
     // Color filters may discard, but must not alter the picking payload.
-    return vec4<f32>(packUVsIntoRGB(uv), 1.0);
+    return picking_getFragmentOutput(packUVsIntoRGB(uv), input.position);
   }
 
   if (picking.isHighlightActive > 0.5) {

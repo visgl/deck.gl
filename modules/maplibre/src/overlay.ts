@@ -60,7 +60,6 @@ export type MapLibreOverlayProps = Omit<
   DeckProps,
   | 'width'
   | 'height'
-  | 'gl'
   | 'parent'
   | 'canvas'
   | '_customRender'

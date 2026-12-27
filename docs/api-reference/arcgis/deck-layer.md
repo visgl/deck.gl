@@ -19,7 +19,7 @@ const layer = new DeckLayer({
         {position: [0.119, 52.205]}
       ],
       getPosition: d => d.position,
-      getColor: [255, 0, 0],
+      getFillColor: [255, 0, 0],
       radiusMinPixels: 20
     })
   ]
@@ -73,12 +73,12 @@ An ArcGIS [Accessor](https://developers.arcgis.com/javascript/latest/api-referen
 
 ```js
 // Update deck layers
-layer.deck.layers = [...]);
+layer.deck.layers = [/* ... */];
 
 // Update multiple deck props
 layer.deck.set({
-  layers: [...],
+  layers: [/* ... */],
   pickingRadius: 5,
-  ...
+  // ...
 });
 ```

@@ -255,7 +255,7 @@ export function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
                 radiusScale={100000}
                 getFillColor={[255, 255, 255, 150]}
                 getLineColor={[0, 0, 0, 100]}
-                parameters={{depthTest: false}}
+                parameters={{depthCompare: 'always', depthWriteEnabled: false}}
                 extensions={MASK_EXTENSIONS}
                 maskId={maskEnabled && 'mask2'}
                 maskByInstance={false}

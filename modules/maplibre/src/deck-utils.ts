@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
+import {
+  Deck,
+  MapView,
+  GlobeView,
+  FlyToInterpolator,
+  _flatten as flatten,
+  _getDeviceProps
+} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 import {
   getMapLibreCameraElevation,
@@ -77,7 +85,10 @@ export function createMapLibreInterleavedDeck(map: MapLibreMap, props: DeckProps
   }
 
   const {device: _, ...deckProps} = props;
-  const deck = new Deck({...deckProps, gl});
+  const deck = new Deck({
+    ...deckProps,
+    device: webgl2Adapter.attach(gl, _getDeviceProps(deckProps))
+  });
   try {
     return createMapLibreDeckInstance(map, deck);
   } catch (error) {
@@ -331,9 +342,8 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
     });
   } else {
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
+    deck.props.onAfterRender?.({device});
   }
 
   (deck.userData as UserData).currentViewport = null;

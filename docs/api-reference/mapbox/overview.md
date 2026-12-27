@@ -21,7 +21,7 @@ It may be easier to understand the concepts of the module if you are already a m
 
 ```html
 <script src='https://api.tiles.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js'></script>
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <script type="text/javascript">
   const {MapboxOverlay} = deck;
 </script>

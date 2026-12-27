@@ -17,7 +17,6 @@ import {
   UpdateParameters,
   Unit,
   Position,
-  Accessor,
   ArrowAccessor,
   Color,
   Material,
@@ -88,8 +87,7 @@ const defaultProps: DefaultProps<ColumnLayerProps> = {
   getLineColor: {type: 'accessor', arrow: true, value: DEFAULT_COLOR},
   getLineWidth: {type: 'accessor', arrow: true, value: 1},
   getElevation: {type: 'accessor', arrow: true, value: 1000},
-  material: true,
-  getColor: {deprecatedFor: ['getFillColor', 'getLineColor']}
+  material: true
 };
 
 /** All properties supported by ColumnLayer. */
@@ -214,11 +212,6 @@ type _ColumnLayerProps<DataT> = ColumnLayerColumnProps & {
    * @default object => object.position
    */
   getPosition?: ArrowAccessor<DataT, Position, FixedSizeList<Int | Float>>;
-
-  /**
-   * @deprecated Use getFilledColor and getLineColor instead
-   */
-  getColor?: Accessor<DataT, Color>;
 
   /**
    * Fill collor value or accessor.

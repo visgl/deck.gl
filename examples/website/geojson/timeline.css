@@ -1,0 +1,35 @@
+/* Square corners and the website's blue for the play button, 44px inside its border */
+.deck-widget-timeline.sun-timeline {
+  --button-size: 46px;
+  --button-corner-radius: 0;
+  --button-background: #00ade6;
+  --button-icon-idle: #0c0f20;
+  --button-icon-hover: #0c0f20;
+  --button-stroke: #fff;
+  --menu-background: transparent;
+  --menu-text: #0c0f20;
+  --range-track-color: #a9b4cf;
+  --range-thumb-color: #0c0f20;
+  width: calc(100% - 24px);
+  max-width: 440px;
+  /* Clears the base map's credits, which wrap to two lines on phones */
+  margin: 0 12px 56px;
+}
+
+/* Gives the time a row of its own, so that it does not cover the play button or leave the panel */
+.deck-widget-timeline.sun-timeline .deck-widget-button-group.deck-widget-button-group {
+  padding: 28px 36px 12px 12px;
+}
+
+.deck-widget-timeline.sun-timeline button {
+  flex: none;
+}
+
+.deck-widget-timeline.sun-timeline .deck-widget-timeline-label--current {
+  transform: translate(-50%, calc(-100% - 14px));
+}
+
+.deck-widget-timeline.sun-timeline :focus-visible {
+  outline: 2px solid #0c0f20;
+  outline-offset: 2px;
+}
