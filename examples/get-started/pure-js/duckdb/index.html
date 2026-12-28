@@ -1,22 +1,30 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <meta charset='UTF-8' />
-    <title>deck.gl example</title>
+    <meta charset="utf-8">
+    <title>deck.gl Example</title>
     <style>
-    body {margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #0c0f20;}
-    #panel {
-      position: absolute; z-index: 1; top: 12px; left: 12px; padding: 12px;
-      background: #fff; font: 14px sans-serif;
-    }
-    #filter {display: block; width: 220px; margin-top: 8px;}
+      body {margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #0c0f20;}
+      #panel {
+        position: absolute; z-index: 1; left: 12px; bottom: 12px; width: 420px; max-width: calc(100vw - 48px);
+        padding: 12px; background: #fff; font: 14px sans-serif;
+      }
+      #panel label {display: flex; gap: 8px; margin: 8px 0;}
+      #magnitude {flex: 1;}
+      #years {display: flex; align-items: flex-end; gap: 1px; height: 80px;}
+      #years button {
+        flex: 1; height: 100%; padding: 0; border: 0; cursor: pointer;
+        background: linear-gradient(#f0803c, #f0803c) bottom / 100% var(--bar, 0%) no-repeat #eee;
+      }
+      #years.filtered button:not([aria-pressed='true']) {opacity: 0.35;}
     </style>
   </head>
   <body>
     <div id="panel">
-      <label for="filter" id="status">Loading…</label>
-      <input id="filter" type="range" disabled />
+      <div id="status">Loading…</div>
+      <label>Magnitude <input id="magnitude" type="range" min="4.5" max="8" step="0.1" value="4.5"> <span id="minimum">4.5+</span></label>
+      <div id="years"></div>
     </div>
-    <script type="module" src='app.ts'></script>
+    <script type="module" src="app.ts"></script>
   </body>
 </html>
