@@ -8,10 +8,10 @@ import * as duckdb from '@duckdb/duckdb-wasm';
 
 import type {MapViewState} from '@deck.gl/core';
 
-// 218,396 earthquakes of magnitude 4.5 and up, from 1979 to 2019. Source: USGS
+/** 218,396 earthquakes of magnitude 4.5 and up, from 1979 to 2019. Source: USGS */
 const DATA_URL =
   'https://media.githubusercontent.com/media/visgl/deck.gl-data/ab67a55191af06cd65a9880930109d1a31d4ba4f/examples/data-filter/earthquakes.parquet'; //eslint-disable-line
-// source: Natural Earth http://www.naturalearthdata.com/ via geojson.xyz
+/** Land polygons. Source: Natural Earth http://www.naturalearthdata.com/ via geojson.xyz */
 const LAND_URL = 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson'; //eslint-disable-line
 
 /** Loads the file into memory. DuckDB reads Parquet from a URL. */
@@ -68,8 +68,11 @@ async function connectToDuckDB() {
   return db.connect();
 }
 
+/** Shows the number of earthquakes in view, the query time, or an error. */
 const status = document.getElementById('status')!;
+/** Holds one bar for each year. */
 const years = document.getElementById('years')!;
+/** Sets the minimum magnitude. */
 const slider = document.getElementById('magnitude') as HTMLInputElement;
 
 /** Shows an error on the page and in the console. */
