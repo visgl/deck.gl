@@ -822,7 +822,7 @@ test('GoogleMapsOverlay#draw recovers when an interleaved vector map is briefly 
     expect(drawAtWidth(800), 'projection is restored').toEqual(visible);
   } finally {
     addOverlaySpy.mockRestore();
-    overlay.finalize();
+    finalizeOverlay(overlay);
   }
 });
 
