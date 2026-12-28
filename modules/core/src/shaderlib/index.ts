@@ -55,22 +55,22 @@ const SHADER_INJECTION_TARGETS: ShaderInjectionTarget[] = [
   }
 ];
 
-/** Deck.gl's GLSL assembler, with validation of the modules supplied for assembly. */
+/** Deck.gl's GLSL assembler, with validation of the default and supplied modules. */
 class DeckGLSLShaderAssembler extends GLSLShaderAssembler {
   /** Validate the modules before assembling the GLSL shader pair. */
   override assembleGLSLShaderPair(
     props: Parameters<GLSLShaderAssembler['assembleGLSLShaderPair']>[0]
   ) {
-    validateShaderModuleInjections(props.modules);
+    validateShaderModuleInjections([...this._defaultModules, ...(props.modules || [])]);
     return super.assembleGLSLShaderPair(props);
   }
 }
 
-/** Deck.gl's WGSL assembler, with validation of the modules supplied for assembly. */
+/** Deck.gl's WGSL assembler, with validation of the default and supplied modules. */
 class DeckWGSLShaderAssembler extends WGSLShaderAssembler {
   /** Validate the modules before assembling the WGSL shader. */
   override assembleWGSLShader(props: Parameters<WGSLShaderAssembler['assembleWGSLShader']>[0]) {
-    validateShaderModuleInjections(props.modules);
+    validateShaderModuleInjections([...this._defaultModules, ...(props.modules || [])]);
     return super.assembleWGSLShader(props);
   }
 }
@@ -103,8 +103,8 @@ Model.defaultProps.shaderAssembler = glslShaderAssembler;
 
 /**
  * Return deck.gl's shared shader assembler for registering modules and injection targets.
- * During assembly, supplied shader modules and their dependencies are checked for the removed
- * `inject` field.
+ * During assembly, the default and supplied shader modules and their dependencies are checked for
+ * the removed `inject` field.
  */
 export function getShaderAssembler(language: 'glsl' | 'wgsl'): ShaderAssembler {
   return language === 'wgsl' ? wgslShaderAssembler : glslShaderAssembler;

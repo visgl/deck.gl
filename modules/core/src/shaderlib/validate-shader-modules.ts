@@ -10,7 +10,7 @@ export function validateShaderModuleInjections(modules: readonly ShaderModule[] 
   let moduleNames: Set<string> | undefined;
   // Set iteration also visits dependencies added during the loop.
   for (const shaderModule of shaderModules) {
-    if ('inject' in shaderModule) {
+    if ((shaderModule as {inject?: unknown}).inject !== undefined) {
       (moduleNames ??= new Set()).add(shaderModule.name);
     }
     if (shaderModule.dependencies) {
