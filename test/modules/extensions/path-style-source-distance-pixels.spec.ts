@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {afterEach, describe, expect, test} from 'vitest';
+import {afterEach, beforeEach, describe, expect, test} from 'vitest';
 import {Deck, MapView, OrthographicView, type Layer, type View} from '@deck.gl/core';
 import {PathStyleExtension} from '@deck.gl/extensions';
 import {TripsLayer} from '@deck.gl/geo-layers';
 import {PathLayer} from '@deck.gl/layers';
 import {luma, type Device} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 
@@ -72,6 +73,10 @@ async function drawLayer(
 }
 
 describe.each(['webgl', 'webgpu'] as const)('%s', type => {
+  beforeEach(async context => {
+    if (type === 'webgpu' && !(await getWebGPUTestDevice())) context.skip();
+  });
+
   test.each([false, true])(
     'PathStyleExtension#source distances give the phase, dashJustified: %s',
     async dashJustified => {
@@ -80,7 +85,8 @@ describe.each(['webgl', 'webgpu'] as const)('%s', type => {
       // Each path starts with a new period of 100 km. Rounding must not move one end to the period before.
       const data = Array.from({length: 60}, (_, i) => ({
         longitude: (i - 29.5) * 0.045,
-        start: (i + 1) * 100000
+        // The end is midway between two period counts, so all shader stages must use the same one.
+        start: dashJustified ? (i + 2.5) * 100000 - 111195 : (i + 1) * 100000
       }));
       const readPixel = await drawLayer(
         type,
@@ -106,16 +112,19 @@ describe.each(['webgl', 'webgpu'] as const)('%s', type => {
       const viewport = view.makeViewport({width: SIZE, height: SIZE, viewState})!;
       const wrongPaths = data.filter(({longitude, start}) => {
         const end = start + 111195;
-        const period = dashJustified ? end / Math.round(end / 100000) : 100000;
+        const count = Math.floor(end / 100000);
+        const periods = dashJustified ? [end / count, end / (count + 1)] : [100000];
         const [x, y0] = viewport.project([longitude, 10]);
         const [, y1] = viewport.project([longitude, 11]);
-        return Array.from({length: 45}, (_, i) => 0.06 + i * 0.02).some(ratio => {
-          const phase = (start + ratio * 111195 + (dashJustified ? 25000 : 0)) % period;
-          // The ends of a dash are not sharp.
-          const isNearEnd = [0, 50000, period].some(edge => Math.abs(phase - edge) < 3000);
-          const isDrawn = readPixel(x, y0 + (y1 - y0) * ratio) > 128;
-          return !isNearEnd && isDrawn !== phase < 50000;
-        });
+        return !periods.some(period =>
+          Array.from({length: 45}, (_, i) => 0.06 + i * 0.02).every(ratio => {
+            const phase = (start + ratio * 111195 + (dashJustified ? 25000 : 0)) % period;
+            // The ends of a dash are not sharp.
+            const isNearEnd = [0, 50000, period].some(edge => Math.abs(phase - edge) < 3000);
+            const isDrawn = readPixel(x, y0 + (y1 - y0) * ratio) > 128;
+            return isNearEnd || isDrawn === phase < 50000;
+          })
+        );
       });
       expect(wrongPaths.map(({start}) => start)).toEqual([]);
     }

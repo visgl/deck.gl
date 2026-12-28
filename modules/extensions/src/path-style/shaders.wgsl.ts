@@ -102,20 +102,19 @@ var offsetWidth = 1.0;
       offsetAndLength = instanceDashOffsets.xy * project.scale / dashWidthPixels;
     } else {
       let unitsPerMeter = project_unit_size_to_pixel(1.0, UNIT_METERS) / dashWidthPixels;
-      let sourceDashArray = select(
+      var sourceDashArray = select(
         pathStyle_dashArray / unitsPerMeter, instanceDashArrays, pathStyle.dashUnits == 2
       );
       // Reduce the phase in source meters. Both ends of a segment then have the same phase. After a
       // conversion, rounding can put one end at the start of a period and the other one at its end.
-      let sourceUnitLength = max(sourceDashArray.x + sourceDashArray.y, 0.0001);
-      let sourcePeriod = select(
-        sourceUnitLength,
-        pathStyle_fitPeriod(instanceDashOffsets.y, sourceUnitLength),
-        pathStyle.dashAlignMode != 0.0
-      );
-      offsetAndLength = vec2<f32>(
-        pathStyle_mod(instanceDashOffsets.x, sourcePeriod), instanceDashOffsets.y
-      );
+      var sourcePeriod = max(sourceDashArray.x + sourceDashArray.y, 0.0001);
+      if (pathStyle.dashAlignMode != 0.0 && sourceDashArray.y > 0.0) {
+        sourcePeriod = pathStyle_fitPeriod(instanceDashOffsets.y, sourcePeriod);
+        sourceDashArray.x = min(sourceDashArray.x, sourcePeriod);
+        sourceDashArray.y = sourcePeriod - sourceDashArray.x;
+      }
+      // The fragment shader fits the pattern again. One fitted period as the length keeps this period.
+      offsetAndLength = vec2<f32>(pathStyle_mod(instanceDashOffsets.x, sourcePeriod), sourcePeriod);
       // Keep dashSegment in rendered half-widths so it matches pathPosition.x at rounded caps.
       var renderedPerMeter = unitsPerMeter;
       if ((*dashSegment).y > 0.0 && instanceDashOffsets.z > 0.0) {

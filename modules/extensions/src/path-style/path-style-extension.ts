@@ -257,24 +257,37 @@ function projectRenderedPathPosition(
   return vec3.multiply([], positionWorld, scale) as [number, number, number];
 }
 
-/** Returns one distance for each vertex of a binary attribute, without its byte offset and stride. */
+/** Position of the scalar source distances in a binary attribute, in array elements. */
+type BinaryDistances = {value: TypedArray; offset: number; stride: number; vertexCount: number};
+
 function getBinaryDistances(
   attribute?: TypedArray | {value: TypedArray; size?: number; offset?: number; stride?: number}
-): TypedArray | undefined {
-  if (!attribute || ArrayBuffer.isView(attribute)) {
-    return attribute;
-  }
-  const {value, size = 1} = attribute;
+): BinaryDistances | undefined {
+  const {value, size, offset, stride} = ArrayBuffer.isView(attribute)
+    ? {value: attribute}
+    : ({...attribute} as Partial<Exclude<typeof attribute, TypedArray | undefined>>);
   if (!ArrayBuffer.isView(value)) {
     return undefined;
   }
-  const offset = (attribute.offset || 0) / value.BYTES_PER_ELEMENT;
-  const stride = attribute.stride ? attribute.stride / value.BYTES_PER_ELEMENT : size;
-  if (offset === 0 && stride === 1) {
-    return value;
-  }
-  const distances = new Float64Array(Math.max(0, Math.ceil((value.length - offset) / stride)));
-  return distances.map((_, i) => value[offset + i * stride]);
+  const firstElement = (offset || 0) / value.BYTES_PER_ELEMENT;
+  const elementStride = stride ? stride / value.BYTES_PER_ELEMENT : size || 1;
+  return {
+    value,
+    offset: firstElement,
+    stride: elementStride,
+    vertexCount: Math.max(0, Math.ceil((value.length - firstElement) / elementStride))
+  };
+}
+
+/** Returns the source distances of the vertices from `start` to `end`. */
+function readBinaryDistances(
+  {value, offset, stride}: BinaryDistances,
+  start: number,
+  end: number
+): NumericArray {
+  return stride === 1
+    ? value.subarray(offset + start, offset + end)
+    : Array.from({length: end - start}, (_, i) => value[offset + (start + i) * stride]);
 }
 
 /** Adds selected features to the `PathLayer`, `ScatterplotLayer`, `TextBackgroundLayer`, and composite layers that render them. */
@@ -531,14 +544,14 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       let distances: NumericArray | undefined;
       if (binaryDistances && startIndices) {
         const start = startIndices[row];
-        const end = startIndices[row + 1] ?? binaryDistances.length;
+        const end = startIndices[row + 1] ?? binaryDistances.vertexCount;
         if (
           start >= 0 &&
           end >= start &&
-          end <= binaryDistances.length &&
-          (row < rowCount - 1 || end === binaryDistances.length)
+          end <= binaryDistances.vertexCount &&
+          (row < rowCount - 1 || end === binaryDistances.vertexCount)
         ) {
-          distances = binaryDistances.subarray(start, end);
+          distances = readBinaryDistances(binaryDistances, start, end);
         }
       } else if (!binaryAttribute) {
         distances =
