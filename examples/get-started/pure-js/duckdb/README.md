@@ -3,7 +3,8 @@
 A map and a chart of 218,396 earthquakes, linked through SQL. [DuckDB-Wasm](https://duckdb.org/docs/stable/clients/wasm/overview) runs in the browser and answers every interaction:
 
 * Pan or zoom the map: DuckDB groups the earthquakes in view into new cells, and the chart counts the same area.
-* Click a year: the map shows only that year. Click it again to show all years.
+* Drag across the chart: the map shows only those years. Drag the selection to move it, or click it to show all years.
+* Click a year: the map shows only that year.
 * Move the slider: the map and the chart keep the stronger earthquakes.
 
 SQL also computes the position, size and color of each circle, and deck.gl draws those columns directly.

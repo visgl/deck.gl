@@ -28,7 +28,8 @@ const CELL_PIXELS = 14;
 const filters = {
   viewState: {longitude: 90, latitude: 15, zoom: 2} as MapViewState,
   minimumMagnitude: 4.5,
-  year: null as number | null
+  /** First and last year, or null for every year. */
+  years: null as [number, number] | null
 };
 
 /** Groups the earthquakes into cells: one circle each, with the size and color computed in SQL. */
@@ -89,14 +90,11 @@ async function main() {
   const allYears = await connection.query(
     'SELECT DISTINCT year::INTEGER AS year FROM earthquakes ORDER BY year'
   );
-  for (const {year} of allYears) {
+  const yearList: number[] = allYears.toArray().map(row => row.year);
+  for (const year of yearList) {
     const bar = document.createElement('button');
-    bar.dataset.year = year;
-    bar.setAttribute('aria-label', year);
-    bar.onclick = () => {
-      filters.year = filters.year === year ? null : year;
-      update();
-    };
+    bar.dataset.year = String(year);
+    bar.setAttribute('aria-label', String(year));
     years.append(bar);
   }
 
@@ -125,7 +123,7 @@ Median depth: ${Math.round(cell.depth)} km`
 
   /** Runs both queries for the current filters. */
   const runQueries = async () => {
-    const {viewState, minimumMagnitude, year} = filters;
+    const {viewState, minimumMagnitude, years: range} = filters;
     const viewport = new WebMercatorViewport({
       ...viewState,
       width: deck.width,
@@ -139,9 +137,12 @@ Median depth: ${Math.round(cell.depth)} km`
 
     const startTime = performance.now();
     const newCells = await connection.query(
-      getCellsSQL(year === null ? inView : `${inView} AND year = ${year}`, cellSize)
+      getCellsSQL(
+        range ? `${inView} AND year BETWEEN ${range[0]} AND ${range[1]}` : inView,
+        cellSize
+      )
     );
-    // The chart keeps every year, so that you can choose another one
+    // The chart keeps every year, so that you can choose others
     const totals = await connection.query(getYearsSQL(inView));
     const queryTime = performance.now() - startTime;
 
@@ -150,9 +151,8 @@ Median depth: ${Math.round(cell.depth)} km`
     drawMap();
     drawChart(new Map(totals.toArray().map(row => [row.year, row.total])));
     const count = cells.toArray().reduce((sum, row) => sum + row.total, 0);
-    status.textContent = `${count.toLocaleString()} earthquakes in view${
-      year === null ? '' : ` in ${year}`
-    }. Queries took ${Math.round(queryTime)} ms`;
+    const period = range ? ` in ${[...new Set(range)].join(' to ')}` : '';
+    status.textContent = `${count.toLocaleString()} earthquakes in view${period}. Queries took ${Math.round(queryTime)} ms`;
   };
 
   let isRunning = false;
@@ -202,16 +202,20 @@ Median depth: ${Math.round(cell.depth)} km`
     });
   };
 
+  /** Whether the chart selection includes a year. */
+  const isSelected = (year: number) =>
+    filters.years !== null && year >= filters.years[0] && year <= filters.years[1];
+
   /** Draws one bar for each year. */
   const drawChart = (totals: Map<number, number>) => {
     const highest = Math.max(...totals.values(), 1);
-    years.classList.toggle('filtered', filters.year !== null);
+    years.classList.toggle('filtered', filters.years !== null);
     for (const bar of years.children as Iterable<HTMLElement> & HTMLCollection) {
       const year = Number(bar.dataset.year);
       const total = totals.get(year) ?? 0;
       bar.title = `${year}: ${total.toLocaleString()}`;
       bar.style.setProperty('--bar', `${(100 * total) / highest}%`);
-      bar.setAttribute('aria-pressed', String(filters.year === year));
+      bar.setAttribute('aria-pressed', String(isSelected(year)));
     }
   };
 
@@ -219,6 +223,62 @@ Median depth: ${Math.round(cell.depth)} km`
     filters.minimumMagnitude = Number(slider.value);
     document.getElementById('minimum')!.textContent = `${filters.minimumMagnitude.toFixed(1)}+`;
     update();
+  };
+
+  /** Selects one year, or every year if the selection already includes it. */
+  const toggleYear = (year: number) => {
+    filters.years = isSelected(year) ? null : [year, year];
+    update();
+  };
+
+  /** Finds the bar under the pointer, or the nearest one when the pointer leaves the chart. */
+  const getBarIndex = (event: PointerEvent) => {
+    const {left, width} = years.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - left) / width) * yearList.length);
+    return Math.max(0, Math.min(index, yearList.length - 1));
+  };
+
+  /** The current drag: its first bar, and the selected bars if it started on one of them. */
+  let drag: {start: number; selection: number[] | null; hasMoved: boolean} | null = null;
+
+  years.onpointerdown = event => {
+    if (event.button !== 0) return;
+    // Keep receiving events when the pointer leaves the chart
+    years.setPointerCapture(event.pointerId);
+    const start = getBarIndex(event);
+    const selection = isSelected(yearList[start])
+      ? filters.years!.map(year => yearList.indexOf(year))
+      : null;
+    drag = {start, selection, hasMoved: false};
+  };
+  years.onpointermove = event => {
+    if (!drag) return;
+    const index = getBarIndex(event);
+    if (index === drag.start && !drag.hasMoved) return;
+    drag.hasMoved = true;
+    let first = Math.min(drag.start, index);
+    let last = Math.max(drag.start, index);
+    if (drag.selection) {
+      // Move the selection and keep its length
+      const [oldFirst, oldLast] = drag.selection;
+      const offset = Math.min(index - drag.start, yearList.length - 1 - oldLast);
+      first = Math.max(oldFirst + offset, 0);
+      last = first + oldLast - oldFirst;
+    }
+    filters.years = [yearList[first], yearList[last]];
+    update();
+  };
+  years.onpointerup = () => {
+    if (drag && !drag.hasMoved) toggleYear(yearList[drag.start]);
+    drag = null;
+  };
+  years.onpointercancel = () => {
+    drag = null;
+  };
+  years.onclick = event => {
+    // The pointer events above handle the mouse and touch. A key press has no click count
+    const {year} = (event.target as HTMLElement).dataset;
+    if (event.detail === 0 && year) toggleYear(Number(year));
   };
 }
 

@@ -11,11 +11,12 @@
       }
       #panel label {display: flex; gap: 8px; margin: 8px 0;}
       #magnitude {flex: 1;}
-      #years {display: flex; align-items: flex-end; gap: 1px; height: 80px;}
+      #years {display: flex; align-items: flex-end; gap: 1px; height: 80px; touch-action: none; user-select: none;}
       #years button {
         flex: 1; height: 100%; padding: 0; border: 0; cursor: pointer;
         background: linear-gradient(#f0803c, #f0803c) bottom / 100% var(--bar, 0%) no-repeat #eee;
       }
+      #years button[aria-pressed='true'] {cursor: grab;}
       #years.filtered button:not([aria-pressed='true']) {opacity: 0.35;}
     </style>
   </head>
