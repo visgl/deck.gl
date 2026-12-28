@@ -250,7 +250,7 @@ function App() {
 
   const layers = [
     new ScatterplotLayer<DataType>({
-      data: `/path/to/data.json?v=${++dataVersion}`,
+      data: `/path/to/data.json?v=${dataVersion}`,
       getPosition: (d: DataType) => d.position
     })
   ];
