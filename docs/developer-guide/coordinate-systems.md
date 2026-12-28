@@ -79,7 +79,7 @@ Remarks:
 
 | Form | Supported values |
 | --- | --- |
-| EPSG code | `'EPSG:4326'` (WGS84), `'EPSG:4269'` (NAD83), `'EPSG:3857'` (Web Mercator), `'EPSG:4978'` (WGS84 geocentric), `'EPSG:32601'` to `'EPSG:32660'` (UTM north), `'EPSG:32701'` to `'EPSG:32760'` (UTM south), `'EPSG:5041'` and `'EPSG:5042'` (polar stereographic) |
+| EPSG code | `'EPSG:4326'` and `'EPSG:4979'` (WGS84), `'EPSG:4269'` (NAD83), `'EPSG:3857'` (Web Mercator, also `'EPSG:3785'`, `'EPSG:900913'` and `'EPSG:102113'`), `'EPSG:4978'` and `'EPSG:4328'` (WGS84 geocentric), `'EPSG:32601'` to `'EPSG:32660'` (UTM north), `'EPSG:32701'` to `'EPSG:32760'` (UTM south), `'EPSG:5041'` and `'EPSG:5042'` (polar stereographic) |
 | [PROJ string](https://proj.org/en/stable/operations/projections/index.html) | For example `'+proj=utm +zone=33 +datum=WGS84 +units=m'` |
 | WKT or PROJJSON | The definition of the CRS. PROJJSON is passed as an object. |
 
@@ -87,7 +87,7 @@ deck.gl does not look up other EPSG codes. Find the code on [epsg.io](https://ep
 
 The CRS of a layer is independent of the projection of the view. A layer with UTM positions draws in the right place on a `MapView`, next to layers that use longitude and latitude. To change the projection of the map itself, use [CustomProjectionView](../api-reference/core/custom-projection-view.md).
 
-deck.gl converts these positions on the CPU each time they change. For large datasets that update often, longitude and latitude are faster.
+deck.gl converts positions on the CPU when they change, unless they already use the coordinate system of the view: longitude and latitude in `MapView` and `GlobeView`, or the `crs` of a `CustomProjectionView`. For large datasets that update often, supply positions in that coordinate system.
 
 `modelMatrix` and then `coordinateOrigin` are applied in the units of the CRS, before the conversion.
 
