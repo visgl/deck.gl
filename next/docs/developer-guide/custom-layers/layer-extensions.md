@@ -127,7 +127,7 @@ The base layer extension constructor optionally takes one argument `opts` and st
 
 If two extension instances are of the same class and have the same `opts`, they are considered equal during layer updates.
 
-Applications [choose the extensions of a layer when they create it](https://deck.gl/next/docs/api-reference/extensions/overview.md#using-extensions), and do not change them later. `initializeState` runs once, when the layer is created. It does not run again if the application adds the extension later or changes its `opts`. Use `opts` for choices that are fixed for the life of the layer, such as which shader code to include. For anything that can change, add a prop. Include a prop that turns the extension off, such as `highlightRed` in the [example below](#example-layer-extension).
+Applications choose the extensions of a layer when they [create](https://deck.gl/next/docs/developer-guide/using-layers.md#layer-id) it, and do not change them later. See [Using extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md#using-extensions). `initializeState` runs once, when the layer is created. It does not run again if the application adds the extension later or changes its `opts`. Use `opts` for choices that are fixed for the life of the layer, such as which shader code to include. For anything that can change, add a prop. Include a prop that turns the extension off, such as `highlightRed` in the [example below](#example-layer-extension).
 
 ### Methods
 

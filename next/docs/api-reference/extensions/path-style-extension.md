@@ -143,6 +143,17 @@ new PathLayer({
 
 `'path'` mode measures each path on the CPU and uses one more vertex attribute.
 
+### Turning off dashes and offsets
+
+To turn off dashes, set `getDashArray` to `[0, 0]`. To turn off the offset, set `getOffset` to `0`.
+
+If either prop is a function, replace it with a function that returns that value, and change its [`updateTriggers`](https://deck.gl/next/docs/api-reference/core/layer.md#updatetriggers). [Why Doesn't My Layer Update with New Props?](https://deck.gl/next/docs/developer-guide/using-layers.md#why-doesnt-my-layer-update-with-new-props) explains why functions need this.
+
+```
+getDashArray: isDashed ? d => d.dashArray : () => [0, 0],
+updateTriggers: {getDashArray: isDashed}
+```
+
 ### Coming from MapLibre or SVG
 
 | To get | MapLibre | SVG | deck.gl |

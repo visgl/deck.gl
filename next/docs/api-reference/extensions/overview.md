@@ -24,7 +24,7 @@ For instructions on authoring your own layer extensions, visit [developer guide]
 
 ## Using extensions
 
-An extension adds features to a layer, as a subclass does. Choose the extensions of a layer and their constructor options when you create it. Do not add, remove or change them later. To turn an extension on or off, use the props that it adds:
+An extension adds features to a layer, as a subclass does. Choose the extensions of a layer and their constructor options when you [create](https://deck.gl/next/docs/developer-guide/using-layers.md#layer-id) it. Do not add, remove or change them later. To turn an extension on or off, use the props that it adds:
 
 ```
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -50,18 +50,11 @@ new ScatterplotLayer({
 | [DataFilterExtension](https://deck.gl/next/docs/api-reference/extensions/data-filter-extension.md) | [`filterEnabled: false`](https://deck.gl/next/docs/api-reference/extensions/data-filter-extension.md#filterenabled) |
 | [FillStyleExtension](https://deck.gl/next/docs/api-reference/extensions/fill-style-extension.md) | [`fillPatternEnabled: false`](https://deck.gl/next/docs/api-reference/extensions/fill-style-extension.md#fillpatternenabled) |
 | [MaskExtension](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) | [`maskId: ''`](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md#maskid) |
-| [PathStyleExtension](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md) | [`getDashArray: [0, 0]`](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md#getdasharray) and [`getOffset: 0`](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md#getoffset) |
+| [PathStyleExtension](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md) | [`getDashArray: [0, 0]`](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md#getdasharray) and [`getOffset: 0`](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md#getoffset). See [Turning off dashes and offsets](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md#turning-off-dashes-and-offsets) |
 
 `ClipExtension`, `Fp64Extension` and `TerrainExtension` are always on.
 
-If `getDashArray` or `getOffset` is a function, replace it with one that returns `[0, 0]` or `0`, and change its [`updateTriggers`](https://deck.gl/next/docs/api-reference/core/layer.md#updatetriggers):
-
-```
-getDashArray: isDashed ? d => d.dashArray : () => [0, 0],
-updateTriggers: {getDashArray: isDashed}
-```
-
-A layer still pays for an extension that is turned off. For example, `getFilterValue` is called for each object when `filterEnabled` is `false`. Leave out extensions that a layer never uses.
+deck.gl calculates the [attributes](https://deck.gl/next/docs/developer-guide/custom-layers/attribute-management.md#introduction-to-vertex-attributes) of most extensions even when they are off. For example, it calls `getFilterValue` for each object when `filterEnabled` is `false`. Leave out extensions that a layer never uses.
 
 To add or remove an extension, or to change its constructor options, give the layer a new [`id`](https://deck.gl/next/docs/api-reference/core/layer.md#id). deck.gl then creates a new layer and calculates all of its attributes again.
 
