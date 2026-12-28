@@ -92,6 +92,8 @@ type AttributeInternalState = {
   needsRedraw: string | boolean;
   layoutChanged: boolean;
   updateRanges: number[][];
+  /** Whether the current rows come from binary or external data, not from the updater. */
+  hasSuppliedRows: boolean;
 };
 
 export default class Attribute extends DataColumn<AttributeOptions, AttributeInternalState> {
@@ -113,7 +115,8 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       needsUpdate: true,
       needsRedraw: false,
       layoutChanged: false,
-      updateRanges: range.FULL
+      updateRanges: range.FULL,
+      hasSuppliedRows: false
     });
 
     // eslint-disable-next-line
@@ -218,6 +221,11 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     if (settings.update) {
       const wasConstant = this.isConstant;
+      if (wasConstant || state.hasSuppliedRows) {
+        // The buffer does not hold rows from the updater, so there is nothing to update in part
+        state.updateRanges = range.FULL;
+        state.hasSuppliedRows = false;
+      }
       super.allocate(numInstances, state.updateRanges !== range.FULL);
       state.layoutChanged ||= wasConstant && this.device.type === 'webgpu';
       return true;
@@ -401,6 +409,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     state.lastExternalBuffer = buffer;
     this.setNeedsRedraw();
     this.setData(buffer);
+    state.hasSuppliedRows = true;
     return true;
   }
 
@@ -482,6 +491,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     this.clearNeedsUpdate();
     this.setData(buffer);
+    state.hasSuppliedRows = true;
     return true;
   }
 
