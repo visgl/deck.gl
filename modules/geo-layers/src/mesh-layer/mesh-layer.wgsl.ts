@@ -100,7 +100,7 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(inputs.pickingColor)) {
       discard;
     }
-    return vec4<f32>(inputs.pickingColor, 1.0);
+    return picking_getFragmentOutput(inputs.pickingColor, inputs.position);
   }
 
   fragmentInputs.pbr_vPosition = inputs.pbrPosition;

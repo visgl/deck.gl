@@ -40,12 +40,45 @@ fn getOffset(
 }
 `;
 
+/** Ends a fragment shader: picking output, highlight color, or the filtered color. */
+const fragmentOutputSource = /* wgsl */ `\
+  // Color filters may discard, but must not alter the picking payload.
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
+
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(varyings.pickingColor)) {
+      discard;
+    }
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
+  }
+
+  if (picking.isHighlightActive > 0.5) {
+    let highlightedObjectColor = picking_normalizeColor(picking.highlightedObjectColor);
+    if (picking_isColorZero(abs(varyings.pickingColor - highlightedObjectColor))) {
+      let highlightAlpha = picking.highlightColor.a;
+      let blendedAlpha = highlightAlpha + fragColor.a * (1.0 - highlightAlpha);
+      if (blendedAlpha > 0.0) {
+        let highlightRatio = highlightAlpha / blendedAlpha;
+        fragColor = vec4<f32>(
+          mix(fragColor.rgb, picking.highlightColor.rgb, highlightRatio),
+          blendedAlpha
+        );
+      } else {
+        fragColor = vec4<f32>(fragColor.rgb, 0.0);
+      }
+    }
+  }
+
+  return deckgl_premultiplied_alpha(fragColor);
+`;
+
 const smoothSource = /* wgsl */ `\
 ${sharedSource}
 
 struct Varyings {
   @builtin(position) position: vec4<f32>,
   @location(0) color: vec4<f32>,
+  @location(1) pickingColor: vec3<f32>,
 };
 
 @vertex
@@ -54,6 +87,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   geometry.worldPosition = attributes.instancePositions;
   geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
+  varyings.pickingColor = geometry.pickingColor;
 
   let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
@@ -121,10 +155,9 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = vec2<f32>(0.0);
   fragmentGeometry.uv = geometry.uv;
-  var extensionColor = varyings.color;
-  DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
-  return deckgl_premultiplied_alpha(extensionColor);
-}
+  var fragColor = varyings.color;
+
+${fragmentOutputSource}}
 `;
 
 const flatSource = /* wgsl */ `\
@@ -135,6 +168,7 @@ struct Varyings {
   @location(0) color: vec4<f32>,
   @location(1) cameraPosition: vec3<f32>,
   @location(2) positionCommonspace: vec4<f32>,
+  @location(3) pickingColor: vec3<f32>,
 };
 
 @vertex
@@ -143,6 +177,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   geometry.worldPosition = attributes.instancePositions;
   geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
+  varyings.pickingColor = geometry.pickingColor;
 
   let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
@@ -218,9 +253,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     );
   }
 
-  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
-  return deckgl_premultiplied_alpha(fragColor);
-}
+${fragmentOutputSource}}
 `;
 
 export function getColumnLayerWGSL(flatShading: boolean): string {

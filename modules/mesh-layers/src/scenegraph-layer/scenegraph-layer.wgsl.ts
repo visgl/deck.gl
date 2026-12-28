@@ -136,7 +136,7 @@ fn fragmentMain(inputs: FragmentInputs, @builtin(front_facing) frontFacing: bool
     var extensionColor = vec4<f32>(inputs.pickingColor, 1.0);
     DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
     // Color filters may discard, but must not alter the picking payload.
-    return vec4<f32>(inputs.pickingColor, 1.0);
+    return picking_getFragmentOutput(inputs.pickingColor, inputs.position);
   }
 
   var fragColor = inputs.vColor;

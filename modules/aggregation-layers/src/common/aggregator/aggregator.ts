@@ -91,6 +91,8 @@ export interface Aggregator {
   readonly requiresProjectedPositions?: boolean;
   /** Whether output and requested asynchronous metadata are ready. */
   readonly isLoaded?: boolean;
+  /** Whether the output can be drawn while `isLoaded` is false, with the last known result domain. */
+  readonly isDrawable?: boolean;
   /** Called once when the layer adopts this instance, before setProps. */
   initialize?(device: Device): void;
   /** Called after initialization and when layer extensions change. Bindings remain layer-owned. */

@@ -110,6 +110,7 @@ export default class DeckPicker {
   }
 
   finalize() {
+    this.pickLayersPass.cleanup();
     if (this.pickingFBO) {
       this.pickingFBO.destroy();
     }

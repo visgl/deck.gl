@@ -140,6 +140,19 @@ fn picking_getPickingColorFromIndex(objectIndex: u32) -> vec3<f32> {
     f32((encodedIndex / 65536u) % 256u)
   ) / 255.0;
 }
+
+// Returns the fragment output of a picking pass: the picking color, or the rasterized depth in a
+// depth pick. fragmentPosition is the @builtin(position) input of the fragment shader.
+fn picking_getFragmentOutput(
+  pickingColor: vec3<f32>,
+  fragmentPosition: vec4<f32>
+) -> vec4<f32> {
+  if (picking.isAttribute > 0.5) {
+    // Convert WebGPU's [0, 1] depth to the [-1, 1] range that Viewport.unproject expects.
+    return vec4<f32>(fragmentPosition.z * 2.0 - 1.0, 0.0, 0.0, 1.0);
+  }
+  return vec4<f32>(pickingColor, 1.0);
+}
 `;
 
 /** Picking inputs with a separate convention for semantic highlight colors. */
