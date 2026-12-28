@@ -34,7 +34,7 @@ import type {
 
 const defaultProps = {
   getDashArray: {type: 'accessor', value: [0, 0]},
-  _getDashSourceDistances: {type: 'accessor', value: null},
+  _getDashSourceDistances: {type: 'accessor', value: null, constantTypes: ['array']},
   getOffset: {type: 'accessor', value: 0},
   dashJustified: false,
   dashGapPickable: false,
@@ -182,6 +182,18 @@ function dashMetricsProjectionPropsChanged({
   );
 }
 
+/** Update triggers cover functions. A new constant has no trigger, because the attribute has an updater. */
+function constantSourceDistancesChanged({
+  props: {_getDashSourceDistances: distances},
+  oldProps: {_getDashSourceDistances: oldDistances}
+}: UpdateParameters<Layer<PathStyleExtensionProps>>): boolean {
+  return (
+    distances !== oldDistances &&
+    (typeof distances !== 'function' || typeof oldDistances !== 'function') &&
+    !deepEqual(distances, oldDistances, 1)
+  );
+}
+
 function projectRenderedPathPosition(
   layer: Layer<PathStyleExtensionProps>,
   position: number[],
@@ -243,6 +255,26 @@ function projectRenderedPathPosition(
     deltaLatitude
   );
   return vec3.multiply([], positionWorld, scale) as [number, number, number];
+}
+
+/** Returns one distance for each vertex of a binary attribute, without its byte offset and stride. */
+function getBinaryDistances(
+  attribute?: TypedArray | {value: TypedArray; size?: number; offset?: number; stride?: number}
+): TypedArray | undefined {
+  if (!attribute || ArrayBuffer.isView(attribute)) {
+    return attribute;
+  }
+  const {value, size = 1} = attribute;
+  if (!ArrayBuffer.isView(value)) {
+    return undefined;
+  }
+  const offset = (attribute.offset || 0) / value.BYTES_PER_ELEMENT;
+  const stride = attribute.stride ? attribute.stride / value.BYTES_PER_ELEMENT : size;
+  if (offset === 0 && stride === 1) {
+    return value;
+  }
+  const distances = new Float64Array(Math.max(0, Math.ceil((value.length - offset) / stride)));
+  return distances.map((_, i) => value[offset + i * stride]);
 }
 
 /** Adds selected features to the `PathLayer`, `ScatterplotLayer`, `TextBackgroundLayer`, and composite layers that render them. */
@@ -427,8 +459,9 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       if (
         layerType === 'path' &&
         extension.opts.dashMode === 'path' &&
-        (!extension.opts._dashSourceDistance || this.state.hasRenderedDashFallback) &&
-        dashMetricsProjectionPropsChanged(params)
+        (((!extension.opts._dashSourceDistance || this.state.hasRenderedDashFallback) &&
+          dashMetricsProjectionPropsChanged(params)) ||
+          (extension.opts._dashSourceDistance && constantSourceDistancesChanged(params)))
       ) {
         this.getAttributeManager()?.invalidate('instanceDashOffsets');
       }
@@ -466,14 +499,15 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       length: rowCount
     } = data as {
       startIndices?: NumericArray;
-      attributes?: {_getDashSourceDistances?: TypedArray | {value: TypedArray}};
+      attributes?: {
+        _getDashSourceDistances?:
+          | TypedArray
+          | {value: TypedArray; size?: number; offset?: number; stride?: number};
+      };
       length: number;
     };
     const binaryAttribute = attributes?._getDashSourceDistances;
-    const binaryValue = ArrayBuffer.isView(binaryAttribute)
-      ? binaryAttribute
-      : binaryAttribute?.value;
-    const binaryDistances = ArrayBuffer.isView(binaryValue) ? binaryValue : undefined;
+    const binaryDistances = getBinaryDistances(binaryAttribute);
 
     const {iterable, objectInfo} = createIterable(data, startRow, endRow);
     const output = attribute.value as Float32Array;
@@ -627,6 +661,7 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       // PathLayer normalizes/cuts wrapped paths on the CPU; its shader never wraps again.
       autoWrapLongitude: layer.wrapLongitude
     }) as ProjectUniforms;
+    const {transform} = layer.usePositionTransforms();
     const readPosition = (vertexIndex: number): number[] => {
       if (usePackedPositions) {
         sourcePosition[0] = packedPositions[vertexIndex * 3];
@@ -637,6 +672,8 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         sourcePosition[0] = binaryValue[sourceIndex];
         sourcePosition[1] = binaryValue[sourceIndex + 1];
         sourcePosition[2] = binarySize === 3 ? binaryValue[sourceIndex + 2] : 0;
+        // The tesselator did not convert these positions to the CRS of the viewport.
+        return transform ? (transform.call(layer, sourcePosition) as number[]) : sourcePosition;
       }
       return sourcePosition;
     };

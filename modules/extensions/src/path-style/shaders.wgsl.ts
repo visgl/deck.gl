@@ -93,6 +93,7 @@ var offsetWidth = 1.0;
   #ifdef DASH_MODE_PATH
   #ifdef DASH_SOURCE_DISTANCE
     var offsetAndLength: vec2<f32>;
+    var isPhaseReduced = false;
     if (instanceDashOffsets.z == -2.0) {
       // GPU-only fallback uses each segment's rendered length.
       offsetAndLength = vec2<f32>(0.0, (*dashSegment).y);
@@ -100,16 +101,32 @@ var offsetWidth = 1.0;
       // Use the row's rendered distances in common space.
       offsetAndLength = instanceDashOffsets.xy * project.scale / dashWidthPixels;
     } else {
-      let sourceDistances = instanceDashOffsets * (project_unit_size_to_pixel(1.0, UNIT_METERS) / dashWidthPixels);
-      offsetAndLength = sourceDistances.xy;
+      let unitsPerMeter = project_unit_size_to_pixel(1.0, UNIT_METERS) / dashWidthPixels;
+      let sourceDashArray = select(
+        pathStyle_dashArray / unitsPerMeter, instanceDashArrays, pathStyle.dashUnits == 2
+      );
+      // Reduce the phase in source meters. Both ends of a segment then have the same phase. After a
+      // conversion, rounding can put one end at the start of a period and the other one at its end.
+      let sourceUnitLength = max(sourceDashArray.x + sourceDashArray.y, 0.0001);
+      let sourcePeriod = select(
+        sourceUnitLength,
+        pathStyle_fitPeriod(instanceDashOffsets.y, sourceUnitLength),
+        pathStyle.dashAlignMode != 0.0
+      );
+      offsetAndLength = vec2<f32>(
+        pathStyle_mod(instanceDashOffsets.x, sourcePeriod), instanceDashOffsets.y
+      );
       // Keep dashSegment in rendered half-widths so it matches pathPosition.x at rounded caps.
-      if ((*dashSegment).y > 0.0 && sourceDistances.z > 0.0) {
-        let renderedPerSource = (*dashSegment).y / sourceDistances.z;
-        pathStyle_dashArray *= renderedPerSource;
-        offsetAndLength *= renderedPerSource;
-      } else if ((*dashSegment).y > 0.0) {
+      var renderedPerMeter = unitsPerMeter;
+      if ((*dashSegment).y > 0.0 && instanceDashOffsets.z > 0.0) {
+        renderedPerMeter = (*dashSegment).y / instanceDashOffsets.z;
+      }
+      pathStyle_dashArray = sourceDashArray * renderedPerMeter;
+      offsetAndLength *= renderedPerMeter;
+      isPhaseReduced = true;
+      if ((*dashSegment).y > 0.0 && instanceDashOffsets.z <= 0.0) {
         // A segment with no source length keeps the dash phase of its start.
-        (*dashSegment).x = 0.0;
+        offsetAndLength.x -= (*dashSegment).x;
       }
     }
   #else
@@ -119,6 +136,11 @@ var offsetWidth = 1.0;
     let period = max(pathStyle_dashArray.x + pathStyle_dashArray.y, 0.0001);
     let fittedPeriod = pathStyle_fitPeriod(offsetAndLength.y, period);
     pathStyle_dashOffset = pathStyle_mod(offsetAndLength.x, select(period, fittedPeriod, pathStyle.dashAlignMode != 0.0));
+  #ifdef DASH_SOURCE_DISTANCE
+    if (isPhaseReduced) {
+      pathStyle_dashOffset = offsetAndLength.x;
+    }
+  #endif
   #endif
 #endif
 `,

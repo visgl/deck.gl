@@ -143,7 +143,7 @@ Three differences cause most surprises:
 * In `dashMode: 'path'`, dash positions are measured in the projection of the first view that draws the layer. To show the same dashed path in a `MapView` and a `GlobeView`, create one layer per view and filter each with `layerFilter`. See [GlobeView limitations](../core/globe-view.md#limitations).
 * WebGL2 guarantees 16 vertex attributes and `PathLayer` already uses 13. A dash pattern, `'path'` mode, and an offset use one each, so enabling all three leaves no room for another extension that adds attributes.
 * `_getDashSourceDistances` requires one distance per tessellated vertex. A count mismatch, a split, or loop padding makes deck.gl warn and use rendered distances for that row. GPU-only paths fall back to segment dashes.
-* With source distances, `dashJustified` fits the pattern to each row separately. The phase can jump at a cut.
+* With source distances, `dashJustified` fits the pattern to the distance from the start of the original path to the end of the row. Each row can thus have a different dash length, the phase can jump at a cut, and a row after a cut can start in a gap.
 * With source distances, `dashUnits` other than `'meters'` can cause phase jumps at vertices where the projection scale changes.
 * The GPU stores source distances as 32-bit floats. Rounding can cause a dash phase jump at a cut, especially for long source paths with short dash periods.
 

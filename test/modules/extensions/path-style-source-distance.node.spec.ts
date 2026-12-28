@@ -3,10 +3,16 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {log, WebMercatorViewport} from '@deck.gl/core';
+import {
+  _CustomProjectionView as CustomProjectionView,
+  log,
+  WebMercatorViewport
+} from '@deck.gl/core';
+import {validateProps} from '@deck.gl/core/lifecycle/props';
 import {PathStyleExtension} from '@deck.gl/extensions';
 import {PathLayer} from '@deck.gl/layers';
 import {testLayer} from '@deck.gl/test-utils/vitest';
+import {Matrix4} from '@math.gl/core/matrix';
 
 /** One source path and its cumulative source distances in meters. */
 type SourceDistanceRow = {path: number[][]; distances: number[]};
@@ -196,4 +202,134 @@ test('PathStyleExtension#rendered fallback metrics track viewport pan', () => {
     ],
     onError: error => expect(error, error?.message).toBeFalsy()
   });
+});
+
+const TWO_VERTEX_ROW = [
+  [0, 0],
+  [1, 0]
+];
+
+test('PathStyleExtension#constant source distances are valid and update the dash metrics', () => {
+  const getMetrics = (layer: PathLayer) =>
+    Array.from(layer.getAttributeManager()!.getAttributes().instanceDashOffsets.value!.slice(0, 3));
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    testLayer({
+      Layer: PathLayer,
+      testCases: [
+        {
+          props: {
+            data: [TWO_VERTEX_ROW],
+            getPath: (row: number[][]) => row,
+            _getDashSourceDistances: [0, 100],
+            coordinateSystem: 'cartesian',
+            extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+          },
+          onAfterUpdate: ({layer}) => {
+            expect(getMetrics(layer as PathLayer)).toEqual([0, 100, 100]);
+          }
+        },
+        {
+          updateProps: {_getDashSourceDistances: [5, 105]},
+          onAfterUpdate: ({layer}) => {
+            expect(getMetrics(layer as PathLayer)).toEqual([5, 105, 100]);
+          }
+        }
+      ],
+      onError: error => expect(error, error?.message).toBeFalsy()
+    });
+  } finally {
+    warn.mockRestore();
+  }
+
+  const layer = new PathLayer({
+    id: 'constant-source-distances',
+    data: [],
+    extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})],
+    _getDashSourceDistances: [0, 100]
+  } as any);
+  expect(() => validateProps(layer.props)).not.toThrow();
+});
+
+test('PathStyleExtension#binary source distances use the offset and the stride', () => {
+  testLayer({
+    Layer: PathLayer,
+    testCases: [
+      {
+        props: {
+          data: {
+            length: 2,
+            startIndices: [0, 2, 4],
+            attributes: {
+              getPath: {value: new Float32Array([0, 0, 1, 0, 1, 0, 2, 0]), size: 2},
+              _getDashSourceDistances: {
+                value: new Float32Array([99, 0, 99, 10, 99, 10, 99, 20]),
+                size: 1,
+                offset: 4,
+                stride: 8
+              }
+            }
+          },
+          _pathType: 'open',
+          positionFormat: 'XY',
+          coordinateSystem: 'cartesian',
+          extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+        } as any,
+        onAfterUpdate: ({layer}) => {
+          const {value} = layer.getAttributeManager()!.getAttributes().instanceDashOffsets;
+          expect(Array.from(value!.slice(0, 9))).toEqual([0, 10, 10, 0, 0, 0, 10, 20, 10]);
+        }
+      }
+    ],
+    onError: error => expect(error, error?.message).toBeFalsy()
+  });
+});
+
+test('PathStyleExtension#binary paths use projected positions for the rendered distances', async () => {
+  const path = [0, 0, 2, 0, 4, 0];
+  const view = new CustomProjectionView({crs: '+proj=eqc +lon_0=0 +R=6378137 +units=m'});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 800,
+    height: 600,
+    viewState: {center: [0, 0, 0], zoom: 2}
+  })!;
+  const binaryData = {
+    length: 1,
+    startIndices: [0, 3],
+    attributes: {getPath: {value: new Float64Array(path), size: 2}}
+  };
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    for (const data of [[path], binaryData]) {
+      testLayer({
+        Layer: PathLayer,
+        viewport,
+        testCases: [
+          {
+            props: {
+              data,
+              ...(Array.isArray(data) && {getPath: (row: number[]) => row}),
+              _pathType: 'open',
+              positionFormat: 'XY',
+              coordinateSystem: 'EPSG:4326',
+              modelMatrix: new Matrix4().scale([0.5, 1, 1]),
+              // The count does not match, so the row uses its rendered distances.
+              _getDashSourceDistances: [0],
+              extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+            } as any,
+            onAfterUpdate: ({layer}) => {
+              const {value} = layer.getAttributeManager()!.getAttributes().instanceDashOffsets;
+              const [, , , offset, length] = value!;
+              expect(offset).toBeCloseTo(512 / 360, 5);
+              expect(length).toBeCloseTo((2 * 512) / 360, 5);
+            }
+          }
+        ],
+        onError: error => expect(error, error?.message).toBeFalsy()
+      });
+    }
+  } finally {
+    warn.mockRestore();
+  }
 });

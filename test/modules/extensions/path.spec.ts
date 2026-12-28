@@ -1683,14 +1683,14 @@ test('PathStyleExtension#source distances drive object metrics and shader varian
     for (const [shader, sourceScale, patternScale, renderedLength] of [
       [
         glsl,
-        'float renderedPerSource = vDashSegment.y / sourceDistances.z;',
-        'pathStyle_dashArray *= renderedPerSource;',
+        '? vDashSegment.y / instanceDashOffsets.z',
+        'pathStyle_dashArray = sourceDashArray * renderedPerMeter;',
         'vec2 dashOffsetAndLength = (instanceDashOffsets * project.scale) / dashWidthPixels;'
       ],
       [
         wgsl,
-        'let renderedPerSource = (*dashSegment).y / sourceDistances.z;',
-        'pathStyle_dashArray *= renderedPerSource;',
+        'renderedPerMeter = (*dashSegment).y / instanceDashOffsets.z;',
+        'pathStyle_dashArray = sourceDashArray * renderedPerMeter;',
         'let offsetAndLength = instanceDashOffsets * project.scale / dashWidthPixels;'
       ]
     ]) {
