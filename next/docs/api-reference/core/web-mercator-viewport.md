@@ -205,7 +205,7 @@ function onAfterRender() {
 ```
 
 ```
-import React, {useState, useEffect} from 'react';
+import React, {useState} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {WebMercatorViewport, MapViewState} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -234,7 +234,7 @@ function App() {
     initialViewState={initialViewState}
     controller
     layers={[layer]}
-    onAfterRender
+    onAfterRender={onAfterRender}
   />;
 }
 ```

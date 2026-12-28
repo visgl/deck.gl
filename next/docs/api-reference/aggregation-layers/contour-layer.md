@@ -257,7 +257,7 @@ On a WebGPU device, `gpuAggregation: true` aggregates points in a compute shader
 
 Set the experimental `gpuGeometry` prop to `true` to generate isolines from the bin buffer and draw them without readback. This path supports numeric thresholds, with picking disabled and no line sublayer overrides or rendering extensions. Isobands and other configurations use CPU contour geometry.
 
-ContourLayer also accepts [GPU column inputs](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-inputs), which need `dataBounds`.
+ContourLayer also accepts caller-owned GPU buffers in `positions` and `weights`, which need `dataBounds`. `weights` takes one vector. See [GPUVector inputs](https://deck.gl/next/docs/api-reference/aggregation-layers/grid-layer.md#gpuvector-inputs-unstable) of `GridLayer` for the formats.
 
 ## Source
 
