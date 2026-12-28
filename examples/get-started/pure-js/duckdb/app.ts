@@ -138,13 +138,15 @@ Median depth: ${Math.round(cell.depth)} km`
     const cellSize = (CELL_PIXELS * 360) / (512 * 2 ** Math.floor(viewState.zoom));
 
     const startTime = performance.now();
-    cells = await connection.query(
+    const newCells = await connection.query(
       getCellsSQL(year === null ? inView : `${inView} AND year = ${year}`, cellSize)
     );
     // The chart keeps every year, so that you can choose another one
     const totals = await connection.query(getYearsSQL(inView));
     const queryTime = performance.now() - startTime;
 
+    // Replace the table and the layer together, so that tooltips read the right row
+    cells = newCells;
     drawMap();
     drawChart(new Map(totals.toArray().map(row => [row.year, row.total])));
     const count = cells.toArray().reduce((sum, row) => sum + row.total, 0);
