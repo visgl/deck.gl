@@ -7,12 +7,28 @@ import {GlobeViewport, project} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import type {Device} from '@luma.gl/core';
-import type {NumberArray3, NumberArray4} from '@math.gl/core/matrix';
+import type {NumberArray4} from '@math.gl/core/matrix';
 import {runOnGPU, runWGSL, testUniforms, wgslVec3} from './project-glsl-test-utils';
 
-// The globe has a radius of about 81 pixels at zoom 0, so these anchors are 7 to 58 pixels from its
-// middle, and the 64 pixel footprint of a billboard reaches past the middle
-const ANCHOR_LONGITUDES = [5, 10, 20, 30, 45];
+/** Pixels of the anchors in a view of 400 x 400 pixels. An anchor beside the globe is ignored. */
+const ANCHOR_PIXELS = [
+  [205, 200],
+  [225, 215],
+  [150, 190],
+  [262, 230],
+  [200, 330],
+  [340, 60],
+  [60, 380]
+];
+const VIEWS = [
+  {zoom: 0, pitch: 0},
+  {zoom: 0, pitch: 60},
+  {zoom: 1, pitch: 60},
+  {zoom: 2, pitch: 30},
+  {zoom: 6, pitch: 30}
+];
+/** The documented radius of a billboard, in pixels at the depth of the middle of the view. */
+const FOOTPRINT = 64;
 
 const VIEW_STATE = {width: 400, height: 400, longitude: 0, latitude: 0};
 
@@ -27,12 +43,39 @@ const ANCHOR_HEIGHTS = [
   }
 ];
 
-/** Depth of an anchor, of its billboard, and of the anchor direction at the distance of `nearest`. */
+/** The point of the globe at a pixel, or null beside the globe. */
+function getSurface(viewport: GlobeViewport, [x, y]: number[]): number[] | null {
+  const position = viewport.projectPosition(viewport.unproject([x, y]));
+  const [projectedX, projectedY] = viewport.project(viewport.unproject([x, y]));
+  // `unproject` gives the nearest point of the globe for a pixel beside it
+  return Math.hypot(projectedX - x, projectedY - y) < 0.01 ? position : null;
+}
+
+const getViewDepth = ({viewProjectionMatrix: m}: GlobeViewport, [x, y, z]: number[]) =>
+  m[3] * x + m[7] * y + m[11] * z + m[15];
+
+/** The point of the globe with the smallest depth in the footprint of a billboard. */
+function getNearestSurface(viewport: GlobeViewport, [x, y]: number[], anchor: number[]): number[] {
+  // The size of a billboard decreases with its depth
+  const footprint = (FOOTPRINT * viewport.focalDistance) / getViewDepth(viewport, anchor);
+  let nearest = anchor;
+  for (let radius = footprint / 32; radius <= footprint; radius += footprint / 32) {
+    for (let angle = 0; angle < 2 * Math.PI; angle += Math.PI / 32) {
+      const pixel = [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+      const surface = getSurface(viewport, pixel);
+      if (surface && getViewDepth(viewport, surface) < getViewDepth(viewport, nearest)) {
+        nearest = surface;
+      }
+    }
+  }
+  return nearest;
+}
+
+/** Depth of an anchor and of its billboard. */
 async function getDepths(
   targetDevice: Device,
   viewport: GlobeViewport,
-  anchor: number[],
-  nearest: number[]
+  anchor: number[]
 ): Promise<number[]> {
   let result: Float32Array;
   if (targetDevice.type === 'webgl') {
@@ -42,22 +85,14 @@ async function getDepths(
         void main() {
           vec4 anchor = project_common_position_to_clipspace(test.uCommonPos);
           vec4 billboard = project_globe_billboard_clipspace(anchor, test.uCommonPos.xyz);
-          vec3 eye = project.cameraPosition;
-          vec3 direction = normalize(test.uCommonPos.xyz - eye);
-          vec4 expected = project_common_position_to_clipspace(
-            vec4(eye + direction * distance(eye, test.uWorldPos), 1.0)
-          );
-          outValue = vec4(anchor.z / anchor.w, billboard.z / billboard.w, expected.z / expected.w, 0.0);
+          outValue = vec4(anchor.z / anchor.w, billboard.z / billboard.w, 0.0, 0.0);
         }`,
       varying: 'outValue',
       modules: [project, testUniforms],
       vertexCount: 1,
       shaderInputProps: {
         project: {viewport},
-        test: {
-          uCommonPos: [...anchor, 1] as NumberArray4,
-          uWorldPos: nearest as NumberArray3
-        }
+        test: {uCommonPos: [...anchor, 1] as NumberArray4}
       }
     });
   } else {
@@ -68,41 +103,35 @@ async function getDepths(
       `let position = ${wgslVec3(anchor)};
       let anchor = project_common_position_to_clipspace(vec4<f32>(position, 1.0));
       let billboard = project_globe_billboard_clipspace(anchor, position);
-      let eye = project.cameraPosition;
-      let direction = normalize(position - eye);
-      let expected = project_common_position_to_clipspace(
-        vec4<f32>(eye + direction * distance(eye, ${wgslVec3(nearest)}), 1.0)
-      );
-      output[0] = vec4<f32>(anchor.z / anchor.w, billboard.z / billboard.w, expected.z / expected.w, 0.0);`,
+      output[0] = vec4<f32>(anchor.z / anchor.w, billboard.z / billboard.w, 0.0, 0.0);`,
       1
     );
   }
-  return Array.from(result.slice(0, 3));
+  return Array.from(result.slice(0, 2));
 }
 
 for (const backend of ['webgl', 'webgpu'] as const) {
-  test(`project_globe_billboard_clipspace clears the middle of a small globe: ${backend}`, async ({
+  test(`project_globe_billboard_clipspace clears the globe below the billboard: ${backend}`, async ({
     skip
   }) => {
     const targetDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
     if (!targetDevice || targetDevice.type !== backend) return skip();
 
-    const viewport = new GlobeViewport({...VIEW_STATE, zoom: 0});
-    // The point of the globe that is nearest to the camera
-    const middle = viewport.projectPosition([0, 0, 0]);
-    for (const longitude of ANCHOR_LONGITUDES) {
-      const [anchorDepth, billboardDepth, expectedDepth] = await getDepths(
-        targetDevice,
-        viewport,
-        viewport.projectPosition([longitude, 0, 0]),
-        middle
-      );
-      expect(expectedDepth, `longitude ${longitude}`).toBeLessThan(anchorDepth);
-      // 1 is the complete move from the anchor to the depth of the middle
-      expect(
-        (anchorDepth - billboardDepth) / (anchorDepth - expectedDepth),
-        `longitude ${longitude}`
-      ).toBeCloseTo(1, 2);
+    for (const view of VIEWS) {
+      const viewport = new GlobeViewport({...VIEW_STATE, ...view});
+      for (const pixel of ANCHOR_PIXELS) {
+        const anchor = getSurface(viewport, pixel);
+        if (!anchor) continue;
+        const nearest = getNearestSurface(viewport, pixel, anchor);
+        const label = `${JSON.stringify(view)}, pixel ${pixel}`;
+        const [anchorDepth, billboardDepth] = await getDepths(targetDevice, viewport, anchor);
+        const [nearestDepth] = await getDepths(targetDevice, viewport, nearest);
+        expect(nearestDepth, label).toBeLessThan(anchorDepth);
+        // 1 is the complete move from the anchor to the nearest point of the globe
+        const move = (anchorDepth - billboardDepth) / (anchorDepth - nearestDepth);
+        expect(move, label).toBeGreaterThan(0.98);
+        expect(move, label).toBeLessThan(1.1);
+      }
     }
   });
 
@@ -121,8 +150,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
         const [anchorDepth, billboardDepth] = await getDepths(
           targetDevice,
           viewport,
-          viewport.projectPosition([...lngLat, altitude]),
-          viewport.projectPosition([0, 0, 0])
+          viewport.projectPosition([...lngLat, altitude])
         );
         expect(anchorDepth, label).toBeGreaterThan(nearDepth);
         expect(billboardDepth, label).toBeGreaterThan(nearDepth);
@@ -142,11 +170,11 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     // The camera is close, so the shift is a large part of the distance to the near plane
     const viewport = new GlobeViewport({...VIEW_STATE, zoom: 6, pitch: 60, altitude: 0.8});
     const middle = viewport.projectPosition([0, 0, 0]);
-    const [, billboardDepth] = await getDepths(targetDevice, viewport, middle, middle);
+    const [, billboardDepth] = await getDepths(targetDevice, viewport, middle);
     const [x, y] = viewport.project([0, 0, 0]);
     for (const offset of [20, 40, 50]) {
       const surface = viewport.projectPosition(viewport.unproject([x, y + offset]));
-      const [surfaceDepth] = await getDepths(targetDevice, viewport, surface, middle);
+      const [surfaceDepth] = await getDepths(targetDevice, viewport, surface);
       expect(billboardDepth, `${offset} pixels below the anchor`).toBeLessThan(surfaceDepth);
     }
   });

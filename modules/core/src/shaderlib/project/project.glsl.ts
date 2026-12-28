@@ -453,31 +453,44 @@ vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
+  // The depth test compares depths along the view axis, not distances from the camera
+  vec3 viewAxis = normalize(vec3(
+    project.viewProjectionMatrix[0].w,
+    project.viewProjectionMatrix[1].w,
+    project.viewProjectionMatrix[2].w
+  ));
   vec3 eye = project.cameraPosition;
   vec3 ray = commonPosition - eye;
-  float anchorDistance = length(ray);
-  if (anchorDistance == 0.0) {
+  float anchorDepth = dot(ray, viewAxis);
+  if (anchorDepth <= 0.0) {
     return clipPosition;
   }
+  float anchorDistance = length(ray);
   vec3 direction = ray / anchorDistance;
-  // On screen, the surface is nearest toward the point of the globe below the camera
-  vec3 inward = -eye - dot(-eye, direction) * direction;
+  float surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
+  // In the plane of the billboard, the surface comes nearer in the direction of its slope
+  vec3 surface = eye + direction * surfaceDistance;
+  vec3 inward = dot(surface, viewAxis) * viewAxis - surface;
   float inwardLength = length(inward);
   if (inwardLength == 0.0) {
     return clipPosition;
   }
-  // Ray through the inward edge of the footprint. The surface is lower past the point of the globe
-  // below the camera, so the edge stops there
-  float inwardLimit = anchorDistance * inwardLength / max(dot(-eye, direction), 1e-6);
-  float footprint = min(project_pixel_size(GLOBE_BILLBOARD_FOOTPRINT_PIXELS), inwardLimit);
+  // Ray through the inward edge of the footprint. The edge stops at the nearest point of the globe,
+  // because the surface is lower past it. When that point is behind the camera, there is no limit
+  float footprint = project_pixel_size(GLOBE_BILLBOARD_FOOTPRINT_PIXELS);
+  vec3 nearest = -GLOBE_RADIUS * viewAxis - eye;
+  float nearestDepth = dot(nearest, viewAxis);
+  if (nearestDepth > 0.0) {
+    footprint = min(footprint, distance(nearest * (anchorDepth / nearestDepth), ray));
+  }
   vec3 edgeDirection = normalize(ray + inward / inwardLength * footprint);
-  float surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
-  float edgeDistance = project_globe_ray_distance_(eye, edgeDirection, surfaceDistance);
-  float shift = surfaceDistance - edgeDistance;
-  if (shift <= 0.0) {
+  float edgeDistance = project_globe_ray_distance_(eye, edgeDirection, 0.0);
+  float surfaceDepth = surfaceDistance * dot(direction, viewAxis);
+  float shift = surfaceDepth - edgeDistance * dot(edgeDirection, viewAxis);
+  if (edgeDistance == 0.0 || shift <= 0.0) {
     return clipPosition;
   }
-  vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - direction * shift, 1.0));
+  vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - ray * (shift / anchorDepth), 1.0));
   // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
   // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
   // is linear along the ray
