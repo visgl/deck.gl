@@ -506,11 +506,7 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
     const {data, _getDashSourceDistances: getDistances} = this.props;
     const pathTesselator = this.state.pathTesselator as PathDashTessellation;
     const {vertexStarts, instanceCount} = pathTesselator;
-    const {
-      startIndices,
-      attributes,
-      length: rowCount
-    } = data as {
+    const {startIndices, attributes} = data as {
       startIndices?: NumericArray;
       attributes?: {
         _getDashSourceDistances?:
@@ -545,12 +541,7 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       if (binaryDistances && startIndices) {
         const start = startIndices[row];
         const end = startIndices[row + 1] ?? binaryDistances.vertexCount;
-        if (
-          start >= 0 &&
-          end >= start &&
-          end <= binaryDistances.vertexCount &&
-          (row < rowCount - 1 || end === binaryDistances.vertexCount)
-        ) {
+        if (start >= 0 && end >= start && end <= binaryDistances.vertexCount) {
           distances = readBinaryDistances(binaryDistances, start, end);
         }
       } else if (!binaryAttribute) {

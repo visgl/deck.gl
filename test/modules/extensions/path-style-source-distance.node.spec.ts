@@ -285,6 +285,42 @@ test('PathStyleExtension#binary source distances use the offset and the stride',
   });
 });
 
+test('PathStyleExtension#binary source distances can have space after the last path', () => {
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    testLayer({
+      Layer: PathLayer,
+      testCases: [
+        {
+          props: {
+            data: {
+              length: 2,
+              // The last index is the end of the last path
+              startIndices: [0, 2, 4],
+              attributes: {
+                getPath: {value: new Float32Array([0, 0, 1, 0, 1, 0, 2, 0, 0, 0, 0, 0]), size: 2},
+                _getDashSourceDistances: new Float32Array([0, 10, 10, 20, 0, 0])
+              }
+            },
+            _pathType: 'open',
+            positionFormat: 'XY',
+            coordinateSystem: 'cartesian',
+            extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+          } as any,
+          onAfterUpdate: ({layer}) => {
+            const {value} = layer.getAttributeManager()!.getAttributes().instanceDashOffsets;
+            expect(Array.from(value!.slice(0, 9))).toEqual([0, 10, 10, 0, 0, 0, 10, 20, 10]);
+          }
+        }
+      ],
+      onError: error => expect(error, error?.message).toBeFalsy()
+    });
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 test.each([
   {type: 'open', path: [0, 0, 2, 0, 4, 0], count: 3, degrees: 2},
   {type: 'loop', path: [0, 0, 2, 0, 4, 0, 0, 0], count: 4, degrees: 4}
