@@ -10,6 +10,10 @@ import {isArrowVector} from './upstream-math/is-arrow-vector';
  * Arrow reads 64-bit integers as BigInt, which attributes treat as missing, so they become numbers.
  */
 export function readAccessorValue(value: unknown, color = false): unknown {
+  // Most cells are plain numbers. Return them before the Arrow vector check.
+  if (typeof value === 'number') {
+    return value;
+  }
   if (isArrowVector(value)) {
     /** Lists of color tuples keep their per-vertex structure. */
     const typeId = value.type.typeId;
