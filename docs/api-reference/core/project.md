@@ -152,7 +152,7 @@ vec3 project_normal(vec3 vector)
 
 Converts position deltas from the world space to normalized vector in the common space. In `GlobeView`, deltas point east, north and up at `geometry.position`; with `coordinateSystem: 'meter-offsets'`, at the coordinate origin, as the positions do.
 
-For meter offsets in a custom projection, the horizontal components follow the same grid convergence as positions and vector offsets.
+For meter offsets in a custom projection, the normal uses the inverse transpose of the local projection Jacobian at `coordinateOrigin`. Thus the normal stays perpendicular to its surface when the projection shears or scales the axes differently. In a conformal projection, the normal turns by the same grid convergence as positions and vector offsets.
 
 
 ### project_common_position_to_clipspace

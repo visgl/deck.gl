@@ -193,11 +193,23 @@ bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
 // Projecting normal - transform deltas from current coordinate system to
 // normals in the worldspace
 //
+// Normals transform by the inverse transpose of the position transform. For meter offsets,
+// that is the inverse transpose of the local Jacobian: the inverse transpose of
+// meterOffsetsMatrix, then the inverse of the per-axis scale. In a projection that shears,
+// the Jacobian itself would turn a normal away from its surface.
+vec3 project_meter_offset_normal_(vec3 normal) {
+  vec4 m = project.meterOffsetsMatrix;
+  float determinant = m.x * m.w - m.z * m.y;
+  vec2 xy = mat2(m.w, -m.z, -m.y, m.x) * normal.xy / determinant;
+  return vec3(xy, normal.z) / project.commonUnitsPerMeter;
+}
+
 vec3 project_normal(vec3 vector) {
   // Apply model matrix
   vec4 normal_modelspace = project.modelMatrix * vec4(vector, 0.0);
-  normal_modelspace.xy = project_meter_offset_(normal_modelspace.xy);
-  vec3 n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
+  vec3 n = project.projectionMode == PROJECTION_MODE_METER_OFFSETS
+    ? normalize(project_meter_offset_normal_(normal_modelspace.xyz))
+    : normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
   mat3 rotation;
   if (project_needs_rotation(geometry.position.xyz, rotation)) {
     n = rotation * n;

@@ -562,3 +562,113 @@ test.skipIf(!hasMeterJacobian)(
     }
   }
 );
+
+/**
+ * Equal Earth at 120°E, 50°N: away from the central meridian the projection shears, so the
+ * images of true east and true north are not perpendicular.
+ */
+async function getShearedFixture() {
+  const coordinateOrigin: [number, number, number] = [120, 50, 0];
+  const viewport = new CustomProjectionViewport({
+    crs: await projectionEngine.getCRS('+proj=eqearth +lon_0=0 +datum=WGS84 +units=m'),
+    center: coordinateOrigin,
+    zoom: 12
+  });
+  const props = {viewport, coordinateSystem: 'meter-offsets' as const, coordinateOrigin};
+  const uniforms = getUniformsFromViewport(props);
+  const [m00, m10, m01, m11] = uniforms.meterOffsetsMatrix;
+  const [sx, sy, sz] = uniforms.commonUnitsPerMeter;
+  /** Meters to common units: the local Jacobian, then the vertical scale. */
+  const toCommon = ([x, y, z]: number[]) => [
+    sx * (m00 * x + m01 * y),
+    sy * (m10 * x + m11 * y),
+    sz * z
+  ];
+  return {props, toCommon};
+}
+
+const cross = (a: number[], b: number[]) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]
+];
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const normalize = (a: number[]) => a.map(value => value / Math.sqrt(dot(a, a)));
+
+// A tilted surface: its normal in east/north/up meters and two tangents of the surface.
+const SURFACE_NORMAL = normalize([0.3, 0.8, 0.5]);
+const SURFACE_TANGENT_U = normalize(cross(SURFACE_NORMAL, [0, 0, 1]));
+const SURFACE_TANGENT_V = cross(SURFACE_NORMAL, SURFACE_TANGENT_U);
+
+test('project#sheared meter offsets: the fixture shears', async () => {
+  const {toCommon} = await getShearedFixture();
+  const east = normalize(toCommon([1, 0, 0]));
+  const north = normalize(toCommon([0, 1, 0]));
+  // More than 10 degrees from perpendicular
+  expect(Math.abs(dot(east, north))).toBeGreaterThan(Math.sin(10 * DEGREES_TO_RADIANS));
+});
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`project#sheared meter offsets keep normals perpendicular to their surface: ${backend}`, async ({
+    skip
+  }) => {
+    if (backend === 'webgpu' && !globalThis.navigator?.gpu) return skip();
+    const targetDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!targetDevice || targetDevice.type !== backend) return skip();
+
+    const {props, toCommon} = await getShearedFixture();
+    const [nx, ny, nz] = SURFACE_NORMAL;
+
+    let normal: Float32Array;
+    if (backend === 'webgl') {
+      normal = await runOnGPU({
+        vs: `#version 300 es
+          out vec4 result;
+          void main() {
+            result = vec4(project_normal(vec3(${nx}, ${ny}, ${nz})), 0.0);
+          }`,
+        modules: [project32],
+        vertexCount: 1,
+        varying: 'result',
+        shaderInputProps: {project: props, test: {}}
+      });
+    } else {
+      const output = targetDevice.createBuffer({
+        byteLength: 16,
+        usage: Buffer.STORAGE | Buffer.COPY_SRC
+      });
+      const computation = new Computation(targetDevice, {
+        modules: [project32],
+        source: `
+          @group(0) @binding(0) var<storage, read_write> output: array<vec4<f32>>;
+          @compute @workgroup_size(1)
+          fn main() {
+            output[0] = vec4<f32>(project_normal(vec3<f32>(${nx}, ${ny}, ${nz})), 0.0);
+          }`,
+        bindings: {output}
+      });
+      try {
+        computation.shaderInputs.setProps({project: props});
+        computation.predraw(targetDevice.commandEncoder);
+        const pass = targetDevice.beginComputePass();
+        computation.dispatch(pass, 1);
+        pass.end();
+        targetDevice.submit();
+        const bytes = await output.readAsync();
+        normal = new Float32Array(bytes.buffer, bytes.byteOffset, 4);
+      } finally {
+        computation.destroy();
+        output.destroy();
+      }
+    }
+
+    // The surface tangents map with the position Jacobian; the normal must stay perpendicular.
+    const tangentU = normalize(toCommon(SURFACE_TANGENT_U));
+    const tangentV = normalize(toCommon(SURFACE_TANGENT_V));
+    expect(dot(normal, tangentU), 'normal . tangent U').toBeCloseTo(0, 5);
+    expect(dot(normal, tangentV), 'normal . tangent V').toBeCloseTo(0, 5);
+    expect(dot(normal, normal), 'unit length').toBeCloseTo(1, 5);
+    const expected = normalize(cross(toCommon(SURFACE_TANGENT_U), toCommon(SURFACE_TANGENT_V)));
+    for (let i = 0; i < 3; i++) expect(normal[i], `normal[${i}]`).toBeCloseTo(expected[i], 5);
+  });
+}
