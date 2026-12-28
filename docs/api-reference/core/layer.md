@@ -76,7 +76,7 @@ Each value in `data.attributes` may be one of the following formats:
 - An object containing the following optional fields. For more information, see [WebGL vertex attribute API](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/vertexAttribPointer).
   + `buffer` ([Buffer](https://luma.gl/docs/api-reference/core/resources/buffer))
   + `value` (TypedArray)
-  + `type` ("uint8" | "sint8" | "unorm8" | "snorm8" | "uint16" | "sint16" | "unorm16" | "snorm16" | "uint32" | "sint32" | "float32") - A WebGPU-style data type, see [VertexFormat](https://luma.gl/docs/api-guide/gpu/gpu-attributes#vertexformat).
+  + `type` ("uint8" | "sint8" | "unorm8" | "snorm8" | "uint16" | "sint16" | "unorm16" | "snorm16" | "uint32" | "sint32" | "float32") - A WebGPU-style data type, see [VertexFormat](https://luma.gl/docs/api-guide/gpu/gpu-attributes#vertexformat). `"float64"` is also accepted for a `Float64Array` `value` without a `buffer` on a double-precision attribute, such as `getPosition`.
   + `size` (number) - the number of elements per vertex attribute.
   + `offset` (number) - offset of the first vertex attribute into the buffer, in bytes
   + `stride` (number) - the offset between the beginning of consecutive vertex attributes, in bytes
@@ -84,6 +84,7 @@ Each value in `data.attributes` may be one of the following formats:
 
 **Remarks**
 
+* A `Buffer` for a double-precision attribute, such as `getPosition`, contains float32 values. deck.gl uses zero for the low part of each value. The default stride can include space for low parts, so specify `stride: 12` for tightly packed float32x3 positions. For double precision, supply a `Float64Array` `value` without a `buffer`.
 * Some layers may accept alternative data formats. For example, the [GeoJsonLayer](../layers/geojson-layer.md) supports any valid GeoJSON object as `data`. These exceptions, if any, are documented in each layer's documentation.
 * When an iterable value is passed to `data`, every accessor function receives the current element as the first argument. When a non-iterable value (any object with a `length` field) is passed to `data`, the accessor functions are responsible of interpreting the data format. The latter is often used with binary inputs. Read about this in [accessors](../../developer-guide/using-layers.md#accessors).
 * The automatic URL loading support is intended as a convenience for simple use cases. There are many limitations, including control over request parameters and headers, ability to parse non-JSON data, control of post-processing, CORS support etc. In such cases, it is always possible to load data using traditional JavaScript techniques and rerender the layer with the resulting data array.

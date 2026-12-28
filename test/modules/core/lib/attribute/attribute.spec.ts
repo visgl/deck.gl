@@ -4,12 +4,13 @@
 
 /* eslint-disable dot-notation, max-statements, no-unused-vars, no-console */
 /* global console */
-import {test, expect, describe, vi} from 'vitest';
+import {test, expect, describe, vi, beforeEach, afterEach} from 'vitest';
 import {device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 import Attribute from '@deck.gl/core/lib/attribute/attribute';
-import {Buffer} from '@luma.gl/core';
+import {Buffer, type Device} from '@luma.gl/core';
+import {GPUConstant, GPUVector} from '@luma.gl/graph/api';
 
 test('Attribute#imports', () => {
   expect(typeof Attribute, 'Attribute import successful').toBe('function');
@@ -1223,6 +1224,114 @@ describe('Attribute#doublePrecision', () => {
     );
 
     attribute.delete();
+  });
+});
+
+describe.each(['webgl', 'webgpu'] as const)('Attribute#external float64 inputs on %s', backend => {
+  const ALL_NAMES = ['positions', 'positions64Low', 'nextPositions', 'nextPositions64Low'];
+  const getLayoutNames = (attribute: Attribute) =>
+    attribute.getBufferLayout().attributes!.map(definition => definition.attribute);
+  let testDevice: Device | null;
+  let attribute: Attribute;
+  let buffer: Buffer;
+
+  beforeEach(async ({skip}) => {
+    testDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!testDevice) {
+      skip();
+      return;
+    }
+    attribute = new Attribute(testDevice, {
+      id: 'positions',
+      type: 'float64',
+      size: 3,
+      accessor: 'getPosition',
+      shaderAttributes: {nextPositions: {vertexOffset: 1}}
+    });
+    attribute.numInstances = 2;
+    buffer = testDevice.createBuffer({byteLength: 96, usage: Buffer.VERTEX});
+  });
+
+  afterEach(() => {
+    if (testDevice) {
+      attribute.delete();
+      buffer.destroy();
+    }
+  });
+
+  test.each([
+    ['alone', undefined],
+    ['with a Float32Array value', new Float32Array(12)]
+  ])('a Buffer %s has a zero low part', (_, value) => {
+    attribute.setExternalBuffer({buffer, value, stride: 24});
+
+    expect(attribute.isDoublePrecisionBuffer).toBe(false);
+    const columns = attribute.getGPUVector();
+    for (const name of ['positions', 'nextPositions']) {
+      expect(columns[name]).toBeInstanceOf(GPUVector);
+      const low = columns[`${name}64Low`] as GPUConstant;
+      expect(low).toBeInstanceOf(GPUConstant);
+      expect(low.value).toEqual(new Float32Array(3));
+    }
+    // WebGL disables the low location. On WebGPU, luma.gl adds the layout of the constant.
+    expect(getLayoutNames(attribute)).toEqual(
+      backend === 'webgpu' ? ['positions', 'nextPositions'] : ALL_NAMES
+    );
+  });
+
+  test('a Buffer with a Float64Array value keeps interleaved rows', () => {
+    attribute.setExternalBuffer({buffer, value: new Float64Array(6)});
+
+    expect(attribute.isDoublePrecisionBuffer).toBe(true);
+    expect(attribute.getGPUVector().positions64Low).toBeInstanceOf(GPUVector);
+    expect(getLayoutNames(attribute)).toEqual(ALL_NAMES);
+  });
+
+  test.each(['array', 'allocated', 'constant'])('external Buffer to %s and back', next => {
+    // Same stride as the array, so only the source of the low part changes
+    attribute.setExternalBuffer({buffer, stride: 24});
+    attribute.getBufferLayout();
+    expect(attribute.layoutChanged()).toBe(false);
+
+    if (next === 'array') {
+      attribute.setExternalBuffer(new Float64Array(6));
+    } else if (next === 'constant') {
+      attribute.setConstantValue(null, [1, 2, 3]);
+    } else {
+      attribute.setNeedsUpdate();
+      attribute.allocate(2);
+    }
+    expect(attribute.layoutChanged()).toBe(backend === 'webgpu');
+    expect(getLayoutNames(attribute)).toEqual(ALL_NAMES);
+    expect(attribute.getBuffer()).not.toBe(buffer);
+
+    attribute.setExternalBuffer({buffer, stride: 24, offset: 0});
+    expect(attribute.layoutChanged()).toBe(backend === 'webgpu');
+    expect(attribute.getBuffer()).toBe(buffer);
+    expect(attribute.getGPUVector().positions64Low).toBeInstanceOf(GPUConstant);
+  });
+
+  test('type float64 is accepted only with a Float64Array that is split', () => {
+    attribute.setExternalBuffer({type: 'float64', value: new Float64Array(6)});
+    for (const {format} of attribute.getBufferLayout().attributes!) {
+      expect(format).toBe('float32x3');
+    }
+    expect(attribute.getGPUVector().positions64Low).toBeInstanceOf(GPUVector);
+
+    for (const input of [
+      {buffer},
+      {buffer, value: new Float64Array(6)},
+      {value: new Float32Array(6)}
+    ]) {
+      expect(() => attribute.setExternalBuffer({type: 'float64', ...input} as any)).toThrow(
+        'type float64 requires a Float64Array value'
+      );
+    }
+    const radius = new Attribute(testDevice!, {id: 'radius', size: 1, accessor: 'getRadius'});
+    expect(() => radius.setExternalBuffer({type: 'float64', value: new Float64Array(2)})).toThrow(
+      'double-precision attribute'
+    );
+    radius.delete();
   });
 });
 

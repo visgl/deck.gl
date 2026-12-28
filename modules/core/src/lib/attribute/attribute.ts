@@ -77,7 +77,21 @@ export type AttributeOptions = DataColumnOptions<{
   shaderAttributes?: Record<string, Partial<ShaderAttributeOptions>>;
 }>;
 
-export type BinaryAttribute = Partial<BufferAccessor> & {value?: TypedArray; buffer?: Buffer};
+export type BinaryAttribute = Omit<BufferAccessor, 'type'> &
+  (
+    | {
+        type?: BufferAccessor['type'];
+        value?: TypedArray;
+        /** On a double-precision attribute, supplies float32 high parts. The low part is zero. */
+        buffer?: Buffer;
+      }
+    | {
+        /** Only valid on a double-precision attribute, which splits `value` for the GPU. */
+        type: 'float64';
+        value: Float64Array;
+        buffer?: undefined;
+      }
+  );
 
 type AttributeInternalState = {
   startIndices: NumericArray | null;
@@ -153,6 +167,19 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     this.state.layoutChanged = true;
   }
 
+  /**
+   * Whether the low part is a constant zero that luma.gl must bind on WebGPU.
+   * `getBufferLayout()` omits it so that the model packs all constants into one zero-stride buffer.
+   */
+  private get hasConstantLowPart(): boolean {
+    return (
+      this.device.type === 'webgpu' &&
+      this.doublePrecision &&
+      Boolean(this.state.externalBuffer) &&
+      !this.isDoublePrecisionBuffer
+    );
+  }
+
   setAccessor(accessor: DataColumnSettings<AttributeOptions>) {
     this.state.layoutChanged ||= !bufferLayoutEqual(accessor, this.getAccessor());
     super.setAccessor(accessor);
@@ -218,8 +245,9 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     if (settings.update) {
       const wasConstant = this.isConstant;
+      const hadConstantLowPart = this.hasConstantLowPart;
       super.allocate(numInstances, state.updateRanges !== range.FULL);
-      state.layoutChanged ||= wasConstant && this.device.type === 'webgpu';
+      state.layoutChanged ||= hadConstantLowPart || (wasConstant && this.device.type === 'webgpu');
       return true;
     }
 
@@ -332,9 +360,11 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     data: Parameters<DataColumn<AttributeOptions, AttributeInternalState>['setData']>[0]
   ): boolean {
     const wasConstant = this.isConstant;
+    const hadConstantLowPart = this.hasConstantLowPart;
     if (ArrayBuffer.isView(data) || data instanceof Buffer || !data.constant) {
       const hasChanged = super.setData(data);
       this.state.constantValue = null;
+      this.state.layoutChanged ||= hadConstantLowPart !== this.hasConstantLowPart;
       this.state.layoutChanged ||= wasConstant && this.device.type === 'webgpu';
       return hasChanged;
     }
@@ -568,13 +598,21 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     return result;
   }
 
-  /** Generate WebGPU-style buffer layout descriptor from this attribute */
+  /**
+   * Generate WebGPU-style buffer layout descriptor from this attribute.
+   * On WebGPU, the layout omits the low part of an external float64 buffer. Bind that part with
+   * the `GPUConstant` from `getGPUVector()`.
+   */
   getBufferLayout(
     /** A luma.gl Model-shaped object that supplies additional hint to attribute resolution */
     modelInfo?: {isInstanced?: boolean}
   ): BufferLayout {
     this.state.layoutChanged = false;
-    return this._getShaderBufferLayout(modelInfo);
+    const layout = this._getShaderBufferLayout(modelInfo);
+    if (this.hasConstantLowPart) {
+      layout.attributes = layout.attributes!.filter(({attribute}) => !attribute.endsWith('64Low'));
+    }
+    return layout;
   }
 
   private _getShaderBufferLayout(modelInfo?: {isInstanced?: boolean}): BufferLayout {
