@@ -497,3 +497,31 @@ webglTest('a TileLayer whose id moves fetches its tiles again', async () => {
     }
   }
 });
+
+webglTest('a single layer in the layers prop renders next to JSX layers', async () => {
+  const container = createContainer();
+  const reactRoot = createRoot(container);
+  let deck: Deck | null = null;
+
+  try {
+    await act(async () =>
+      reactRoot.render(
+        <DeckGL
+          initialViewState={{latitude: 0, longitude: 0, zoom: 1}}
+          // `Deck` accepts one layer, although the `LayersList` type wants an array.
+          layers={new CountingLayer({data: [], id: 'passed'}) as never}
+          onDeckChange={instance => {
+            deck = instance as Deck | null;
+          }}
+        >
+          <deckLayer layer={new CountingLayer({data: [], id: 'jsx'})} />
+        </DeckGL>
+      )
+    );
+    await waitFor(() => getLayerIds(deck).length === 2);
+    expect(getLayerIds(deck)).toEqual(['jsx', 'passed']);
+  } finally {
+    act(() => reactRoot.unmount());
+    container.remove();
+  }
+});

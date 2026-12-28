@@ -9,6 +9,7 @@ import {
   evaluateVertexAccessor
 } from '@deck.gl/aggregation-layers/common/aggregator/cpu-aggregator/vertex-accessor';
 import {device} from '@deck.gl/test-utils/vitest';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 test('evaluateVertexAccessor#sources', () => {
   const attributes = {
@@ -128,4 +129,53 @@ test('evaluateVertexAccessor#size=3', () => {
   expect(getter(1), 'With stride and offset').toEqual([0, 1, 0.5]);
 
   attributes.position.delete();
+});
+
+test('evaluateVertexAccessor#double-precision positions on WebGPU', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+  const readPositions = (position: Attribute) => {
+    const getter = evaluateVertexAccessor(
+      {sources: ['position'], getValue: data => Array.from(data.position)},
+      {position},
+      {}
+    );
+    return [getter(0), getter(1)];
+  };
+
+  // Packed float32 values: the attribute splits them into high and low parts on the GPU
+  const packed = new Attribute(webgpuDevice, {
+    id: 'position',
+    size: 3,
+    type: 'float64',
+    accessor: 'getPosition'
+  });
+  packed.setData({value: new Float32Array([1, 2, 3, 4, 5, 6])});
+  expect(packed.getAccessor().stride, 'GPU buffer interleaves high and low').toBe(24);
+  expect(readPositions(packed)).toEqual([
+    [1, 2, 3],
+    [4, 5, 6]
+  ]);
+
+  // An external buffer keeps the supplied high/low rows and their stride
+  const rows = new Float32Array([1, 2, 3, 0, 0, 0, 4, 5, 6, 0, 0, 0]);
+  const buffer = webgpuDevice.createBuffer({data: rows});
+  const external = new Attribute(webgpuDevice, {
+    id: 'position',
+    size: 3,
+    type: 'float64',
+    accessor: 'getPosition'
+  });
+  external.setData({buffer, value: rows, stride: 24});
+  expect(readPositions(external)).toEqual([
+    [1, 2, 3],
+    [4, 5, 6]
+  ]);
+
+  packed.delete();
+  external.delete();
+  buffer.destroy();
 });

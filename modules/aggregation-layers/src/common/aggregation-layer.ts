@@ -441,6 +441,35 @@ export default abstract class AggregationLayer<
 
   initializeState(): void {}
 
+  /**
+   * Returns the common-space origin that the GPU aggregators measure positions from.
+   *
+   * On Web Mercator the `project` module offsets positions from an origin rounded to 32-bit
+   * floats. Which origin depends on the coordinate system: geographic input uses the rounded
+   * longitude and latitude, Cartesian input the rounded center. CPU aggregation must subtract
+   * the same origin, or points within about a meter of a cell edge land in different cells.
+   * Globe and custom projections keep the rounded viewport center.
+   * @param viewport The aggregation viewport built from the data centroid.
+   */
+  protected getAggregationOriginCommon(viewport: Viewport): [number, number] {
+    if (
+      viewport.isGeospatial &&
+      !(viewport instanceof GlobeViewport) &&
+      !project.isCustomProjection(viewport)
+    ) {
+      // Same project props as LayersPass passes to the aggregator at draw time
+      const {commonOrigin} = project.getUniforms({
+        viewport,
+        modelMatrix: this.props.modelMatrix,
+        coordinateSystem: this.props.coordinateSystem,
+        coordinateOrigin: this.props.coordinateOrigin,
+        sourceCrs: this.internalState!.sourceCrs
+      }) as {commonOrigin: number[]};
+      return [commonOrigin[0], commonOrigin[1]];
+    }
+    return [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+  }
+
   /** Projects a (preprojected) position to common space using the given viewport.
    * Used by CPUAggregators to convert packed position attributes to aggregation common space.
    */
@@ -465,24 +494,103 @@ export default abstract class AggregationLayer<
     );
   }
 
-  /** Bound transformed Cartesian geometry using its bounding-box corners, without rewriting positions. */
-  getBounds(): [number[], number[]] | null {
-    const bounds = this.props.dataBounds || super.getBounds();
+  /**
+   * @internal Returns the data bounds in the coordinates that binning starts from: longitude and latitude
+   * in geospatial views, otherwise the same bounds as `getBounds`.
+   * Bounds of offset, Cartesian or transformed positions are converted from their corners, so
+   * the result includes every point under rotation.
+   */
+  getBinBounds(): [number[], number[]] | null {
+    const bounds = this.getBounds();
     const {viewport} = this.context;
-    if (!bounds || !project.isCustomProjection(viewport)) return bounds;
-    // Attribute-derived bounds are already packed; explicit bounds describe source coordinates.
-    if (this.state.preproject && !this.props.dataBounds) return bounds;
-    // Both backends need bounds in packed coordinates, before viewport projection.
-    // Transforming the box is conservative under rotation, but includes every transformed point.
+    if (
+      !bounds ||
+      project.isCustomProjection(viewport) ||
+      !viewport.isGeospatial ||
+      !this.hasLocalPositions()
+    ) {
+      return bounds;
+    }
+    return this.getLngLatBounds(bounds, viewport);
+  }
+
+  /**
+   * Returns the data bounds in packed coordinates when the layer preprojects its positions or the
+   * view uses a custom projection, otherwise in layer coordinates.
+   * `MaskEffect` projects these bounds the same way as the layer's position attribute.
+   */
+  getBounds(): [number[], number[]] | null {
+    const {viewport} = this.context;
+    // MaskEffect can ask for the bounds while the layer waits for its CRS to load
+    const preproject = this.state?.preproject;
+    // Attribute-derived bounds are already packed when the layer preprojects
+    if (!this.props.dataBounds && preproject) return super.getBounds();
+    if (preproject || project.isCustomProjection(viewport)) {
+      // `updatePackedBounds` packs them when their inputs change
+      return (this.state?.packedBounds as [number[], number[]] | null) ?? null;
+    }
+    return this.props.dataBounds || super.getBounds();
+  }
+
+  /**
+   * Packs `dataBounds`, or the position attribute's bounds, into state. Called when the bounds,
+   * `modelMatrix`, `coordinateOrigin` or the preprojection change, so `getBounds` returns the same
+   * array until then; `MaskEffect` redraws a mask when its layer's bounds array changes.
+   */
+  private updatePackedBounds(): void {
+    const {dataBounds} = this.props;
+    // Attribute bounds of a preprojecting layer are packed already; `getBounds` returns them
+    const bounds = dataBounds || (this.state.preproject ? null : super.getBounds());
+    this.setState({packedBounds: bounds ? this.packBounds(bounds) : null});
+  }
+
+  /**
+   * Converts source-coordinate bounds to packed coordinates through their eight corners, applying
+   * `modelMatrix`, `coordinateOrigin` and the preprojection. Transforming the box is conservative
+   * under rotation, but includes every transformed point.
+   */
+  private packBounds(bounds: number[][]): [number[], number[]] {
+    const {modelMatrix, coordinateOrigin} = this.props;
+    const {preproject} = this.state;
     const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
     for (let corner = 0; corner < 8; corner++) {
       const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
       position.push(1);
-      if (this.props.modelMatrix) transformMat4(position, position, this.props.modelMatrix);
-      for (let axis = 0; axis < 3; axis++) position[axis] += this.props.coordinateOrigin[axis];
-      const packedPosition = this.state.preproject ? this.state.preproject(position) : position;
+      if (modelMatrix) transformMat4(position, position, modelMatrix);
+      for (let axis = 0; axis < 3; axis++) position[axis] += coordinateOrigin[axis];
+      const packedPosition = preproject ? preproject(position) : position;
       for (let axis = 0; axis < 3; axis++) {
         const value = packedPosition[axis];
+        result[0][axis] = Math.min(result[0][axis], value);
+        result[1][axis] = Math.max(result[1][axis], value);
+      }
+    }
+    return result;
+  }
+
+  /** Whether positions need the layer's coordinate system or transform to become longitudes and latitudes. */
+  private hasLocalPositions(): boolean {
+    const {coordinateSystem, coordinateOrigin, modelMatrix} = this.props;
+    return (
+      Boolean(this.state.preproject) ||
+      ['cartesian', 'meter-offsets', 'lnglat-offsets'].includes(coordinateSystem as string) ||
+      Boolean(modelMatrix) ||
+      coordinateOrigin.some(value => value !== 0)
+    );
+  }
+
+  /** Converts position bounds to longitude and latitude bounds through their eight corners. */
+  private getLngLatBounds(bounds: [number[], number[]], viewport: Viewport): [number[], number[]] {
+    const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
+    for (let corner = 0; corner < 8; corner++) {
+      // `getBounds` already packs explicit bounds of preprojected layers
+      const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
+      // Same projection as the CPU aggregators use for each point
+      const lngLat = viewport.unprojectPosition(
+        this.projectPositionFromAttribute(position, viewport)
+      );
+      for (let axis = 0; axis < 3; axis++) {
+        const value = lngLat[axis] ?? 0;
         result[0][axis] = Math.min(result[0][axis], value);
         result[1][axis] = Math.max(result[1][axis], value);
       }
@@ -501,6 +609,15 @@ export default abstract class AggregationLayer<
       throw new Error('The supplied aggregator does not support shader extensions');
     }
     super.updateState(params);
+    if (
+      this.internalState!.preprojectionChanged ||
+      props.dataBounds !== params.oldProps.dataBounds ||
+      props.positions !== params.oldProps.positions ||
+      props.modelMatrix !== params.oldProps.modelMatrix ||
+      props.coordinateOrigin !== params.oldProps.coordinateOrigin
+    ) {
+      this.updatePackedBounds();
+    }
     if (this.props.weights && !this.props.positions) {
       throw new Error('GPU aggregation weights require positions');
     }
@@ -592,8 +709,18 @@ export default abstract class AggregationLayer<
     for (const buffer of this.state.retainedAggregationBuffers || []) buffer.destroy();
   }
 
+  /**
+   * Called with the changed attributes after the position bounds are refreshed and before the
+   * aggregator receives the attributes. Subclasses switch to CPU aggregation here when the current
+   * attributes exceed what their GPU aggregator supports.
+   */
+  protected selectAggregatorForAttributes(_changedAttributes: {[id: string]: Attribute}): void {}
+
   // Override Layer.updateAttributes to update the aggregator
   protected updateAttributes(changedAttributes: {[id: string]: Attribute}) {
+    // Backend checks and onAttributeChange('positions') lay out bins from the packed bounds
+    if (changedAttributes.positions && !this.props.dataBounds) this.updatePackedBounds();
+    this.selectAggregatorForAttributes(changedAttributes);
     const {aggregator} = this.state;
     aggregator.setProps({
       attributes: changedAttributes,

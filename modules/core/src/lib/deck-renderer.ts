@@ -145,6 +145,8 @@ export default class DeckRenderer {
   }
 
   finalize() {
+    this.drawLayersPass.cleanup();
+    this.pickLayersPass.cleanup();
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
       buffer.destroy();

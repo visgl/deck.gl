@@ -18,6 +18,7 @@ import './text-layer/lru-cache.spec';
 import './text-layer/text-layer.spec';
 import './text-layer/font-atlas.spec';
 import './column-geometry.spec';
+import './grid-cell-geometry.spec';
 import './column-layer.spec';
 import './utils.spec';
 import './scatterplot-layer.spec';

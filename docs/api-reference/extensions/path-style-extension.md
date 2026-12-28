@@ -24,11 +24,11 @@ new PathStyleExtension({});
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -129,8 +129,6 @@ Three differences cause most surprises:
 * `'widths'` measures dashes in *half* stroke widths. MapLibre measures in full widths, so double MapLibre values.
 * `getOffset` is in stroke widths, not pixels.
 
-> deck.gl v10 plans breaking changes to this extension to match other tools more closely. See the [v10 tracker](https://github.com/visgl/deck.gl/issues/10712).
-
 ### Troubleshooting
 
 * **A dashed line draws solid, or dashes only appear when zoomed in.** In `'segment'` mode each segment restarts the pattern, and a segment shorter than one dash never reaches a gap. Dense data such as GPS traces hits this often. Use `dashMode: 'path'`.
@@ -142,6 +140,7 @@ Three differences cause most surprises:
 
 * `getDashArray` takes a single dash and gap. Dash-dot patterns are not supported.
 * `ScatterplotLayer` and `TextLayer` support `getDashArray` and `dashGapPickable` only.
+* In `dashMode: 'path'`, dash positions are measured in the projection of the first view that draws the layer. To show the same dashed path in a `MapView` and a `GlobeView`, create one layer per view and filter each with `layerFilter`. See [GlobeView limitations](../core/globe-view.md#limitations).
 * WebGL2 guarantees 16 vertex attributes and `PathLayer` already uses 13. A dash pattern, `'path'` mode, and an offset use one each, so enabling all three leaves no room for another extension that adds attributes.
 * `_getDashSourceDistances` requires one distance per tessellated vertex. A count mismatch, a split, or loop padding makes deck.gl warn and use rendered distances for that row. GPU-only paths fall back to segment dashes.
 * With source distances, `dashJustified` fits the pattern to each row separately. The phase can jump at a cut.

@@ -14,6 +14,10 @@ yarn
 npm start
 ```
 
+### Time of day
+
+The slider sets the `timestamp` of a [SunLight](../../../docs/api-reference/core/sun-light.md) that casts [shadows](../../../docs/developer-guide/shadows.md). Times are local to Vancouver, on 1 August 2019. To use another place or date, change `getTimestamp`, `formatTime` and `TIME_RANGE` in `app.tsx`, and keep the range within daylight hours.
+
 ### Data format
 
 Sample data is stored in [deck.gl Example Data](https://github.com/visgl/deck.gl-data/tree/master/examples/geojson), showing the property values of Vancouver. [Source](http://data.vancouver.ca/)

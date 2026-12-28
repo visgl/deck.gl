@@ -37,6 +37,9 @@ import type {
   DefaultProps
 } from '@deck.gl/core';
 
+// A caller can supply one logical picking index per point.
+const ROW_INDEX_ATTRIBUTE = {size: 1, type: 'uint32', noAlloc: true} as const;
+
 const defaultPosition = (row: any) => row.position;
 
 /** Byte RGB(A) constant or row callback, or a numeric RGB(A) Arrow or SQL source. */
@@ -268,14 +271,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   /** Registers the normal accessor attributes when entering or returning to accessor mode. */
   private initializeAccessorAttributes() {
     const attributes: Record<string, any> = (this.props.data as any)?.attributes?.rowIndexes
-      ? {
-          /** Caller-provided logical picking index per point instance. */
-          rowIndexes: {
-            size: 1,
-            type: 'uint32',
-            noAlloc: true
-          }
-        }
+      ? {rowIndexes: ROW_INDEX_ATTRIBUTE}
       : {};
     this.getAttributeManager()!.addInstanced({
       instancePositions: {
@@ -336,10 +332,22 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     this.restoreAccessorState();
     super.updateState(params);
 
-    if (params.changeFlags.extensionsChanged) {
+    const attributeManager = this.getAttributeManager()!;
+    const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);
+    const layoutChanged = useRowIndexes !== Boolean(attributeManager.attributes.rowIndexes);
+    if (layoutChanged) {
+      if (useRowIndexes) {
+        attributeManager.addInstanced({rowIndexes: ROW_INDEX_ATTRIBUTE});
+      } else {
+        attributeManager.remove(['rowIndexes']);
+      }
+    }
+
+    // The shader and the vertex layout must agree on the source of the picking index.
+    if (params.changeFlags.extensionsChanged || layoutChanged) {
       this.state.model?.destroy();
       this.state.model = this._getModel();
-      this.getAttributeManager()!.invalidateAll();
+      attributeManager.invalidateAll();
     }
   }
 

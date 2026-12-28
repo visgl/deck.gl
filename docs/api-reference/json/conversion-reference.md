@@ -54,7 +54,7 @@ it will replace the layers descriptor with
 {
   layers: [
     new ScatterplotLayer({
-      data: ...,
+      data: [/* ... */],
       getFillColor: [0, 128, 255],
       getRadius: 1
     })
@@ -126,7 +126,7 @@ function calculateRadius({base, exponent}) {
 }
 
 const configuration = {
-  ...,
+  // ...
   functions: {calculateRadius}
 };
 ```
@@ -156,7 +156,7 @@ it will replace the layers descriptor with
 {
   layers: [
     new ScatterplotLayer({
-      data: ...,
+      data: [/* ... */],
       getFillColor: [0, 128, 255],
       getRadius: 8
     })
@@ -180,7 +180,7 @@ For example, when this configuration is passed to `JSONConverter`:
 import {MapController} from '@deck.gl/core';
 
 const configuration = {
-  ...
+  // ...
   constants: {
     MapController
   }
@@ -209,8 +209,8 @@ will replace the constants' value with the value provided in configuration decla
   controller: MapController, // MapController class from '@deck.gl/core'
   layers: [
     new ScatterplotLayer({
-      data: ...,
-      ...
+      data: [/* ... */],
+      // ...
     })
   ]
 }

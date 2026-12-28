@@ -85,7 +85,7 @@ Any value.
 ```js
 MyLayerClass.defaultProps = {
   // explicit
-  fill: {type: 'boolean', value: false}
+  fill: {type: 'boolean', value: false},
   // inferred
   fill: false
 }
@@ -104,7 +104,7 @@ A numeric value.
 ```js
 MyLayerClass.defaultProps = {
   // explicit, with bounds
-  radiusScale: {type: 'number', value: 1, min: 0}
+  radiusScale: {type: 'number', value: 1, min: 0},
   // inferred, no bounds
   radiusScale: 1
 }
@@ -157,7 +157,7 @@ An array of objects.
 ```js
 MyLayerClass.defaultProps = {
   // explicit
-  coordinateOrigin: {type: 'array', value: [0, 0, 0], compare: true}
+  coordinateOrigin: {type: 'array', value: [0, 0, 0], compare: true},
   // inferred
   coordinateOrigin: [0, 0, 0]
 }
@@ -176,7 +176,7 @@ An arbitrary object.
 ```js
 MyLayerClass.defaultProps = {
   // explicit
-  parameters: {type: 'object', value: {}, compare: 2}
+  parameters: {type: 'object', value: {}, compare: 2},
   // inferred
   loadOptions: {}
 }
@@ -209,7 +209,7 @@ A function.
 ```js
 MyLayerClass.defaultProps = {
   // explicit
-  sizeScale: {type: 'function', value: x => Math.sqrt(x), ignore: false}
+  sizeScale: {type: 'function', value: x => Math.sqrt(x), ignore: false},
   // inferred
   sizeScale: x => Math.sqrt(x)
 }
@@ -257,7 +257,7 @@ In reality, we do not want to update GeoJsonLayer, because no layer props change
 
 ```js
 const defaultProps = {
-    ...
+    // ...
     getElevation: {type: 'accessor', value: 1000},
     getFillColor: {type: 'accessor', value: [0, 0, 0, 255]},
     getLineColor: {type: 'accessor', value: [0, 0, 0, 255]}

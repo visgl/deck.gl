@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useEffect, useMemo} from 'react';
+import React, {useEffect} from 'react';
 import {APIProvider, Map as GoogleMap, useMap} from '@vis.gl/react-google-maps';
-import {GoogleMapsOverlay} from '@deck.gl/google-maps';
+import {DeckGL} from '@deck.gl/react/google-maps';
 import type {Config, InitialViewState} from '../../types';
 import {getBaseMapViewState} from '../../config';
 
-// Google Maps DeckGL Overlay
-function GoogleMapsDeckOverlay({
+/** Draws deck.gl on the enclosing Google map, which `DeckGL` takes through the `map` prop. */
+function GoogleMapsDeckGL({
   layers,
   interleaved,
   useDevicePixels,
@@ -21,40 +21,30 @@ function GoogleMapsDeckOverlay({
   onViewStateChange?: (vs: InitialViewState) => void;
 }) {
   const map = useMap();
-  const overlay = useMemo(
-    () => new GoogleMapsOverlay({interleaved, useDevicePixels}),
-    [interleaved, useDevicePixels]
-  );
 
+  // Report camera changes
   useEffect(() => {
-    if (map) {
-      overlay.setMap(map);
-
-      // Listen to camera changes
-      if (onViewStateChange) {
-        const listener = map.addListener('bounds_changed', () => {
-          const center = map.getCenter();
-          if (center) {
-            onViewStateChange({
-              latitude: center.lat(),
-              longitude: center.lng(),
-              zoom: map.getZoom() || 0,
-              bearing: map.getHeading() || 0,
-              pitch: map.getTilt() || 0
-            });
-          }
-        });
-        return () => {
-          google.maps.event.removeListener(listener);
-          overlay.finalize();
-        };
-      }
+    if (!map || !onViewStateChange) {
+      return undefined;
     }
-    return () => overlay.finalize();
-  }, [map, overlay, onViewStateChange]);
+    const listener = map.addListener('bounds_changed', () => {
+      const center = map.getCenter();
+      if (center) {
+        onViewStateChange({
+          latitude: center.lat(),
+          longitude: center.lng(),
+          zoom: map.getZoom() || 0,
+          bearing: map.getHeading() || 0,
+          pitch: map.getTilt() || 0
+        });
+      }
+    });
+    return () => google.maps.event.removeListener(listener);
+  }, [map, onViewStateChange]);
 
-  overlay.setProps({layers});
-  return null;
+  return (
+    <DeckGL map={map} layers={layers} interleaved={interleaved} useDevicePixels={useDevicePixels} />
+  );
 }
 
 type GoogleMapsComponentProps = {
@@ -81,7 +71,7 @@ export default function GoogleMapsComponent({config}: GoogleMapsComponentProps) 
           mapId={mapId}
           style={{width: '100%', height: '100%'}}
         >
-          <GoogleMapsDeckOverlay
+          <GoogleMapsDeckGL
             layers={layers}
             interleaved={interleaved}
             useDevicePixels={useDevicePixels}

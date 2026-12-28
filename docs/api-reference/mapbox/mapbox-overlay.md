@@ -48,22 +48,24 @@ map.once('load', () => {
   </TabItem>
   <TabItem value="react" label="React">
 
+This adds the overlay class to React Map GL's `<Map>` with its `useControl` hook. To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/mapbox` instead. See [Using with Mapbox](../../developer-guide/react/base-maps/using-with-mapbox.md).
+
 ```tsx
 import React from 'react';
 import {Map, useControl} from 'react-map-gl/mapbox';
 import {MapboxOverlay} from '@deck.gl/mapbox';
-import {DeckProps} from '@deck.gl/core';
+import type {MapboxOverlayProps} from '@deck.gl/mapbox';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-function DeckGLOverlay(props: DeckProps) {
-  const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay(props));
+function DeckGLOverlay(props: MapboxOverlayProps) {
+  const overlay = useControl(() => new MapboxOverlay(props));
   overlay.setProps(props);
   return null;
 }
 
 function App() {
-  const layers: [
+  const layers = [
     new ScatterplotLayer({
       id: 'deckgl-circle',
       data: [
@@ -145,7 +147,7 @@ map.addControl(overlay);
 
 // Update layers
 overlay.setProps({
-  layers: [new ScatterplotLayer({...})]
+  layers: [new ScatterplotLayer({/* ... */})]
 })
 ```
 
@@ -228,7 +230,7 @@ import {MapboxOverlay} from '@deck.gl/mapbox';
 import {Deck, MapView, OrthographicView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-const map = new mapboxgl.Map({...});
+const map = new mapboxgl.Map({/* ... */});
 
 const overlay = new MapboxOverlay({
   views: [
