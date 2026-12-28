@@ -140,3 +140,46 @@ test.each([2, 3])('position bounds of %s-component columns extend on append', as
     device.destroy();
   }
 });
+
+test.each([
+  ['Float32', new Float32()],
+  ['Float64', new Float64()]
+])('packed %s positions upload the same values as decoded rows', async (_name, itemType) => {
+  const rows = [
+    [100, 100],
+    [0.1, 1e-9],
+    [-122.123456789, 37.987654321],
+    [1 / 3, 16777217],
+    [-100, -100]
+  ];
+  const column = vectorFromArray(rows, new FixedSizeList(2, new Field('item', itemType, true)));
+  /** Converts positions and returns their bounds and uploaded high and low parts. */
+  const convert = async (source: Vector, transform?: (value: number[]) => number[]) => {
+    const device = new NullDevice({});
+    const createBuffer = vi.spyOn(device, 'createBuffer');
+    const {bounds} = await appendArrowColumn(
+      new ArrowConverter(device),
+      source,
+      {semantic: 'position', format: 'float32x3', transform},
+      () => {}
+    );
+    const uploads = createBuffer.mock.calls.map(([props]) => {
+      const {data} = props as {data: Uint8Array};
+      return Array.from(new Float32Array(data.slice().buffer));
+    });
+    device.destroy();
+    return {bounds, uploads};
+  };
+  // Slices must not read coordinates outside their rows.
+  for (const source of [column, column.slice(1, 4), column.slice(0, 2).concat(column.slice(3))]) {
+    const packed = await convert(source);
+    // A transform makes the converter decode every row.
+    expect(packed).toEqual(await convert(source, value => value));
+    expect(packed.uploads).toHaveLength(source.data.length * 2);
+  }
+  const {bounds, uploads} = await convert(column.slice(1, 4));
+  expect(bounds![0][1]).toBeCloseTo(1e-9, 12);
+  expect(bounds![1][1]).toBeGreaterThan(16777215);
+  const hasLowParts = uploads[1].some(value => value !== 0);
+  expect(hasLowParts, 'Float64 keeps low parts').toBe(itemType instanceof Float64);
+});
