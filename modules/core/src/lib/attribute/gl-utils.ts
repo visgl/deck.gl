@@ -56,17 +56,24 @@ export function getBufferAttributeLayout(
     isWebGPU && accessor.type === 'uint8' && (accessor.size as number) > 1
       ? 'unorm8'
       : accessor.type;
+  const byteOffset = accessor.offset || 0;
   // Single-component 8/16-bit formats are not available in every WebGPU implementation. Scalars
   // are read as x2 of the same type: the row stride is padded to 4 bytes, so the second
-  // component stays within the row, and the shader ignores it.
-  const size = isWebGPU && isSmallType && accessor.size === 1 ? 2 : (accessor.size as number);
+  // component stays within the row, and the shader ignores it. An element inside a wider row can
+  // start at an offset that is only valid for the single-component format, which is kept there.
+  const readScalarAsPair =
+    isWebGPU &&
+    isSmallType &&
+    accessor.size === 1 &&
+    byteOffset % (2 * getDataTypeByteLength(accessor.type as DataType)) === 0;
+  const size = readScalarAsPair ? 2 : (accessor.size as number);
   const webglOnly = !isWebGPU && size === 3 && isSmallType;
   return {
     attribute: name,
     // @ts-expect-error Not all combinations are valid vertex formats; it's up to DataColumn to ensure
     format:
       size > 1 ? (`${type}x${size}${webglOnly ? '-webgl' : ''}` as VertexFormat) : accessor.type,
-    byteOffset: accessor.offset || 0
+    byteOffset
     // Note stride is set on the top level
   };
 }

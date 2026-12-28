@@ -4,7 +4,7 @@
 
 import {describe, test, expect, beforeAll, vi} from 'vitest';
 import {Buffer} from '@luma.gl/core';
-import type {Device} from '@luma.gl/core';
+import type {BufferLayout, Device} from '@luma.gl/core';
 import Attribute from '@deck.gl/core/lib/attribute/attribute';
 import AttributeManager from '@deck.gl/core/lib/attribute/attribute-manager';
 import {getRequiredWebGPUDevice, getValidationError} from './webgpu-test-device';
@@ -43,6 +43,43 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
   ): Promise<number[]> {
     const bytes = await attribute.getBuffer()!.readAsync(0, length * ArrayType.BYTES_PER_ELEMENT);
     return Array.from(new ArrayType(bytes.buffer, bytes.byteOffset, length));
+  }
+
+  /** Creates a pipeline that reads one scalar attribute and returns its WebGPU error, if any. */
+  function getPipelineError(
+    layout: BufferLayout,
+    name: string,
+    type: 'f32' | 'u32'
+  ): Promise<Error | GPUError | null> {
+    const source = /* wgsl */ `\
+  @vertex
+  fn vertexMain(@location(0) ${name}: ${type}) -> @builtin(position) vec4<f32> {
+    return vec4<f32>(f32(${name}), 0.0, 0.0, 1.0);
+  }
+
+  @fragment
+  fn fragmentMain() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0);
+  }
+  `;
+    return getValidationError(device, () => {
+      const shader = device.createShader({id: 'scalar-attribute', source});
+      const pipeline = device.createRenderPipeline({
+        id: 'scalar-attribute',
+        vs: shader,
+        fs: shader,
+        vertexEntryPoint: 'vertexMain',
+        fragmentEntryPoint: 'fragmentMain',
+        topology: 'point-list',
+        shaderLayout: {
+          attributes: [{name, location: 0, type, stepMode: 'vertex'}],
+          bindings: []
+        },
+        bufferLayout: [layout]
+      });
+      pipeline.destroy();
+      shader.destroy();
+    });
   }
 
   /** Creates a normalized byte-color attribute with the requested logical size. */
@@ -485,6 +522,117 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
     });
     expect(error, 'createRenderPipeline reports no WebGPU error').toBeNull();
     attribute.delete();
+  });
+
+  test('WebGPU narrow typed views keep the declared or inherited stride', async () => {
+    const cases = [
+      {
+        name: 'stride declared by the attribute',
+        stride: 4,
+        value: new Uint8Array([1, 2, 3, 99, 4, 5, 6, 99]),
+        type: 'unorm8',
+        expected: [1, 2, 3, 255, 4, 5, 6, 255]
+      },
+      {
+        name: 'supplied stride wins over the declared stride',
+        stride: 8,
+        value: new Uint8Array([1, 2, 3, 99, 4, 5, 6, 99]),
+        type: 'unorm8',
+        suppliedStride: 4,
+        expected: [1, 2, 3, 255, 4, 5, 6, 255]
+      },
+      {
+        name: 'view with elements wider than the type',
+        value: new Uint8Array([1, 2, 3, 99, 99, 99, 4, 5, 6, 99, 99, 99]),
+        asWords: true,
+        type: 'unorm8',
+        expected: [1, 2, 3, 255, 4, 5, 6, 255]
+      },
+      {
+        name: 'byte view of packed 16-bit components',
+        value: new Uint8Array(new Uint16Array([1, 258, 65534, 513, 1024, 32768]).buffer),
+        type: 'unorm16',
+        expected: Array.from(
+          new Uint8Array(new Uint16Array([1, 258, 65534, 65535, 513, 1024, 32768, 65535]).buffer)
+        )
+      }
+    ] as const;
+    for (const testCase of cases) {
+      const {name, value, type, expected} = testCase;
+      const attribute = new Attribute(device, {
+        id: 'colors',
+        size: 3,
+        type: 'unorm8',
+        accessor: 'getColor',
+        stride: 'stride' in testCase ? testCase.stride : undefined
+      });
+      const error = await getValidationError(device, () =>
+        attribute.setExternalBuffer({
+          value: 'asWords' in testCase ? new Uint16Array(value.buffer) : value,
+          type,
+          ...('suppliedStride' in testCase && {stride: testCase.suppliedStride})
+        })
+      );
+      expect(error, name).toBeNull();
+      expect(await readAttribute(attribute, Uint8Array, expected.length), name).toEqual(expected);
+      attribute.delete();
+    }
+  });
+
+  test('WebGPU repacks a scalar at an offset that is invalid for its x2 format', async () => {
+    const attribute = new Attribute(device, {id: 'values', size: 1, accessor: 'getValue'});
+    const value = new Uint16Array([99, 1, 99, 2]);
+    const error = await getValidationError(device, () =>
+      attribute.setExternalBuffer({value, stride: 4, offset: 2})
+    );
+    expect(error).toBeNull();
+    expect(await readAttribute(attribute, Uint16Array, 4)).toEqual([1, 0, 2, 0]);
+
+    const layout = attribute.getBufferLayout();
+    expect(layout).toMatchObject({
+      byteStride: 4,
+      attributes: [{format: 'uint16x2', byteOffset: 0}]
+    });
+    expect(await getPipelineError(layout, 'values', 'u32')).toBeNull();
+    attribute.delete();
+  });
+
+  test('WebGPU scalar elements of a wider row use a format valid at their offset', async () => {
+    for (const {type, ArrayType, formats} of [
+      {
+        type: 'unorm8',
+        ArrayType: Uint8Array,
+        formats: ['unorm8x2', 'unorm8', 'unorm8x2', 'unorm8']
+      },
+      {
+        type: 'unorm16',
+        ArrayType: Uint16Array,
+        formats: ['unorm16x2', 'unorm16', 'unorm16x2', 'unorm16']
+      }
+    ] as const) {
+      for (const [elementOffset, format] of formats.entries()) {
+        const attribute = new Attribute(device, {
+          id: 'rows',
+          size: 4,
+          type,
+          accessor: 'getValue',
+          shaderAttributes: {element: {size: 1, elementOffset}}
+        });
+        attribute.setExternalBuffer({value: new ArrayType([1, 2, 3, 4]), normalized: true});
+
+        const layout = attribute.getBufferLayout();
+        const element = layout.attributes!.find(({attribute: name}) => name === 'element')!;
+        expect(element, `${type} element ${elementOffset}`).toMatchObject({
+          format,
+          byteOffset: elementOffset * ArrayType.BYTES_PER_ELEMENT
+        });
+        expect(
+          await getPipelineError({...layout, attributes: [element]}, 'element', 'f32'),
+          `${type} element ${elementOffset} pipeline`
+        ).toBeNull();
+        attribute.delete();
+      }
+    }
   });
 
   test('WebGPU render pipeline accepts padded RGB color layout', async () => {

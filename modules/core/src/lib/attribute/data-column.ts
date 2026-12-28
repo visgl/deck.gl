@@ -418,11 +418,13 @@ export default class DataColumn<Options, State> {
         }
       }
       accessor.bytesPerElement = opts.value.BYTES_PER_ELEMENT;
-      accessor.stride =
-        opts.stride ??
-        (opts.type && getDataTypeByteLength(opts.type) < 4
-          ? accessor.size * getDataTypeByteLength(opts.type)
-          : getStride(accessor));
+      if (!accessor.stride && opts.type && getDataTypeByteLength(opts.type) < 4) {
+        // A byte view can hold 16-bit components, so a packed row needs the wider of the two
+        accessor.stride =
+          accessor.size * Math.max(accessor.bytesPerElement, getDataTypeByteLength(opts.type));
+      } else {
+        accessor.stride = getStride(accessor);
+      }
     }
 
     state.bounds = null; // clear cached bounds

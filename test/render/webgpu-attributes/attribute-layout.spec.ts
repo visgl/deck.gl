@@ -120,4 +120,19 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute layouts'
     expect(layout.byteStride, 'WebGL keeps the packed stride').toBe(3);
     expect(layout.attributes![0].format, 'WebGL keeps the size-3 format').toBe('unorm8x3-webgl');
   });
+
+  test('getBufferLayout - narrow typed values keep the declared stride', async () => {
+    for (const device of [await getWebGLTestDevice(), webgpuDevice]) {
+      const attribute = new Attribute(device, {
+        id: 'pairs',
+        size: 2,
+        type: 'unorm8',
+        stride: 8,
+        accessor: 'getValue'
+      });
+      attribute.setExternalBuffer({value: new Uint8Array(16), type: 'unorm8'});
+      expect(attribute.getBufferLayout().byteStride, device.type).toBe(8);
+      attribute.delete();
+    }
+  });
 });
