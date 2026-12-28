@@ -16,6 +16,12 @@ Bundled applications must configure the MapLibre worker. The example below uses 
 
 ## Example
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Tabs groupId="language">
+  <TabItem value="ts" label="TypeScript">
+
 ```ts
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -48,7 +54,55 @@ map.addControl(new MapLibreOverlay({
 }));
 ```
 
-See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md) for React usage and integration modes.
+  </TabItem>
+  <TabItem value="react" label="React">
+
+This adds the overlay class to React Map GL's `<Map>` with its [`useControl`](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/use-control) hook. To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/maplibre` instead. See [Using with MapLibre](../../developer-guide/react/base-maps/using-with-maplibre.md).
+
+```tsx
+import React from 'react';
+import {Map, useControl} from 'react-map-gl/maplibre';
+import {setWorkerUrl} from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+import type {MapLibreOverlayProps} from '@deck.gl/maplibre';
+import {ScatterplotLayer} from '@deck.gl/layers';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+setWorkerUrl(maplibreWorkerUrl);
+
+function DeckGLOverlay(props: MapLibreOverlayProps) {
+  const overlay = useControl(() => new MapLibreOverlay(props));
+  overlay.setProps(props);
+  return null;
+}
+
+function App() {
+  const layers = [
+    new ScatterplotLayer({
+      id: 'points',
+      data: [{position: [0.45, 51.47]}],
+      getPosition: d => d.position,
+      getFillColor: [255, 0, 0],
+      getRadius: 1000
+    })
+  ];
+
+  return (
+    <Map
+      initialViewState={{longitude: 0.45, latitude: 51.47, zoom: 11}}
+      mapStyle="https://tiles.openfreemap.org/styles/positron"
+    >
+      <DeckGLOverlay layers={layers} interleaved />
+    </Map>
+  );
+}
+```
+
+  </TabItem>
+</Tabs>
+
+See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md) for integration modes.
 
 ## Constructor
 

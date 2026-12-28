@@ -812,7 +812,7 @@ Release date: June, 2022
 
 Official typings are now available in deck.gl for public preview. It was a tremendous effort converting the deck.gl code base into TypeScript. We did it not just for TypeScript users to easily consume this library, but also for the overall robustness and maintainability of our own code base.
 
-In v8.x, the types will not be exposed by default to prevent any typing errors from breaking existing TypeScript applications. You can opt in to using the typed version by switching your import statements to the `@deck.gl/*/typed` endpoints. Visit [getting started with TypeScript](./get-started/using-with-typescript.md) to find out more.
+In v8.x, the types will not be exposed by default to prevent any typing errors from breaking existing TypeScript applications. You can opt in to using the typed version by switching your import statements to the `@deck.gl/*/typed` endpoints. Visit [getting started with TypeScript](https://github.com/visgl/deck.gl/blob/8.9-release/docs/get-started/using-with-typescript.md) to find out more.
 
 ### Custom Indexing System in TileLayer
 
