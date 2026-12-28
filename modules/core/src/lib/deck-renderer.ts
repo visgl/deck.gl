@@ -22,18 +22,29 @@ type LayerFilter = ((context: FilterContext) => boolean) | null;
 
 /** Options of `DeckRenderer.renderLayers` */
 export type RenderLayersOptions = {
+  /** Name of the pass, e.g. `'screen'` */
   pass: string;
+  /** Layers to draw */
   layers: Layer[];
+  /** Viewports to draw the layers in */
   viewports: Viewport[];
+  /** Views of the viewports, by id */
   views: {[viewId: string]: View};
+  /** Called before each viewport is drawn */
   onViewportActive: (viewport: Viewport) => void;
   /** Reports screen-layer eligibility to the caller. */
   onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
+  /** Effects to apply before and after the layers pass */
   effects: Effect[];
+  /** Framebuffer to draw into. Defaults to the canvas context's current framebuffer. */
   framebuffer?: Framebuffer | null;
+  /** Canvas context to draw into. Defaults to the device's canvas context. */
   canvasContext?: CanvasContext | PresentationContext;
+  /** Overrides the renderer's layer filter */
   layerFilter?: LayerFilter;
+  /** Whether to restart layer indices, which offset depth, before this draw */
   clearStack?: boolean;
+  /** Whether to clear the framebuffer before drawing */
   clearCanvas?: boolean;
   /** Called once per layers render pass to get the timestamps that pass should write */
   getRenderPassTimestamps?: (() => RenderPassTimestamps | null) | null;

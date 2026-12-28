@@ -646,21 +646,35 @@ Receives arguments:
 
 * Default: `null`
 
-(Experimental) Reports the time spent in each deck.gl draw operation. A standalone frame normally produces one sample. Interleaved Mapbox/MapLibre rendering may draw multiple layer groups in a displayed frame, producing a separate sample for each group. No timing query sets are created unless this prop is set.
+(Experimental) Called with the CPU and GPU time of each draw operation. Use it to find out how much a frame costs to render, for example to reduce the number of layers on slow devices.
+
+A standalone `Deck` normally draws once per frame. `MapboxOverlay` in interleaved mode may draw several groups of layers per frame, and reports each group separately.
 
 Receives arguments:
 
 - `timings` (object)
-  + `cpuTime` (number) - CPU time, in milliseconds, spent in the draw operation's `renderLayers` calls, including effect passes. Layer updates, picking, timestamp readback, widgets and the timing callback are excluded.
-  + `gpuTime` (number, optional) - Sum of the GPU durations, in milliseconds, of the layers render passes in this draw operation, measured with timestamp queries. Each viewport is at least one render pass; on WebGPU, each repeated world copy is a separate pass. Idle time between passes is not counted. Effect pre/post-render passes are excluded. Omitted when the device does not support the `'timestamp-query'` feature, when luma's debug GPU timer is active, when a draw uses more than 32 render passes, or when the measurement failed or was skipped because too many draws were awaiting readback.
+  + `cpuTime` (number) - CPU time in milliseconds spent drawing layers and effects. Layer updates, picking and widgets are excluded.
+  + `gpuTime` (number, optional) - GPU time in milliseconds spent drawing layers. This is the sum over all views. Effects are excluded.
 
-On WebGPU, the feature must be requested when the device is created, e.g. with `deviceProps: {optionalFeatures: ['timestamp-query']}`.
+On WebGPU, request the `'timestamp-query'` feature to measure GPU time:
 
-If luma is already profiling the command encoder, it retains control of render pass timestamps and this callback reports CPU-only timings.
+```ts
+new Deck({
+  deviceProps: {optionalFeatures: ['timestamp-query']},
+  _onFrameTimings: ({cpuTime, gpuTime}) => console.log(cpuTime, gpuTime)
+});
+```
 
-When a GPU readback is attempted, the callback is asynchronous, typically a few frames later. A failed readback also delivers its CPU-only sample asynchronously. When no GPU query is used, the callback is synchronous at the end of the draw operation. Samples may therefore arrive out of draw order. Samples are delivered to the `_onFrameTimings` callback that is current at delivery time, and are dropped if it has been removed. Interrupted draws produce no sample, and pending callbacks are suppressed after finalization or a device change.
+`gpuTime` is omitted when:
 
-Timing is opt-in but has overhead. In particular, WebGPU timestamp readback adds a query resolve/copy submission and asynchronous buffer mapping. This readback cost is not included in `cpuTime`; use external measurements when comparing instrumentation overhead.
+- the device does not support `'timestamp-query'`
+- another profiler is attached to the device's command encoder, such as a luma.gl `AnimationLoop` with `profileGPU: true`
+- the draw uses more than 32 render passes. Each view uses at least one.
+- the measurement failed, or too many earlier measurements are still pending
+
+Samples with GPU time arrive a few frames after the draw, and may arrive out of order. Samples without a GPU measurement arrive at the end of the draw, after `onAfterRender`. Samples that are still pending when the `Deck` is finalized are dropped.
+
+Measuring GPU time adds a small amount of GPU work to each draw.
 
 
 ## Methods
@@ -963,7 +977,7 @@ A map of various performance statistics for the last 60 frames of rendering. Met
 - `renderbufferMemory` - total GPU memory allocated for renderbuffers
 - `gpuMemory` - total allocated GPU memory
 
-`_onMetrics` enables GPU timing for screen draws on devices with `timestamp-query`. It uses the same per-pass measurements as `_onFrameTimings`. Completed samples enter the reporting interval in which readback finishes, and `gpuTimePerFrame` averages the draws that produced a GPU sample.
+`gpuTime` and `gpuTimePerFrame` are measured when [`_onMetrics`](#_onmetrics) or [`_onFrameTimings`](#_onframetimings) is set, for draws to the screen. They are `0` when GPU time is not available, for the reasons listed under [`_onFrameTimings`](#_onframetimings). `gpuTimePerFrame` is the average over the draws that were measured.
 
 ## Source
 

@@ -284,8 +284,10 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** (Experimental) Called once every second with performance metrics. */
   _onMetrics?: ((metrics: DeckMetrics) => void) | null;
   /**
-   * (Experimental) Reports CPU and GPU timings for each draw operation (not necessarily a whole frame).
-   * GPU timing requires `'timestamp-query'` and is disabled while luma's debug GPU timer is active.
+   * (Experimental) Called with the CPU and GPU time of each draw operation, which may be part of a
+   * frame.
+   * GPU timing requires `'timestamp-query'` and is disabled while another profiler is attached to
+   * the device's command encoder.
    * GPU readbacks (including failures) deliver asynchronous samples; CPU-only draws are synchronous.
    */
   _onFrameTimings?: ((timings: FrameTimings) => void) | null;
@@ -435,6 +437,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     gpuMemory: 0
   };
   private _metricsCounter: number = 0;
+  /** Times draws for `_onFrameTimings` and `_onMetrics`. Created by the first draw that needs it. */
   private frameTimer: FrameTimer | null = null;
   private _hoverPickSequence: number = 0;
   private _pointerDownPickSequence: number = 0;
@@ -1781,9 +1784,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   private _setDevice(device: Device) {
     this.device = device;
-    // Query sets cannot be used across devices
-    this.frameTimer?.destroy();
-    this.frameTimer = null;
     this._validateInternalPickingMode();
 
     if (!this.animationLoop) {
@@ -1947,7 +1947,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       frameTimer?.abortFrame();
       throw error;
     }
-    frameTimer?.endFrame(isScreenDraw);
+    const cpuOnlyTimings = frameTimer?.endFrame(isScreenDraw);
 
     if (opts.pass === 'screen') {
       // This method could be called when drawing to picking buffer, texture etc.
@@ -1960,6 +1960,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this.props.onAfterRender({device});
+
+    // Last, because the callback may finalize this Deck
+    if (cpuOnlyTimings) {
+      frameTimer!.reportTimings(cpuOnlyTimings, isScreenDraw);
+    }
   }
 
   /** Draws each canvas's viewports into its presentation context */
@@ -2180,9 +2185,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Get individual stats from luma.gl so reset works
     const animationLoopStats = this.animationLoop!.stats;
-    if (this.animationLoop!.props.profileGPU) {
-      stats.get('GPU Time').addTime(animationLoopStats.get('GPU Time').lastTiming);
-    }
+    // GPU time is not copied: Deck does not enable luma's GPU profiler, see `_getFrameTimer`
     stats.get('CPU Time').addTime(animationLoopStats.get('CPU Time').lastTiming);
   }
 

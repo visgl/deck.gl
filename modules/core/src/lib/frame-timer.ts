@@ -10,7 +10,7 @@ export type FrameTimings = {
   cpuTime: number;
   /**
    * Sum of the GPU durations, in milliseconds, of the draw operation's layers render passes.
-   * Omitted when timestamp queries are unavailable, disabled, exhausted or fail.
+   * Omitted when timestamp queries are unavailable, owned by another profiler, exhausted or fail.
    */
   gpuTime?: number;
 };
@@ -30,17 +30,28 @@ const MAX_PENDING_QUERY_SETS = 4;
  * the summed GPU time of its render passes.
  */
 export class FrameTimer {
+  /** Device that owns the query sets */
   readonly device: Device;
 
-  /** Receives completed samples. Called synchronously for CPU-only draws. */
+  /** Receives completed samples. Not called after `destroy`. */
   private onFrameTimings: (timings: FrameTimings, isScreenDraw: boolean) => void;
+  /** Query sets whose results have been read, ready for another draw */
   private freeQuerySets: QuerySet[] = [];
+  /** Number of live query sets: free, in use by the current draw or awaiting readback */
   private querySetCount = 0;
+  /** Query set of the current draw, or null if its GPU time is not measured */
   private frameQuerySet: QuerySet | null = null;
+  /** Number of render passes the current draw has requested timestamps for */
   private frameRenderPassCount = 0;
+  /** Start of the current draw, from `performance.now()` */
   private frameStartTime = 0;
+  /** Set by `destroy`. Suppresses samples and releases query sets as their readbacks settle. */
   private isDestroyed = false;
 
+  /**
+   * @param device Device that renders the timed draws
+   * @param onFrameTimings Receives each completed sample and whether it timed a screen draw
+   */
   constructor(
     device: Device,
     onFrameTimings: (timings: FrameTimings, isScreenDraw: boolean) => void
@@ -81,19 +92,20 @@ export class FrameTimer {
 
   /**
    * Finishes timing a draw operation. All timed render passes must have ended.
-   * The sample is delivered synchronously when no GPU time is read back,
-   * otherwise after readback settles, without `gpuTime` if it failed.
+   * When GPU time is read back, the sample is delivered after readback settles, without `gpuTime`
+   * if it failed.
+   * @returns The sample if no GPU time is read back, otherwise null. The caller passes it to
+   * `reportTimings` once the draw operation has finished, because the callback may finalize Deck.
    */
-  endFrame(isScreenDraw = false): void {
-    if (this.isDestroyed) return;
+  endFrame(isScreenDraw = false): FrameTimings | null {
+    if (this.isDestroyed) return null;
     const cpuTime = performance.now() - this.frameStartTime;
     const querySet = this.frameQuerySet;
     const renderPassCount = this.frameRenderPassCount;
 
     if (!querySet || renderPassCount === 0 || renderPassCount > MAX_TIMED_RENDER_PASSES) {
       this.abortFrame();
-      this.onFrameTimings({cpuTime}, isScreenDraw);
-      return;
+      return {cpuTime};
     }
     this.frameQuerySet = null;
 
@@ -104,23 +116,24 @@ export class FrameTimer {
     Promise.all(durations).then(
       passDurations => {
         this._releaseQuerySet(querySet);
-        if (!this.isDestroyed) {
-          const gpuTime = passDurations.reduce((sum, duration) => sum + Math.max(0, duration), 0);
-          this.onFrameTimings(
-            Number.isFinite(gpuTime) ? {cpuTime, gpuTime} : {cpuTime},
-            isScreenDraw
-          );
-        }
+        const gpuTime = passDurations.reduce((sum, duration) => sum + Math.max(0, duration), 0);
+        this.reportTimings(Number.isFinite(gpuTime) ? {cpuTime, gpuTime} : {cpuTime}, isScreenDraw);
       },
       () => {
         // e.g. a WebGL disjoint event invalidated a query. Unread results may remain queued
         // in the query set, so it is not reused.
         this._destroyQuerySet(querySet);
-        if (!this.isDestroyed) {
-          this.onFrameTimings({cpuTime}, isScreenDraw);
-        }
+        this.reportTimings({cpuTime}, isScreenDraw);
       }
     );
+    return null;
+  }
+
+  /** Delivers a completed sample, unless the timer has been destroyed */
+  reportTimings(timings: FrameTimings, isScreenDraw = false): void {
+    if (!this.isDestroyed) {
+      this.onFrameTimings(timings, isScreenDraw);
+    }
   }
 
   /** Discards an interrupted measurement */
@@ -131,6 +144,7 @@ export class FrameTimer {
     }
   }
 
+  /** Releases query sets and drops samples that have not been delivered */
   destroy(): void {
     this.isDestroyed = true;
     this.abortFrame();
@@ -171,6 +185,7 @@ export class FrameTimer {
     }
   }
 
+  /** Returns a query set to the pool after its results have been read */
   private _releaseQuerySet(querySet: QuerySet): void {
     if (this.isDestroyed) {
       this._destroyQuerySet(querySet);
@@ -179,6 +194,7 @@ export class FrameTimer {
     }
   }
 
+  /** Destroys a query set and frees its place in the pool */
   private _destroyQuerySet(querySet: QuerySet): void {
     querySet.destroy();
     this.querySetCount--;

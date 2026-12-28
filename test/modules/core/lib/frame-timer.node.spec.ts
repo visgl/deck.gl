@@ -14,7 +14,7 @@ type FakeQuerySet = {
   settle: (durations: (number | null)[]) => void;
 };
 
-function createTimer({type = 'webgpu', debugGPUTime = false} = {}) {
+function createTimer({type = 'webgpu', hasEncoderProfiler = false} = {}) {
   const queries: FakeQuerySet[] = [];
   const createQuerySet = vi.fn(() => {
     const pendingReads: {resolve: (duration: number) => void; reject: (error: Error) => void}[] =
@@ -42,7 +42,7 @@ function createTimer({type = 'webgpu', debugGPUTime = false} = {}) {
   const device = {
     type,
     features: new Set(['timestamp-query']),
-    commandEncoder: {getTimeProfilingQuerySet: () => (debugGPUTime ? {} : null)},
+    commandEncoder: {getTimeProfilingQuerySet: () => (hasEncoderProfiler ? {} : null)},
     createQuerySet
   } as unknown as Device;
   const callback = vi.fn<(timings: FrameTimings) => void>();
@@ -56,14 +56,14 @@ async function flushReadbacks() {
 }
 
 test.each(['webgl', 'webgpu'])(
-  'FrameTimer#reports a CPU-only sample while the %s debug GPU timer is active',
+  'FrameTimer#returns a CPU-only sample while another profiler owns the %s command encoder',
   type => {
-    const {timer, createQuerySet, callback} = createTimer({type, debugGPUTime: true});
+    const {timer, createQuerySet, callback} = createTimer({type, hasEncoderProfiler: true});
     timer.beginFrame();
     expect(timer.getRenderPassTimestamps()).toBeNull();
-    timer.endFrame();
+    expect(timer.endFrame()).toEqual({cpuTime: expect.any(Number)});
     expect(createQuerySet).not.toHaveBeenCalled();
-    expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
+    expect(callback, 'the caller reports CPU-only samples').not.toHaveBeenCalled();
     timer.destroy();
   }
 );
@@ -83,7 +83,7 @@ test('FrameTimer#assigns two timestamp slots per render pass and sums their dura
   ]);
   expect(passes.every(pass => pass?.timestampQuerySet === passes[0]?.timestampQuerySet)).toBe(true);
 
-  timer.endFrame();
+  expect(timer.endFrame(), 'the sample waits for readback').toBeNull();
   expect(queries[0].readTimestampDuration.mock.calls).toEqual([
     [0, 1],
     [2, 3],
@@ -106,10 +106,10 @@ test('FrameTimer#skips GPU time when a draw exceeds the render pass limit', () =
     expect(timer.getRenderPassTimestamps()).not.toBeNull();
   }
   expect(timer.getRenderPassTimestamps()).toBeNull();
-  timer.endFrame();
+  expect(timer.endFrame()).toEqual({cpuTime: expect.any(Number)});
   expect(queries[0].readTimestampDuration).not.toHaveBeenCalled();
   expect(queries[0].destroy).toHaveBeenCalledOnce();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
+  expect(callback).not.toHaveBeenCalled();
   timer.destroy();
 });
 
@@ -148,12 +148,15 @@ test('FrameTimer#limits pending readbacks and reuses completed queries', async (
   }
   timer.beginFrame();
   expect(timer.getRenderPassTimestamps()).toBeNull();
-  timer.endFrame();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
+  expect(timer.endFrame()).toEqual({cpuTime: expect.any(Number)});
+  expect(callback).not.toHaveBeenCalled();
 
   queries[0].settle([2]);
   await flushReadbacks();
-  expect(callback).toHaveBeenLastCalledWith({cpuTime: expect.any(Number), gpuTime: 2}, false);
+  expect(callback).toHaveBeenCalledExactlyOnceWith(
+    {cpuTime: expect.any(Number), gpuTime: 2},
+    false
+  );
   timer.beginFrame();
   expect(timer.getRenderPassTimestamps()?.timestampQuerySet).toBe(queries[0]);
   expect(createQuerySet).toHaveBeenCalledTimes(4);
@@ -162,7 +165,7 @@ test('FrameTimer#limits pending readbacks and reuses completed queries', async (
   timer.destroy();
   for (const query of queries.slice(1)) query.settle([1]);
   await flushReadbacks();
-  expect(callback).toHaveBeenCalledTimes(2);
+  expect(callback).toHaveBeenCalledOnce();
   for (const query of queries) expect(query.destroy).toHaveBeenCalledOnce();
 });
 
@@ -207,6 +210,7 @@ test('FrameTimer#destroys free and active queries and suppresses pending callbac
 
   timer.beginFrame();
   expect(timer.getRenderPassTimestamps()).toBeNull();
-  timer.endFrame();
+  expect(timer.endFrame()).toBeNull();
+  timer.reportTimings({cpuTime: 1});
   expect(callback).not.toHaveBeenCalled();
 });
