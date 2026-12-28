@@ -50,21 +50,23 @@ const overlay = new GoogleMapsOverlay({
 overlay.setMap(map);
 ```
 
-```
-import React, {useMemo, useEffect} from 'react';
-import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
-import {DeckProps} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
-import {GoogleMapsOverlay} from '@deck.gl/google-maps';
+This adds the overlay class to the `<Map>` of [`@vis.gl/react-google-maps`](https://visgl.github.io/react-google-maps/). To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/google-maps` instead. See [Using with Google Maps](https://deck.gl/docs/developer-guide/react/base-maps/using-with-google-maps.md).
 
-function DeckGLOverlay(props: DeckProps) {
+```
+import React, {useEffect, useState} from 'react';
+import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
+import {GoogleMapsOverlay} from '@deck.gl/google-maps';
+import type {GoogleMapsOverlayProps} from '@deck.gl/google-maps';
+import {ScatterplotLayer} from '@deck.gl/layers';
+
+function DeckGLOverlay(props: GoogleMapsOverlayProps) {
   const map = useMap();
-  const overlay = useMemo(() => new GoogleMapsOverlay(props));
+  const [overlay] = useState(() => new GoogleMapsOverlay(props));
 
   useEffect(() => {
     overlay.setMap(map);
     return () => overlay.setMap(null);
-  }, [map])
+  }, [overlay, map]);
 
   overlay.setProps(props);
   return null;

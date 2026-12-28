@@ -10,23 +10,22 @@ Ensure you follow the [Terms and Conditions](https://drive.google.com/file/d/1P7
 
 ### React
 
-**Important Note:** Mapbox-GL-JS v2.0 changed to a license that requires an API key for loading the library, which will prevent you from using `react-map-gl` ( a higher level library). They have an in-depth guide about it [here](https://github.com/visgl/react-map-gl/blob/v6.0.0/docs/get-started/mapbox-tokens.md).
-
-In short, if you want to use the library without a Mapbox token, then you have two options: use a `react-map-gl` version less than 6.0 (`npm i react-map-gl@5`), or [substitute `mapbox-gl` with a fork](https://github.com/visgl/react-map-gl/blob/v6.0.0/docs/get-started/get-started.md#using-with-a-mapbox-gl-fork).
+CARTO basemaps work with MapLibre GL JS, which doesn't need an access token.
 
 To install the dependencies from NPM:
 
 ```
-npm install deck.gl
-# or
-npm install @deck.gl/core @deck.gl/layers @deck.gl/carto
+npm install @deck.gl/core @deck.gl/layers @deck.gl/react @deck.gl/maplibre @deck.gl/carto react-map-gl maplibre-gl
 ```
+
+In a bundled app, MapLibre GL JS 6 also needs the URL of its worker file. See [Configure the MapLibre worker](https://deck.gl/docs/developer-guide/react/base-maps/using-with-maplibre.md#configure-the-maplibre-worker).
 
 ```
 import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {BASEMAP} from '@deck.gl/carto';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 function App() {
   return (
