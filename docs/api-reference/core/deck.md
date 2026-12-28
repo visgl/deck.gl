@@ -782,19 +782,22 @@ Parameters:
 
 #### `hasActiveTransitions` {#hasactivetransitions}
 
-Returns `true` while any view state transition, layer prop transition or attribute transition is in progress. Transitions advance once per animation frame, so a check in `onAfterRender` reflects the frame that was just drawn.
+Returns `true` while any view state transition, layer prop transition or attribute transition is in progress.
+
+To capture a frame only when the scene has settled, also check that every layer has loaded and that no redraw is pending. Do this in `onAfterRender`, so that the check applies to the frame that was just drawn:
 
 ```ts
 const deck = new Deck({
   onAfterRender: () => {
-    if (!deck.hasActiveTransitions()) {
+    const isLoaded = deck.props.layers.every(layer => layer.isLoaded);
+    if (isLoaded && !deck.hasActiveTransitions() && !deck.needsRedraw()) {
       captureFrame();
     }
   }
 });
 ```
 
-Data loading is not a transition. Check `layer.isLoaded` separately for async data.
+With `_animate: true`, `needsRedraw` always returns a reason to redraw, so leave out that check.
 
 
 #### `pickObjectAsync` {#pickobjectasync}

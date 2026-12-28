@@ -96,3 +96,55 @@ test('Deck#hasActiveTransitions detects view state transitions', async () => {
   );
   deck.finalize();
 });
+
+/** Creates a Deck that counts the frames an app could capture, using the check in the docs. */
+function createCaptureDeck(props: DeckProps = {}) {
+  const captures = {count: 0};
+  const deck: Deck<any> = createDeck({
+    ...props,
+    onAfterRender: () => {
+      const isLoaded = deck.props.layers.flat().every((layer: any) => layer.isLoaded);
+      if (isLoaded && !deck.hasActiveTransitions() && !deck.needsRedraw()) {
+        captures.count++;
+      }
+    }
+  });
+  return {deck, captures};
+}
+
+test('Deck#hasActiveTransitions check in onAfterRender waits for async data', async () => {
+  let resolveData!: (data: {position: number[]}[]) => void;
+  const data = new Promise<{position: number[]}[]>(resolve => {
+    resolveData = resolve;
+  });
+  const {deck, captures} = createCaptureDeck({layers: [createLayer({data})]});
+  await waitFor(() => deck.isInitialized, 'deck initialized');
+  deck.redraw('test');
+  await sleep(100);
+  expect(captures.count, 'no capture while data loads').toBe(0);
+  resolveData([{position: [0, 0]}]);
+  await waitFor(() => captures.count > 0, 'captured after data loads');
+  expect((deck.props.layers as any[])[0].getNumInstances()).toBe(1);
+  deck.finalize();
+});
+
+test.each([
+  ['layer prop', {opacity: 1}, {opacity: 0.5}, {opacity: 300}],
+  ['attribute', {getRadius: 1}, {getRadius: 10}, {getRadius: 300}]
+])(
+  'Deck#hasActiveTransitions check in onAfterRender waits for %s transitions',
+  async (_name, before, after, transitions) => {
+    const {deck, captures} = createCaptureDeck({layers: [createLayer({...before, transitions})]});
+    await waitFor(() => captures.count > 0, 'first frame captured');
+    captures.count = 0;
+    deck.setProps({layers: [createLayer({...after, transitions})]});
+    await waitFor(() => deck.hasActiveTransitions(), 'transition started');
+    expect(captures.count, 'no capture before the transition').toBe(0);
+    while (deck.hasActiveTransitions()) {
+      expect(captures.count, 'no capture during the transition').toBe(0);
+      await sleep(16);
+    }
+    await waitFor(() => captures.count > 0, 'last frame captured');
+    deck.finalize();
+  }
+);
