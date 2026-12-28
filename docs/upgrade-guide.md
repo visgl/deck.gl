@@ -680,10 +680,12 @@ const positionOffsetPlugin: ShaderPlugin = {
   name: 'positionOffset',
   module: {
     name: 'positionOffset',
-    vs: 'float getPositionOffset() { return 0.01; }'
+    vs: 'float getPositionOffset() { return 0.01; }',
+    source: 'fn getPositionOffset() -> f32 { return 0.01; }'
   },
   injections: {
-    'glsl:vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;'
+    'glsl:vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;',
+    'wgsl:vs:DECKGL_FILTER_GL_POSITION': '(*position).x += getPositionOffset() * (*position).w;'
   }
 };
 
