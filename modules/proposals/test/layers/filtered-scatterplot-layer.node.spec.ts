@@ -112,16 +112,29 @@ describe('FilteredScatterplotLayer rendering', () => {
       oldProps: layer.props
     } as never);
 
-    expect(setBindings).toHaveBeenCalledWith({positions, pointIds});
+    // An omitted column borrows the ID buffer to satisfy its binding.
+    expect(setBindings).toHaveBeenCalledWith({
+      positions,
+      pointIds,
+      radii: pointIds,
+      colors: pointIds
+    });
+
+    const colors = {} as Buffer;
+    const radii = {} as Buffer;
+    layer.updateState({props: {...layer.props, colors, radii}, oldProps: layer.props} as never);
+    expect(setBindings).toHaveBeenLastCalledWith({
+      positions: oldPositions,
+      pointIds: oldPointIds,
+      radii,
+      colors
+    });
   });
 
   test('applies generic styling and delegates the indirect draw record', () => {
     const renderPass = {} as RenderPass;
-    const drawCommands = {draw: vi.fn()} as unknown as DrawCommandBuffer;
-    const model = {
-      setInstanceCount: vi.fn(),
-      draw: vi.fn(() => true)
-    } as unknown as Model;
+    const drawCommands = {type: 'draw'} as unknown as DrawCommandBuffer;
+    const model = {drawCommand: vi.fn(() => true)} as unknown as Model;
     const styleUniforms = {write: vi.fn()} as unknown as Buffer;
     const viewport = {zoom: 15};
     const radiusScale = vi.fn(() => 2);
@@ -149,26 +162,22 @@ describe('FilteredScatterplotLayer rendering', () => {
 
     expect(styleUniforms.write).toHaveBeenCalledOnce();
     const style = vi.mocked(styleUniforms.write).mock.calls[0]![0] as Float32Array;
-    expect(Array.from(style)).toHaveLength(8);
+    expect(Array.from(style)).toHaveLength(12);
     expect(style[0]).toBeCloseTo(64 / 255);
     expect(style[1]).toBeCloseTo(128 / 255);
     expect(style[2]).toBe(1);
     expect(style[3]).toBeCloseTo(192 / 255);
-    expect(Array.from(style.slice(4, 7))).toEqual([5, 0.75, 1]);
+    expect(Array.from(style.slice(4, 7))).toEqual([2.5, 2, 0.75]);
     expect(style[7]).toBeCloseTo(1.65);
+    expect(Array.from(style.slice(8))).toEqual([0, 0, 0, 0]);
     expect(radiusScale).toHaveBeenCalledWith(viewport);
-    expect(model.setInstanceCount).toHaveBeenCalledWith(0);
-    expect(model.draw).toHaveBeenCalledWith(renderPass, modelDrawOptions);
-    expect(drawCommands.draw).toHaveBeenCalledWith(renderPass, 3);
+    expect(model.drawCommand).toHaveBeenCalledWith(renderPass, drawCommands, 3, modelDrawOptions);
   });
 
-  test('withholds staged and pipeline-blocked indirect draws', () => {
+  test('withholds staged indirect draws until revealed', () => {
     const renderPass = {} as RenderPass;
-    const drawCommands = {draw: vi.fn()} as unknown as DrawCommandBuffer;
-    const model = {
-      setInstanceCount: vi.fn(),
-      draw: vi.fn(() => false)
-    } as unknown as Model;
+    const drawCommands = {type: 'draw'} as unknown as DrawCommandBuffer;
+    const model = {drawCommand: vi.fn(() => true)} as unknown as Model;
     const styleUniforms = {write: vi.fn()} as unknown as Buffer;
     const stagedLayer = makeLayer({staged: true, drawCommands});
     stagedLayer.state = {model, styleUniforms, staged: true};
@@ -185,13 +194,11 @@ describe('FilteredScatterplotLayer rendering', () => {
       context: stagedLayer.context
     };
     stagedLayer.draw(opts);
-    expect(model.draw).not.toHaveBeenCalled();
-    expect(drawCommands.draw).not.toHaveBeenCalled();
+    expect(model.drawCommand).not.toHaveBeenCalled();
 
     stagedLayer.reveal();
     stagedLayer.draw(opts);
-    expect(model.draw).toHaveBeenCalledOnce();
-    expect(drawCommands.draw).not.toHaveBeenCalled();
+    expect(model.drawCommand).toHaveBeenCalledOnce();
   });
 });
 

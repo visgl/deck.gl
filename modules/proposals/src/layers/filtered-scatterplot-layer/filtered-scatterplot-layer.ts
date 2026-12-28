@@ -30,6 +30,15 @@ export type FilteredScatterplotLayerProps = Omit<LayerProps, 'data'> & {
    */
   pointIds: Buffer;
   /**
+   * Caller-owned packed RGBA8 colors, one `u32` per {@link positions} row. Replaces {@link color}.
+   */
+  colors?: Buffer;
+  /**
+   * Caller-owned `f32` radii in device-independent pixels, one per {@link positions} row. Replaces
+   * {@link radiusPixels}.
+   */
+  radii?: Buffer;
+  /**
    * Caller-owned non-indexed draw records whose instance count is normally GPU-written.
    * The selected record must keep `vertexCount: 6` and `firstVertex: 0`.
    */
@@ -41,8 +50,8 @@ export type FilteredScatterplotLayerProps = Omit<LayerProps, 'data'> & {
   /** Point radius in device-independent pixels. */
   radiusPixels?: number;
   /**
-   * Per-draw multiplier for {@link radiusPixels}. A callback can adapt density to the current
-   * viewport without rebuilding the layer. Defaults to `1`.
+   * Per-draw multiplier for {@link radiusPixels} or {@link radii}. A callback can adapt density to
+   * the current viewport without rebuilding the layer. Defaults to `1`.
    */
   radiusScale?: number | ((viewport: Viewport) => number);
   /** Radius multiplier for Deck's auto-highlighted point. Defaults to `1`. */
@@ -73,17 +82,24 @@ const POINT_BLEND_PARAMETERS = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 } as const;
 
+/** Float count of `PointStyleUniforms`, including its trailing padding. */
+const POINT_STYLE_LENGTH = 12;
+
 const FILTERED_SCATTERPLOT_SHADER = /* wgsl */ `
 struct PointStyleUniforms {
   color: vec4<f32>,
   radiusPixels: f32,
+  radiusScale: f32,
   opacity: f32,
-  pickingActive: f32,
   highlightRadiusScale: f32,
+  useRadii: f32,
+  useColors: f32,
 };
 
 @group(0) @binding(auto) var<storage, read> positions: array<vec2<f32>>;
 @group(0) @binding(auto) var<storage, read> pointIds: array<u32>;
+@group(0) @binding(auto) var<storage, read> radii: array<f32>;
+@group(0) @binding(auto) var<storage, read> colors: array<u32>;
 @group(0) @binding(auto) var<uniform> pointStyle: PointStyleUniforms;
 
 struct VertexOutput {
@@ -100,18 +116,6 @@ fn getPointCorner(vertexIndex: u32) -> vec2<f32> {
     vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0)
   );
   return corners[vertexIndex];
-}
-
-fn encodePickingColor(sourceIndex: u32) -> vec3<f32> {
-  if (sourceIndex > 16777214u) {
-    return vec3<f32>(0.0);
-  }
-  let colorIndex = sourceIndex + 1u;
-  return vec3<f32>(
-    f32(colorIndex % 256u),
-    f32((colorIndex / 256u) % 256u),
-    f32((colorIndex / 65536u) % 256u)
-  ) / 255.0;
 }
 
 fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
@@ -131,11 +135,19 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
   let sourceIndex = pointIds[instanceIndex];
   let sourcePosition = positions[sourceIndex];
   let pointCorner = getPointCorner(vertexIndex);
-  let pickingColor = encodePickingColor(sourceIndex);
+  let pickingColor = picking_getPickingColorFromIndex(sourceIndex);
   let highlightedObjectColor = picking_normalizeColor(picking.highlightedObjectColor);
   let highlighted = picking.isHighlightActive > 0.5 &&
     distance(pickingColor, highlightedObjectColor) < 0.00001;
-  let radiusScale = select(1.0, pointStyle.highlightRadiusScale, highlighted);
+  var radius = pointStyle.radiusPixels;
+  if (pointStyle.useRadii > 0.5) {
+    radius = radii[sourceIndex];
+  }
+  radius *= pointStyle.radiusScale * select(1.0, pointStyle.highlightRadiusScale, highlighted);
+  var color = pointStyle.color;
+  if (pointStyle.useColors > 0.5) {
+    color = unpack4x8unorm(colors[sourceIndex]);
+  }
 
   geometry.worldPosition = vec3<f32>(sourcePosition, 0.0);
   geometry.pickingColor = pickingColor;
@@ -144,15 +156,13 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
     vec3<f32>(0.0),
     vec3<f32>(0.0)
   );
-  let clipOffset = project_pixel_size_to_clipspace(
-    pointCorner * pointStyle.radiusPixels * radiusScale
-  );
+  let clipOffset = project_pixel_size_to_clipspace(pointCorner * radius);
   clipPosition = vec4<f32>(clipPosition.xy + clipOffset, clipPosition.z, clipPosition.w);
 
   var output: VertexOutput;
   output.position = clipPosition;
   output.pointCoordinate = pointCorner;
-  output.color = pointStyle.color;
+  output.color = color;
   output.pickingColor = pickingColor;
   output.highlighted = select(0.0, 1.0, highlighted);
   return output;
@@ -163,11 +173,11 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
   if (radiusSquared > 1.0) {
     discard;
   }
-  if (pointStyle.pickingActive > 0.5) {
-    if (dot(input.pickingColor, vec3<f32>(1.0)) <= 0.0) {
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(input.pickingColor)) {
       discard;
     }
-    return vec4<f32>(input.pickingColor, 1.0);
+    return picking_getFragmentOutput(input.pickingColor, input.position);
   }
   let coverage = 1.0 - smoothstep(0.18, 1.0, radiusSquared);
   var color = vec4<f32>(input.color.rgb, input.color.a * pointStyle.opacity * coverage);
@@ -180,7 +190,10 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
 /**
  * WebGPU-only Deck layer that renders GPU-selected position-row indices with an indirect draw.
  *
- * The position, ID, and command buffers are borrowed. Finalizing the layer never destroys them.
+ * Positions, colors, radii and picking are all indexed by source row, so a filter only has to write
+ * the selected IDs and their count. The CPU never reads the count.
+ *
+ * All input buffers are borrowed. Finalizing the layer never destroys them.
  */
 export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProps> {
   static override layerName = 'FilteredScatterplotLayer';
@@ -188,7 +201,6 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   /** The point model, style uniforms, and staging state. */
   declare state: FilteredScatterplotLayerState;
   static override defaultProps = {
-    data: {type: 'object', value: null, optional: true},
     commandIndex: 0,
     color: {type: 'color', value: [255, 255, 255, 255]},
     radiusPixels: {type: 'number', value: 1, min: 0},
@@ -212,7 +224,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
     try {
       styleUniforms = device.createBuffer({
         id: `${this.id}-style-uniforms`,
-        byteLength: 32,
+        byteLength: POINT_STYLE_LENGTH * Float32Array.BYTES_PER_ELEMENT,
         usage: Buffer.UNIFORM | Buffer.COPY_DST
       });
       model = new Model(device, {
@@ -224,8 +236,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
         instanceCount: 0,
         bufferLayout: [],
         bindings: {
-          positions: this.props.positions,
-          pointIds: this.props.pointIds,
+          ...getSourceBindings(this.props),
           pointStyle: styleUniforms
         },
         parameters: POINT_BLEND_PARAMETERS
@@ -249,8 +260,14 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       assertNonIndexedDrawCommands(props.drawCommands);
     }
     const {model} = this.state;
-    if (model && (props.positions !== oldProps.positions || props.pointIds !== oldProps.pointIds)) {
-      model.setBindings({positions: props.positions, pointIds: props.pointIds});
+    if (
+      model &&
+      (props.positions !== oldProps.positions ||
+        props.pointIds !== oldProps.pointIds ||
+        props.colors !== oldProps.colors ||
+        props.radii !== oldProps.radii)
+    ) {
+      model.setBindings(getSourceBindings(props));
     }
     if (props.staged !== oldProps.staged) {
       if (props.staged) {
@@ -276,7 +293,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   }
 
   override draw(opts: LayerDrawOptions): void {
-    const {renderPass, shaderModuleProps} = opts;
+    const {renderPass} = opts;
     const {model, styleUniforms, staged} = this.state;
     if (staged) {
       return;
@@ -290,22 +307,26 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       typeof this.props.radiusScale === 'function'
         ? this.props.radiusScale(this.context.viewport)
         : (this.props.radiusScale ?? 1);
-    styleUniforms.write(
-      new Float32Array([
-        red / 255,
-        green / 255,
-        blue / 255,
-        alpha / 255,
-        (this.props.radiusPixels ?? 1) * radiusScale,
-        this.props.opacity ?? 1,
-        shaderModuleProps?.picking?.isActive ? 1 : 0,
-        this.props.highlightRadiusScale ?? 1
-      ])
+    const style = new Float32Array(POINT_STYLE_LENGTH);
+    style.set([
+      red / 255,
+      green / 255,
+      blue / 255,
+      alpha / 255,
+      this.props.radiusPixels ?? 1,
+      radiusScale,
+      this.props.opacity ?? 1,
+      this.props.highlightRadiusScale ?? 1,
+      this.props.radii ? 1 : 0,
+      this.props.colors ? 1 : 0
+    ]);
+    styleUniforms.write(style);
+    model.drawCommand(
+      renderPass,
+      this.props.drawCommands,
+      this.props.commandIndex ?? 0,
+      this.getModelDrawOptions(model, opts)
     );
-    model.setInstanceCount(0);
-    if (model.draw(renderPass, this.getModelDrawOptions(model, opts))) {
-      this.props.drawCommands.draw(renderPass, this.props.commandIndex ?? 0);
-    }
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -323,6 +344,19 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
     } satisfies FilteredScatterplotLayerState);
     super.finalizeState(context);
   }
+}
+
+/**
+ * Every declared storage binding needs a buffer. An omitted column borrows `pointIds`, which the
+ * shader never reads through that binding.
+ */
+function getSourceBindings({
+  positions,
+  pointIds,
+  radii = pointIds,
+  colors = pointIds
+}: FilteredScatterplotLayerProps): Record<'positions' | 'pointIds' | 'radii' | 'colors', Buffer> {
+  return {positions, pointIds, radii, colors};
 }
 
 function assertNonIndexedDrawCommands(drawCommands: DrawCommandBuffer): void {

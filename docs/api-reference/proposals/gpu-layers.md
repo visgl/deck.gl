@@ -58,21 +58,46 @@ const layer = new FilteredScatterplotLayer({
   pointIds: selectedPointIds,
   drawCommands,
   commandIndex: 0,
-  color: [60, 220, 245, 210],
-  radiusPixels: 1.5,
+  colors, // optional, replaces the constant `color`
+  radii, // optional, replaces the constant `radiusPixels`
   radiusScale: viewport => Math.max(1, 2 ** ((viewport.zoom - 12) * 0.15)),
   highlightRadiusScale: 1.5
 });
 ```
 
 `positions` contains packed `vec2<f32>` rows interpreted through the layer's Deck coordinate
-settings. `pointIds` contains `u32` row indices into that buffer. Picking returns those row indices
+settings. `pointIds` contains `u32` row indices into that buffer. `colors` contains one packed RGBA8
+`u32` per position row, and `radii` one `f32` in pixels. All three columns are read at
+`pointIds[instance_index]`, so a new selection does not rewrite them. Picking returns those row indices
 through Deck's normal `PickingInfo.index` field, so an application can map them to its own source
 metadata without a readback.
 
 Deck's RGB24 picking reserves zero for “no object,” so indices through `16_777_214` are pickable.
 Larger indices continue to render but are intentionally omitted from the picking pass; use compact
 resident row indices and keep any global corpus-ID mapping in the application.
+
+Any compute pass can write the inputs. For example, a luma.gl `GPUCrossfilter` visibility view writes
+the selected rows and their count without a CPU readback:
+
+```ts
+const crossfilter = new GPUCrossfilter(graph, {
+  dimensions: [{id: 'time', kind: 'range', input: timeView}],
+  views: [
+    {
+      id: 'points',
+      kind: 'visibility',
+      output: pointIdsView,
+      count: drawCommands.importToGraph(graph).getCommand(0).instanceCount
+    }
+  ]
+});
+```
+
+Deck cannot see these GPU writes. Submit them before the frame that uses them, then call
+`deck.redraw()`.
+
+The frame cost follows the selected rows instead of all rows, so the layer helps most when a filter
+removes most of the data. When most rows pass, `DataFilterExtension` costs about the same.
 
 ## Geographic point queries
 
