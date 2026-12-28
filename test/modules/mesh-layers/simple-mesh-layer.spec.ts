@@ -7,7 +7,7 @@ import {device, testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest'
 
 import {Deck, LayerManager, MapView, GlobeView} from '@deck.gl/core';
 import {SimpleMeshLayer} from 'deck.gl';
-import {CubeGeometry, TruncatedConeGeometry} from '@luma.gl/engine';
+import {CubeGeometry, Geometry, TruncatedConeGeometry} from '@luma.gl/engine';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 import * as FIXTURES from 'deck.gl-test/data';
@@ -119,6 +119,28 @@ test('SimpleMeshLayer#accepts a mesh of plain typed arrays', () => {
     }
   ];
   testLayer({Layer: SimpleMeshLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('SimpleMeshLayer#uses flat shading for a Geometry without normals', () => {
+  const positions = {size: 3, value: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])};
+  const mesh = new Geometry({topology: 'triangle-list', attributes: {positions}});
+  const testCases = ['first', 'second'].map(id => ({
+    props: {id, data: [{position: [0, 0]}], mesh},
+    onAfterUpdate: ({layer}) => {
+      const {simpleMesh} = layer.state.model.shaderInputs.getUniformValues();
+      expect(simpleMesh.flatShading, `${id} layer`).toBeTruthy();
+      expect(Object.keys(mesh.attributes), 'the mesh of the user does not change').toEqual([
+        'positions'
+      ]);
+    }
+  }));
+  for (const testCase of testCases) {
+    testLayer({
+      Layer: SimpleMeshLayer,
+      testCases: [testCase],
+      onError: err => expect(err).toBeFalsy()
+    });
+  }
 });
 
 test('SimpleMeshLayer#translates meshes east, north and up on GlobeView', async () => {
