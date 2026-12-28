@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset='UTF-8' />
+    <title>deck.gl example</title>
+    <style>
+    body {margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #0c0f20;}
+    #panel {
+      position: absolute; z-index: 1; top: 12px; left: 12px; padding: 12px;
+      background: #fff; font: 14px sans-serif;
+    }
+    #filter {display: block; width: 220px; margin-top: 8px;}
+    </style>
+  </head>
+  <body>
+    <div id="panel">
+      <label for="filter" id="status">Loading…</label>
+      <input id="filter" type="range" disabled />
+    </div>
+    <script type="module" src='app.ts'></script>
+  </body>
+</html>

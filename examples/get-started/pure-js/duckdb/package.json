@@ -1,0 +1,23 @@
+{
+  "name": "deckgl-example-pure-js-duckdb",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../../vite.config.v10.local.mjs",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^10.0.0",
+    "@deck.gl/extensions": "^10.0.0",
+    "@deck.gl/layers": "^10.0.0",
+    "@duckdb/duckdb-wasm": "1.32.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
+  }
+}
