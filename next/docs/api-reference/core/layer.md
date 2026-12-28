@@ -127,6 +127,8 @@ Remarks:
 
 Add additional functionalities to this layer. See the [list of available extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md).
 
+Choose the extensions when you create the layer, and do not change them later. To turn an extension on or off, use the props that it adds. See [Using extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md#using-extensions).
+
 #### `onError` (Function, optional)
 
 Called when this layer encounters an error, with the following arguments:
