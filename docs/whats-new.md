@@ -90,8 +90,8 @@ new ScatterplotLayer({
   PROJJSON. `TileLayer`, `MVTLayer` and `TerrainLayer` draw Web Mercator tiles in it. See
   [Tiled layers](./api-reference/core/custom-projection-view.md#tiled-layers).
 - [`coordinateSystem`](./api-reference/core/layer.md#coordinatesystem) accepts a UTM code such as
-  `'EPSG:32633'`, a PROJ string, WKT or PROJJSON, so a layer can draw data without converting it to
-  longitude and latitude first. See
+  `'EPSG:32633'`, a PROJ string, WKT or PROJJSON. Use it to draw data that is not in longitude and
+  latitude without converting the data first. See
   [Other coordinate reference systems](./developer-guide/coordinate-systems.md#other-coordinate-reference-systems).
 - [`resolution`](./api-reference/core/view.md#resolution) subdivides paths, polygons and bitmaps so
   that they follow the curves of the projection.

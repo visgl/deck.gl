@@ -65,31 +65,55 @@ Some coordinate systems need to be used with the [coordinateOrigin](../api-refer
 | `'meter-offsets'`   | `[Δx, Δy, Δz]`   | `[longitude, latitude, altitude]` | Positions are given in meter offsets from a reference geo-location that is specified by `coordinateOrigin`. The `x` axis points map east, the `y` axis points map north, and `z` points up. Only works with geospatial views. |
 | `'lnglat-offsets'`    | `[Δlongitude, Δlatitude, Δaltitude]`   | `[longitude, latitude, altitude]` | Positions are given in degree offsets from a reference geo-location that is specified by `coordinateOrigin`. Only works with geospatial views. |
 | `'cartesian'`         | `[x, y, z]` | `[x, y, z]` (optional, default `[0, 0, 0]`) | A linear system that measures equally on all 3 axes. |
-| A CRS, e.g. `'EPSG:32633'` | `[x, y, z]` in the units of the CRS | `[x, y, z]` in the units of the CRS (optional, default `[0, 0, 0]`) | See [Other coordinate reference systems](#other-coordinate-reference-systems). Only works with geospatial views. |
+| A CRS, such as `'EPSG:32633'` | `[x, y, z]` in the units of the CRS | `[x, y, z]` in the units of the CRS (optional, default `[0, 0, 0]`) | See [Other coordinate reference systems](#other-coordinate-reference-systems). Only works with geospatial views. |
 
 Remarks:
 
-* For [Universal Transverse Mercator](https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system) (UTM) data, set `coordinateSystem` to the EPSG code of the zone, such as `'EPSG:32633'` for zone 33N. `'meter-offsets'` also measures in meters, but it is a local approximation and does not match UTM coordinates. See [limitations](#limitations-of-the-offset-systems).
+* For [Universal Transverse Mercator](https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system) (UTM) data, set `coordinateSystem` to the EPSG code of the zone, such as `'EPSG:32633'` for zone 33N. Do not use `'meter-offsets'` for UTM data. It is an approximation that is accurate only near `coordinateOrigin`. See [Limitations of the offset systems](#limitations-of-the-offset-systems).
 * The `CARTESIAN` mode describes positions that are identical in the world space and the common space. It is the default coordinate system when rendering into non-geospatial views. When combined with geospatial views, the positions are treated as common space coordinates for that particular projection mode. The latter can be seen used by the [MVTLayer](../api-reference/geo-layers/mvt-layer.md), where the data decoded from the tiles are already pre-projected onto the Web Mercator plane.
 
 
 ### Other coordinate reference systems
 
-`coordinateSystem` accepts a CRS in any of these forms:
+Set `coordinateSystem` to the CRS of your data and pass the positions as they are. This layer draws a point at the Brandenburg Gate in Berlin from its UTM zone 33N coordinates:
 
-| Form | Supported values |
+```js
+new ScatterplotLayer({
+  data: [{position: [389918, 5819702]}], // meters east and north in UTM zone 33N
+  coordinateSystem: 'EPSG:32633',
+  getPosition: d => d.position,
+  getRadius: 50
+});
+```
+
+`coordinateSystem` accepts these EPSG codes:
+
+| EPSG code | CRS |
 | --- | --- |
-| EPSG code | `'EPSG:4326'` and `'EPSG:4979'` (WGS84), `'EPSG:4269'` (NAD83), `'EPSG:3857'` (Web Mercator, also `'EPSG:3785'`, `'EPSG:900913'` and `'EPSG:102113'`), `'EPSG:4978'` and `'EPSG:4328'` (WGS84 geocentric), `'EPSG:32601'` to `'EPSG:32660'` (UTM north), `'EPSG:32701'` to `'EPSG:32760'` (UTM south), `'EPSG:5041'` and `'EPSG:5042'` (polar stereographic) |
-| [PROJ string](https://proj.org/en/stable/operations/projections/index.html) | For example `'+proj=utm +zone=33 +datum=WGS84 +units=m'` |
-| WKT or PROJJSON | The definition of the CRS. PROJJSON is passed as an object. |
+| `'EPSG:4326'`, `'EPSG:4979'` | WGS84 longitude and latitude |
+| `'EPSG:4269'` | NAD83 longitude and latitude |
+| `'EPSG:3857'`, `'EPSG:3785'`, `'EPSG:900913'`, `'EPSG:102113'` | Web Mercator |
+| `'EPSG:32601'` to `'EPSG:32660'` | UTM north, zones 1 to 60 |
+| `'EPSG:32701'` to `'EPSG:32760'` | UTM south, zones 1 to 60 |
+| `'EPSG:5041'`, `'EPSG:5042'` | Polar stereographic, north and south |
+| `'EPSG:4978'`, `'EPSG:4328'` | WGS84 geocentric |
 
-deck.gl does not look up other EPSG codes. Find the code on [epsg.io](https://epsg.io/) and pass its PROJ string or WKT. An unsupported CRS is reported to [onError](../api-reference/core/deck.md#onerror).
+For any other code, find its definition on [epsg.io](https://epsg.io/) and pass it in one of these forms:
 
-The CRS of a layer is independent of the projection of the view. A layer with UTM positions draws in the right place on a `MapView`, next to layers that use longitude and latitude. To change the projection of the map itself, use [CustomProjectionView](../api-reference/core/custom-projection-view.md).
+- A [PROJ string](https://proj.org/en/stable/operations/projections/index.html), such as `'+proj=utm +zone=33 +datum=WGS84 +units=m'`.
+- A WKT string.
+- A PROJJSON object.
 
-deck.gl converts positions on the CPU when they change, unless they already use the coordinate system of the view: longitude and latitude in `MapView` and `GlobeView`, or the `crs` of a `CustomProjectionView`. For large datasets that update often, supply positions in that coordinate system.
+If deck.gl does not support the CRS, it calls [`onError`](../api-reference/core/deck.md#onerror).
 
-`modelMatrix` and then `coordinateOrigin` are applied in the units of the CRS, before the conversion.
+`coordinateSystem` does not change how the map is drawn. A layer with UTM positions lines up with longitude and latitude layers on a `MapView`. To change the projection of the map, use [`CustomProjectionView`](../api-reference/core/custom-projection-view.md).
+
+deck.gl applies `modelMatrix`, then `coordinateOrigin`, and then converts the positions. Both props use the units of the CRS.
+
+The conversion runs on the CPU each time positions change. For large datasets that update often, use positions that need no conversion:
+
+- Longitude and latitude in a `MapView` or `GlobeView`.
+- Positions in the `crs` of the view in a `CustomProjectionView`.
 
 
 ### Limitations of the offset systems

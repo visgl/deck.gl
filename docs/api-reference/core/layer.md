@@ -245,16 +245,16 @@ Normally only used when the application wants to work with coordinates that are 
 The coordinate system of the layer's positions. One of:
 
 - `'default'` - `'lnglat'` in geospatial views and `'cartesian'` in other views.
-- `'lnglat'` - WGS84 longitude and latitude in degrees, and altitude in meters. `'WGS84'`, `'EPSG:4326'` and `'EPSG:4979'` are the same.
+- `'lnglat'` - WGS84 longitude and latitude in degrees, and altitude in meters. `'WGS84'`, `'EPSG:4326'` and `'EPSG:4979'` are other names for it.
 - `'cartesian'` - `x`, `y` and `z` with the same scale on every axis, as in `OrbitView`.
 - `'meter-offsets'` - offsets in meters from `coordinateOrigin`.
 - `'lnglat-offsets'` - offsets in degrees from `coordinateOrigin`.
 - `'globe'` - meters from the center of the sphere that `GlobeView` draws.
-- Another coordinate reference system, as an EPSG code such as `'EPSG:32633'`, a PROJ string, WKT or a PROJJSON object. See [Other coordinate reference systems](../../developer-guide/coordinate-systems.md#other-coordinate-reference-systems) for the supported EPSG codes.
+- Another coordinate reference system (CRS): an EPSG code such as `'EPSG:32633'`, a PROJ string, a WKT string or a PROJJSON object. See [Other coordinate reference systems](../../developer-guide/coordinate-systems.md#other-coordinate-reference-systems) for the supported EPSG codes.
 
-Some coordinate reference systems load asynchronously. The layer draws once loading finishes. If the CRS is not supported, the layer calls [onError](#onerror).
+deck.gl loads some CRSs asynchronously, and draws the layer after its CRS has loaded. If deck.gl does not support the CRS, it calls [`onError`](#onerror).
 
-To draw the same data in [views](../../developer-guide/views.md) with different projections, create one layer for each view.
+To draw the same data in [views](../../developer-guide/views.md) with different projections, create one layer for each view. Then assign each layer to its view with [`layerFilter`](./deck.md#layerfilter).
 
 See the article on [Coordinate Systems](../../developer-guide/coordinate-systems.md) for details.
 
