@@ -10,14 +10,17 @@ import {
 import type {Expression} from '@math.gl/sql/expressions';
 import {
   Field,
+  DataType,
   FixedSizeList,
   Float16,
   Float32,
   Float64,
   Uint8,
   Uint16,
+  makeData,
+  makeVector,
+  Precision,
   vectorFromArray,
-  type DataType,
   type Table,
   type Vector
 } from 'apache-arrow';
@@ -56,6 +59,49 @@ function constructorFor(expression: Expression) {
     throw new Error(`${node.callee.name} requires exactly ${definition.width} arguments`);
   }
   return definition;
+}
+
+/**
+ * Interleaves null-free numeric columns without decoding rows. Returns null when a value needs
+ * the row loop: nulls, 64-bit integers, half floats, or a non-finite channel it must reject.
+ */
+function packNumericColumns(
+  components: Vector[],
+  {width, type, normalized}: {width: number; type: () => DataType; normalized?: number},
+  rowCount: number
+): Vector | null {
+  const outputType = type();
+  if (rowCount === 0 || (DataType.isFloat(outputType) && outputType.precision === Precision.HALF)) {
+    return null;
+  }
+  const isPlainNumber = ({type: inputType, nullCount}: Vector) =>
+    nullCount === 0 &&
+    ((DataType.isInt(inputType) && inputType.bitWidth < 64) ||
+      (DataType.isFloat(inputType) && inputType.precision !== Precision.HALF));
+  if (!components.every(isPlainNumber)) {
+    return null;
+  }
+  const values = new outputType.ArrayType(rowCount * width);
+  for (let component = 0; component < width; component++) {
+    const source = components[component].toArray() as Float64Array;
+    for (let row = 0, offset = component; row < rowCount; row++, offset += width) {
+      const value = source[row];
+      if (!Number.isFinite(value)) {
+        return null;
+      }
+      values[offset] =
+        normalized === undefined ? value : Math.round(Math.min(1, Math.max(0, value)) * normalized);
+    }
+  }
+  const child = makeData({type: outputType as Float64, nullCount: 0, data: values});
+  return makeVector(
+    makeData({
+      type: new FixedSizeList(width, new Field('item', outputType, true)),
+      length: rowCount,
+      nullCount: 0,
+      child
+    })
+  );
 }
 
 /** Evaluate one row-preserving SQL expression, including local typed constructors. */
@@ -101,6 +147,10 @@ export function evaluateColumnExpression(
   }
 
   const components = call.arguments.map(argument => compile(argument as ArrowExpression).column);
+  const packed = packNumericColumns(components, constructor, input.numRows);
+  if (packed) {
+    return {column: packed};
+  }
   const rows: (number[] | null)[] = new Array(input.numRows);
   for (let row = 0; row < input.numRows; row++) {
     const values: number[] = [];
