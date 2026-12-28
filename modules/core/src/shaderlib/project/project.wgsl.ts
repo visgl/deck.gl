@@ -466,11 +466,12 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
-  // The depth test compares depths along the view axis, not distances from the camera
+  // The depth test compares depths along the view axis, not distances from the camera. The z row
+  // of the matrix gives this axis also for an orthographic projection
   let viewAxis = normalize(vec3<f32>(
-    project.viewProjectionMatrix[0].w,
-    project.viewProjectionMatrix[1].w,
-    project.viewProjectionMatrix[2].w
+    project.viewProjectionMatrix[0].z,
+    project.viewProjectionMatrix[1].z,
+    project.viewProjectionMatrix[2].z
   ));
   let eye = project.cameraPosition;
   let ray = commonPosition - eye;

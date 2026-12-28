@@ -135,6 +135,19 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     }
   });
 
+  test(`project_globe_billboard_clipspace moves a billboard on an orthographic globe: ${backend}`, async ({
+    skip
+  }) => {
+    const targetDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!targetDevice || targetDevice.type !== backend) return skip();
+
+    const viewport = new GlobeViewport({...VIEW_STATE, zoom: 0, orthographic: true});
+    const anchor = viewport.projectPosition([30, 0, 0]);
+    const [anchorDepth, billboardDepth] = await getDepths(targetDevice, viewport, anchor);
+    expect(anchorDepth).not.toBeNaN();
+    expect(billboardDepth).toBeLessThan(anchorDepth);
+  });
+
   test(`project_globe_billboard_clipspace keeps the order of heights: ${backend}`, async ({
     skip
   }) => {
