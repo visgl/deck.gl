@@ -17,7 +17,6 @@ out vec2 unitPosition;
 
 void main(void) {
   geometry.worldPosition = instancePositions;
-  geometry.normal = project_normal(instanceNormals);
 
   // Position on the enclosing triangle. Its edges are tangent to the unit circle.
   unitPosition = positions.xy;
@@ -40,6 +39,7 @@ void main(void) {
 #endif
 
   gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, vec3(0.), geometry.position);
+  geometry.normal = project_normal(instanceNormals);
   gl_Position = project_globe_billboard_clipspace(gl_Position, geometry.position.xyz);
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
   gl_Position.xy += project_pixel_size_to_clipspace(offset.xy);

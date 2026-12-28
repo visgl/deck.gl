@@ -172,7 +172,7 @@ class OSMNode {
     if (
       project &&
       isGlobe &&
-      this.beyondHorizon(viewport.cameraPosition, project, elevationBounds[1])
+      this.beyondHorizon(viewport.cameraPosition, project, elevationBounds)
     ) {
       return false;
     }
@@ -215,10 +215,14 @@ class OSMNode {
     return result;
   }
 
+  /**
+   * Returns true if a globe at the lowest elevation hides the tile at its highest elevation.
+   * The camera can be below the highest elevation.
+   */
   beyondHorizon(
     cameraPosition: number[],
     project: (xyz: number[]) => number[],
-    elevation: number
+    [minElevation, maxElevation]: ZRange
   ): boolean {
     const cx = cameraPosition[0];
     const cy = cameraPosition[1];
@@ -236,10 +240,16 @@ class OSMNode {
     const closestLng = Math.max(west, Math.min(wrappedCamLng, east));
     const closestLat = Math.max(south, Math.min(camLat, north));
 
-    const closest = project([closestLng, closestLat, elevation]);
+    const radius = Math.hypot(...project([closestLng, closestLat, minElevation]));
+    if (cMag <= radius) {
+      return false;
+    }
+    const closest = project([closestLng, closestLat, maxElevation]);
+    const closestMag = Math.hypot(...closest);
     const dot = closest[0] * cx + closest[1] * cy + closest[2] * cz;
-    const magSq = closest[0] * closest[0] + closest[1] * closest[1] + closest[2] * closest[2];
-    return dot <= magSq;
+    // The line of sight touches the globe between the camera and the hidden position
+    const angle = Math.acos(Math.min(dot / (cMag * closestMag), 1));
+    return angle >= Math.acos(radius / cMag) + Math.acos(Math.min(radius / closestMag, 1));
   }
 
   insideBounds([minX, minY, maxX, maxY]: Bounds): boolean {

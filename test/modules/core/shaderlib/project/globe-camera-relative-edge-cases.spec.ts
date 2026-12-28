@@ -3,13 +3,17 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test} from 'vitest';
-import {GlobeView, type GlobeViewport} from '@deck.gl/core';
+import {DirectionalLight, GlobeView, LightingEffect, type GlobeViewport} from '@deck.gl/core';
+import {PointCloudLayer} from '@deck.gl/layers';
 import {
+  AbsoluteGlobeView,
+  HEIGHT,
   measureErrors,
   renderFrame,
   scatterplot,
   TOLERANCE,
   VIEW_STATE,
+  WIDTH,
   withDeck,
   type Vec3
 } from './globe-camera-relative-test-utils';
@@ -82,4 +86,34 @@ test('camera-relative GlobeView: an elevated billboard at high zoom is visible',
     const [error] = measureErrors(read(), viewport, positions);
     expect(error).toBeLessThan(TOLERANCE);
   });
+});
+
+test('GlobeView: the normal of a geographic point cloud points away from the globe', async () => {
+  for (const view of [CAMERA_RELATIVE_VIEW, new AbsoluteGlobeView()]) {
+    await withDeck(view, async (deck, read) => {
+      // Light from the camera to the surface at longitude 0 and latitude 0
+      const light = new DirectionalLight({
+        color: [255, 255, 255],
+        intensity: 1,
+        direction: [0, 1, 0]
+      });
+      await renderFrame(deck, {
+        viewState: {...VIEW_STATE, longitude: 0, latitude: 0},
+        effects: [new LightingEffect({light})],
+        layers: [
+          new PointCloudLayer({
+            id: 'points',
+            data: [[0, 0, 0]],
+            getPosition: d => d,
+            getNormal: [0, 0, 1],
+            getColor: [255, 255, 255],
+            pointSize: 20,
+            material: {ambient: 0, diffuse: 1, shininess: 1, specularColor: [0, 0, 0]}
+          })
+        ]
+      });
+      const center = ((HEIGHT / 2) * WIDTH + WIDTH / 2) * 4;
+      expect(read()[center]).toBeGreaterThan(200);
+    });
+  }
 });

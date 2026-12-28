@@ -16,7 +16,8 @@ function isTileAt({x, y, z}: {x: number; y: number; z: number}, [lng, lat]: numb
 
 test.each([
   {name: 'below sea level', altitude: -400, zRange: [-450, -350]},
-  {name: 'above sea level', altitude: 4000, zRange: [3950, 4050]}
+  {name: 'above sea level', altitude: 4000, zRange: [3950, 4050]},
+  {name: 'below and above the camera', altitude: 0, zRange: [0, 1000]}
 ])('GlobeViewport selects the tile of terrain $name', ({altitude, zRange}) => {
   const center = [35.5, 31.5];
   const viewport = new GlobeViewport({
