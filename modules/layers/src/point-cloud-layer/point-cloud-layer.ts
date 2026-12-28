@@ -60,10 +60,7 @@ const defaultProps: DefaultProps<PointCloudLayerProps> = {
   normals: {type: 'object', value: null, optional: true},
   colors: {type: 'object', value: null, optional: true},
 
-  material: true,
-
-  // Depreated
-  radiusPixels: {deprecatedFor: 'pointSize'}
+  material: true
 };
 
 // support loaders.gl point cloud format
@@ -112,11 +109,6 @@ type _PointCloudLayerProps<DataT> = PointCloudColumnProps & {
    * @see https://luma.gl/docs/api-guide/gpu/gpu-antialiasing
    */
   antialiasing?: boolean;
-
-  /**
-   * @deprecated Use `pointSize` instead
-   */
-  radiusPixels?: number;
 
   /**
    * Material settings for lighting effect.

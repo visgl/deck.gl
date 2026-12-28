@@ -11,38 +11,21 @@ and run `yarn start-local`.
 
 - [Screen-space ambient occlusion](./experimental/ssao/) requires WebGPU.
 
-### [Get-Started Examples](./get-started)
+### Get-Started Examples
 
-These are intended to be absolutely minimal (in terms of application code,
-package.json, bundler config etc) examples of how to get deck.gl and a base
-map working together.
+The get-started examples live in [examples/get-started](../../../examples/get-started).
 
-* **[Pure JS](./get-started/pure-js)** Applications without depending any additional framework. Bundled and served with [Vite](https://vitejs.dev).
-* **[React](./get-started/react)** React examples using `@deck.gl/react` and `react-map-gl`. Bundled and served with [Vite](https://vitejs.dev).
-* **[Scripting](./get-started/scripting)** HTML single-file examples that can be opened directly in a browser.
+### Playground, Scripting Gallery, Layer Browser and pydeck
+
+These apps live in [examples/playground](../../../examples/playground),
+[examples/gallery](../../../examples/gallery),
+[examples/layer-browser](../../../examples/layer-browser) and
+[examples/pydeck](../../../examples/pydeck).
 
 
 ### [Website Test Apps](./website)
 
-The local v10 catalog includes these apps and selected proposal and GPU graph demos.
-
-
-### [Playground](./playground)
-
-This is the [deck.gl
-playground demo](https://deck.gl/playground), showcasing declaratively defining layers using `@deck.gl/json`.
-
-
-### [Scripting Gallery](./gallery)
-
-This contains the source of the [deck.gl
-gallery page](https://deck.gl/gallery), showcasing scripting with pre-bundled deck.gl modules.
-
-
-### [Layer Browser](./layer-browser)
-
-The Layer Browser enables testing of props for all official layers and effects.
-This is the main example used for testing layers during development of deck.gl.
+The local v10 catalog includes the website test apps and selected proposal and GPU graph demos.
 
 
 ### [Experimental Examples](./experimental)

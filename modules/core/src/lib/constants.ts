@@ -44,12 +44,3 @@ export type RecognizerOptions = {
   dblclick?: Omit<TapRecognizerOptions, 'event' | 'enable'>;
   click?: Omit<TapRecognizerOptions, 'event' | 'enable'>;
 };
-
-/**
- * @deprecated Use string constants directly
- */
-export const OPERATION = {
-  DRAW: 'draw',
-  MASK: 'mask',
-  TERRAIN: 'terrain'
-} as const;

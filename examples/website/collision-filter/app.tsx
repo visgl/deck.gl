@@ -5,7 +5,7 @@
 /* global fetch */
 import React, {useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {GeoJsonLayer, TextLayer} from '@deck.gl/react/layers';
@@ -42,8 +42,6 @@ export default function App({
   collisionEnabled?: boolean;
   pointSpacing?: number;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [roads, setRoads] = useState<FeatureCollection<Geometry, RoadProperties>>();
 
   useEffect(() => {
@@ -60,14 +58,13 @@ export default function App({
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={12}
       minZoom={5}
     >
-      <DeckGL map={map} device={device}>
+      <DeckGL device={device}>
         <GeoJsonLayer
           id="roads-outline"
           data={roads}

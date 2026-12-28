@@ -45,8 +45,8 @@ export default class AnimatedArcLayer<DataT = any, ExtraProps = {}> extends ArcL
   DataT,
   ExtraProps & Required<_AnimatedArcLayerProps>
 > {
-  layerName = 'AnimatedArcLayer';
-  defaultProps = defaultProps;
+  static layerName = 'AnimatedArcLayer';
+  static defaultProps = defaultProps;
 
   getShaders() {
     const shaders = super.getShaders();

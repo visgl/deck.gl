@@ -67,22 +67,6 @@ describe('creation-only props', () => {
     expect(warnings().some(message => message.includes('`touchAction`'))).toBe(true);
   });
 
-  it('warns when `gl` changes to another context', () => {
-    // A WebGL context keeps its state behind getters on the prototype, so it has no own
-    // enumerable keys, and a deep compare would see any two contexts as equal.
-    const contextPrototype = {getParameter: () => null};
-    const firstContext = Object.create(contextPrototype) as WebGL2RenderingContext;
-    const secondContext = Object.create(contextPrototype) as WebGL2RenderingContext;
-    const {root} = setup({gl: firstContext});
-
-    root.configure({gl: firstContext});
-    expect(warnings()).toEqual([]);
-
-    root.configure({gl: secondContext});
-    expect(warnings()).toHaveLength(1);
-    expect(warnings()[0]).toContain('`gl`');
-  });
-
   it('warns when a creation-only prop is removed, because the removal has no effect either', () => {
     const {deck, root} = setup({eventRecognizerOptions: {pan: {threshold: 20}}});
 
@@ -103,18 +87,26 @@ describe('creation-only props', () => {
     expect(warnings()).toEqual([]);
   });
 
+  it('compares devices by identity and leaves the initial device in place', () => {
+    const device = Promise.resolve({} as never);
+    const {root, deck} = setup({device});
+    root.configure({device});
+    expect(warnings()).toEqual([]);
+    root.configure({device: Promise.resolve({} as never)});
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0]).toContain('`device`');
+    expect(deck.setProps.mock.calls.at(-1)?.[0]).not.toHaveProperty('device');
+  });
+
   it('does not warn for props that update after creation', () => {
     const {root} = setup({
       _canvases: ['a'],
-      device: {id: 'first'} as never,
       pickingRadius: 1,
       useDevicePixels: true
     });
 
-    // deck.gl replaces the device and updates the canvases of a multi-canvas Deck in setProps.
     root.configure({
       _canvases: ['a', 'b'],
-      device: {id: 'second'} as never,
       pickingRadius: 5,
       useDevicePixels: false
     });

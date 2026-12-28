@@ -216,6 +216,12 @@ export type LayerProps = {
    */
   visible?: boolean;
   /**
+   * Whether the layer can cast shadows when a shadow effect is active. Default true.
+   * When set on a composite layer, sublayers created with getSubLayerProps inherit it unless
+   * they override it.
+   */
+  shadowEnabled?: boolean;
+  /**
    * If the layer can be picked on pointer events. Default false.
    * Set to '3d' to enable depth picking for 3D coordinates.
    */
@@ -252,10 +258,9 @@ export type LayerProps = {
    */
   colorFormat?: 'RGBA' | 'RGB';
   /**
-   * Override the GPU parameters used to draw this layer.
+   * Override the GPU parameters used to draw this layer. These take precedence over the
+   * parameters of `Deck`, the view and the layer's models.
    * See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.
-   * @deprecated Existing values are supported for compatibility. When drawing models directly,
-   * use draw-scoped pipeline parameters.
    */
   parameters?: Parameters;
   /**

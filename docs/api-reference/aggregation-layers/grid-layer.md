@@ -90,7 +90,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {GridLayer, GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {GridLayer} from '@deck.gl/react/aggregation-layers';
+import {GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -99,30 +100,32 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new GridLayer<BikeRack>({
-    id: 'GridLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    gpuAggregation: true,
-    extruded: true,
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getColorWeight: (d: BikeRack) => d.SPACES,
-    getElevationWeight: (d: BikeRack) => d.SPACES,
-    elevationScale: 4,
-    cellSize: 200,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: GridLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: GridLayerPickingInfo<BikeRack>) =>
+        object && `Count: ${object.elevationValue}`
+      }
+    >
+      <GridLayer<BikeRack>
+        id="GridLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        gpuAggregation
+        extruded
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getColorWeight={(d: BikeRack) => d.SPACES}
+        getElevationWeight={(d: BikeRack) => d.SPACES}
+        elevationScale={4}
+        cellSize={200}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -150,11 +153,11 @@ new GridLayer<DataT>(...props: GridLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

@@ -6,10 +6,13 @@ import type {Deck} from '@deck.gl/core';
 import type {ToggleWidget as DeckToggleWidget} from '@deck.gl/widgets';
 import {act, Activity, type ReactNode} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {afterEach, beforeEach, expect, test} from 'vitest';
+import {afterEach, beforeEach, expect, test as baseTest} from 'vitest';
 
 import {DeckGL} from '@deck.gl/react/dom/index';
 import {ToggleWidget} from '@deck.gl/react/wrappers/widgets';
+
+/** `Activity` arrived in React 19.2; CI's React 19.0 job skips these tests. */
+const test = baseTest.skipIf(!Activity);
 
 const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
 

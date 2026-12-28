@@ -52,6 +52,8 @@ vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
       }
       let deckgl = mockRoots.size === 0 ? mockDeckGL : {};
       let configured = false;
+      /** The configure `DeckGL` asked to run when the root next commits. */
+      let pendingConfigure: (() => void) | null = null;
       const root = {
         configure: (props: unknown) => {
           mockConfigure(props);
@@ -60,7 +62,16 @@ vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
             configured = true;
           }
         },
-        render: mockRender,
+        configureOnCommit: (apply: () => void) => {
+          pendingConfigure = apply;
+        },
+        // A render commits at once here, and runs the pending configure first, as a commit does.
+        render: () => {
+          const apply = pendingConfigure;
+          pendingConfigure = null;
+          apply?.();
+          mockRender();
+        },
         store: {
           getState: vi.fn(() => ({deckgl})),
 

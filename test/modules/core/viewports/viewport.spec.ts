@@ -114,29 +114,6 @@ test('Viewport#equals', () => {
     orthographicZoom1a.equals(orthographicZoom2),
     'different anisotropic common-space scales are not equal'
   ).toBeFalsy();
-
-  const webMercatorOptions = {width: 800, height: 600, longitude: 0, latitude: 20, zoom: 10};
-  const currentMeterSizes = new WebMercatorViewport(webMercatorOptions);
-  const legacyMeterSizes = new WebMercatorViewport({
-    ...webMercatorOptions,
-    legacyMeterSizes: true
-  });
-  const matchingLegacyMeterSizes = new WebMercatorViewport({
-    ...webMercatorOptions,
-    legacyMeterSizes: true
-  });
-  expect(
-    currentMeterSizes.equals(legacyMeterSizes),
-    'different meter projection modes are not equal'
-  ).toBeFalsy();
-  expect(
-    legacyMeterSizes.equals(currentMeterSizes),
-    'meter projection equality is symmetric'
-  ).toBeFalsy();
-  expect(
-    legacyMeterSizes.equals(matchingLegacyMeterSizes),
-    'matching legacy meter projection modes are equal'
-  ).toBeTruthy();
 });
 
 test('Viewport.getScales', () => {

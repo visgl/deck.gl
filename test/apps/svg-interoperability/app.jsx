@@ -147,7 +147,7 @@ class Root extends PureComponent {
           p.radius * Math.sin(p.theta * DEGREE_TO_RADIAN) * size
         ]}
         getRadius={() => 2}
-        getColor={() => [255, 0, 128, 196]}
+        getFillColor={() => [255, 0, 128, 196]}
         coordinateSystem="cartesian"
         // there's a bug that the radius calculated with project_scale
         radiusMinPixels={2}

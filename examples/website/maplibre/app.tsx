@@ -3,17 +3,18 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {useState, useCallback, useEffect} from 'react';
+import {useState, useCallback} from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {Map, useControl, useMap} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import type {ViewState} from 'react-map-gl/maplibre';
-import {MapLibreOverlay as DeckOverlay} from '@deck.gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 
 import {createRoot} from 'react-dom/client';
 import {load} from '@loaders.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 
-import AnimatedArcLayer from './animated-arc-group-layer';
+import AnimatedArcGroupLayer from './animated-arc-group-layer';
 import RangeInput from './range-input';
 
 // Data source
@@ -51,19 +52,8 @@ type DailyFlights = {
   flights: Flight[];
 };
 
-function DeckGLOverlay(props) {
-  const overlay = useControl(() => new DeckOverlay(props));
-  const {current: map} = useMap();
-
-  useEffect(() => {
-    if (map) {
-      map.flyTo({center: [-90, 20], curve: 0.1, speed: 0.002});
-    }
-  }, [map]);
-
-  overlay.setProps(props);
-  return null;
-}
+/** `AnimatedArcGroupLayer` as a JSX element for `DeckGL`. */
+const AnimatedArcLayer = createLayerComponent(AnimatedArcGroupLayer);
 
 export default function App({
   data,
@@ -76,26 +66,6 @@ export default function App({
   const timeRange: [number, number] = [currentTime, currentTime + TIME_WINDOW];
 
   const formatLabel = useCallback((t: number) => getDate(data, t).toUTCString(), [data]);
-  const layers =
-    data &&
-    data.map(
-      ({date, flights}) =>
-        new AnimatedArcLayer<Flight>({
-          id: `flights-${date}`,
-          data: flights,
-          getSourcePosition: d => [d.lon1, d.lat1, d.alt1],
-          getTargetPosition: d => [d.lon2, d.lat2, d.alt2],
-          getSourceTimestamp: d => d.time1,
-          getTargetTimestamp: d => d.time2,
-          getHeight: 0.3,
-          getWidth: 2,
-          timeRange,
-          getSourceColor: [63, 81, 181],
-          getTargetColor: [63, 181, 173],
-          parameters: {cullMode: 'none'},
-          ...(interleaveLabels ? {beforeId: 'water_name'} : {})
-        })
-    );
 
   return (
     <div
@@ -116,8 +86,29 @@ export default function App({
         mapStyle="https://tiles.openfreemap.org/styles/dark"
         dragRotate={false}
         maxPitch={0}
+        // Slowly spin the globe
+        onLoad={({target: map}) => map.flyTo({center: [-90, 20], curve: 0.1, speed: 0.002})}
       >
-        <DeckGLOverlay layers={layers} interleaved />
+        <DeckGL interleaved>
+          {data?.map(({date, flights}) => (
+            <AnimatedArcLayer<Flight>
+              key={date}
+              id={`flights-${date}`}
+              data={flights}
+              getSourcePosition={d => [d.lon1, d.lat1, d.alt1]}
+              getTargetPosition={d => [d.lon2, d.lat2, d.alt2]}
+              getSourceTimestamp={d => d.time1}
+              getTargetTimestamp={d => d.time2}
+              getHeight={0.3}
+              getWidth={2}
+              timeRange={timeRange}
+              getSourceColor={[63, 81, 181]}
+              getTargetColor={[63, 181, 173]}
+              parameters={{cullMode: 'none'}}
+              beforeId={interleaveLabels ? 'water_name' : undefined}
+            />
+          ))}
+        </DeckGL>
       </Map>
       {data && (
         <RangeInput

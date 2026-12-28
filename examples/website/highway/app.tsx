@@ -4,7 +4,7 @@
 
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {Html} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
@@ -144,21 +144,18 @@ export default function App({
   year?: number;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<Road>>();
   const {incidents, fatalities} = useMemo(() => aggregateAccidents(accidents), [accidents]);
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       minZoom={INITIAL_VIEW_STATE.minZoom}
       maxZoom={INITIAL_VIEW_STATE.maxZoom}
     >
-      <DeckGL map={map} device={device} pickingRadius={5}>
+      <DeckGL device={device} pickingRadius={5}>
         <GeoJsonLayer<RoadProperties>
           id="geojson"
           data={roads}

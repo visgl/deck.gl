@@ -15,7 +15,7 @@ const defaultProps = {
 
 export type CollisionFilterExtensionProps<DataT = any> = {
   /**
-   * Collision priority as a constant, callback, Arrow column, or SQL expression. Values must be in the range -1000 -> 1000. Features with higher values are shown preferentially.
+   * Collision priority as a constant, callback, Arrow column, or SQL expression. Values are clamped to the inclusive range [-1000, 1000], so values clamped to the same bound tie and should be scaled into this range to stay distinct. Features with higher values are shown preferentially.
    */
   getCollisionPriority?: ArrowAccessor<DataT, number>;
 

@@ -18,7 +18,8 @@ function renderLayers() {
       getColor: d => (d.vendor === 0 ? [253, 128, 93] : [23, 184, 190]),
       opacity: 1.0,
       widthMinPixels: 4,
-      rounded: true,
+      capRounded: true,
+      jointRounded: true,
       trailLength: 180,
       currentTime: (Date.now() % 10000) / 10,
       shadowEnabled: false

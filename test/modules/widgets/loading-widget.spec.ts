@@ -29,15 +29,14 @@ test('LoadingWidget', async () => {
 
   await testInstance.idle();
   // Spinner is shown
-  let spinner = testInstance.findElements('.deck-widget-spinner')[0];
-  expect(spinner).toBeTruthy();
+  const tester = testInstance;
+  const getSpinners = () => tester.findElements('.deck-widget-spinner');
+  expect(getSpinners()).toHaveLength(1);
 
   resolveDataLoader([]);
   await vi.waitUntil(() => layer.isLoaded);
-  await testInstance.idle();
-  // Spinner is hidden
-  spinner = testInstance.findElements('.deck-widget-spinner')[0];
-  expect(spinner).toBeFalsy();
+  // The layer can be loaded before the next redraw updates the widget.
+  await vi.waitFor(() => expect(getSpinners()).toHaveLength(0), {timeout: 5000});
 });
 
 test('LoadingWidget - onRedraw calls onLoadingChange when loading state changes', () => {
