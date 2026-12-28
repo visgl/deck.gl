@@ -19,7 +19,6 @@ import type {Buffer, Texture} from '@luma.gl/core';
 import type {CoordinateSystem} from '../../lib/constants';
 
 /** Two-component vector. */
-type Vec2 = [number, number];
 type Vec3 = [number, number, number];
 type Vec4 = [number, number, number, number];
 
@@ -323,15 +322,19 @@ export type ProjectUniforms = {
 
   /** 1 when GLOBE positions are relative to `commonOrigin` (camera-relative globe), else 0. */
   globeRelative: number;
-  /** sin and cos of the origin longitude, then of the origin latitude. */
+  /**
+   * sin and cos of the origin longitude, then of the origin latitude. The origin is the view origin,
+   * or the layer origin for `meter-offsets`.
+   */
   globeOriginTrig: Vec4;
   /** Camera-relative globe, `meter-offsets`: layer origin minus `commonOrigin`, from float64. */
   globeLayerOffset: Vec3;
   /**
-   * Origin longitude minus and plus 360, rounded once to float32. A longitude across the
-   * antimeridian subtracts one of them in a single, exactly rounded step.
+   * Origin longitude minus and plus 360, rounded once to float32, then the parts that the rounding
+   * removes. A longitude across the antimeridian subtracts one of the first two in a single, exactly
+   * rounded step.
    */
-  globeLongitudeWrap: Vec2;
+  globeLongitudeWrap: Vec4;
 };
 
 export type ProjectProps = {
@@ -482,7 +485,7 @@ function calculateViewportUniforms({
     globeRelative: 0,
     globeOriginTrig: [0, 0, 0, 0],
     globeLayerOffset: [0, 0, 0],
-    globeLongitudeWrap: [0, 0]
+    globeLongitudeWrap: [0, 0, 0, 0]
   };
 
   if (geospatialOrigin) {
@@ -550,8 +553,17 @@ function calculateViewportUniforms({
   if (viewport.projectionMode === PROJECTION_MODE.GLOBE && offsetMode) {
     uniforms.globeRelative = 1;
     const origin = getGlobeViewOrigin(viewport);
-    uniforms.globeOriginTrig = getGlobeOriginTrig(origin);
-    uniforms.globeLongitudeWrap = [origin[0] - 360, origin[0] + 360];
+    uniforms.globeOriginTrig = getGlobeOriginTrig(
+      coordinateSystem === 'meter-offsets' ? coordinateOrigin : origin
+    );
+    const west = origin[0] - 360;
+    const east = origin[0] + 360;
+    uniforms.globeLongitudeWrap = [
+      Math.fround(west),
+      Math.fround(east),
+      west - Math.fround(west),
+      east - Math.fround(east)
+    ];
   }
 
   return uniforms;

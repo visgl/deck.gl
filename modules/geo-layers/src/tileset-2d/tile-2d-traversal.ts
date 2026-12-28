@@ -621,8 +621,8 @@ export function getOSMTileIndices(
   const cullingVolume = new CullingVolume(planes);
 
   // Project zRange from meters to common space.
-  // The projection of a custom projection takes the altitude in meters.
-  const unitsPerMeter = isCustomProjection ? 1 : viewport.distanceScales.unitsPerMeter[2];
+  // The projection of a globe or a custom projection takes the altitude in meters.
+  const unitsPerMeter = project ? 1 : viewport.distanceScales.unitsPerMeter[2];
   const elevationMin = (zRange && zRange[0] * unitsPerMeter) || 0;
   const elevationMax = (zRange && zRange[1] * unitsPerMeter) || 0;
 

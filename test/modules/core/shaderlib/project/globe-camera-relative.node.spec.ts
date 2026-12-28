@@ -48,6 +48,13 @@ function lngDelta(lng: number, origin: number, r: (x: number) => number): number
   return dLng;
 }
 
+/** The part of origin - 360 or origin + 360 that float32 does not hold, for a wrapped longitude. */
+function lngWrapLow(lng: number, origin: number, r: (x: number) => number): number {
+  const dLng = r(lng - origin);
+  const wrapped = dLng > 180 ? origin + 360 : dLng < -180 ? origin - 360 : 0;
+  return wrapped - r(wrapped);
+}
+
 /** Float64 port of project_globe_relative_ in project.glsl.ts, with an optional float32 rounding. */
 function globeRelative(
   hi: Vec3,
@@ -68,18 +75,16 @@ function globeRelative(
   const dCosL = r(r(-2 * sHL) * r(r(sl0 * cHL) + r(cl0 * sHL)));
   const dSinP = r(r(2 * sHP) * r(r(cp0 * cHP) - r(sp0 * sHP)));
   const dCosP = r(r(-2 * sHP) * r(r(sp0 * cHP) + r(cp0 * sHP)));
-  const lowL = r(lo[0] * r(Math.PI / 180));
+  const sl = r(sl0 + dSinL);
+  const cl = r(cl0 + dCosL);
+  const sp = r(sp0 + dSinP);
+  const cp = r(cp0 + dCosP);
+  const lowL = r(r(lo[0] - lngWrapLow(hi[0], origin[0], r)) * r(Math.PI / 180));
   const lowP = r(lo[1] * r(Math.PI / 180));
   const dUnit = [
-    r(
-      r(r(r(sl0 + dSinL) * dCosP) + r(cp0 * dSinL)) +
-        r(r(r(cl0 * cp0) * lowL) + r(r(-sl0 * sp0) * lowP))
-    ),
-    r(
-      -r(r(r(cl0 + dCosL) * dCosP) + r(cp0 * dCosL)) +
-        r(r(r(sl0 * cp0) * lowL) + r(r(cl0 * sp0) * lowP))
-    ),
-    r(dSinP + r(cp0 * lowP))
+    r(r(r(sl * dCosP) + r(cp0 * dSinL)) + r(r(r(cl * cp) * lowL) + r(r(-sl * sp) * lowP))),
+    r(-r(r(cl * dCosP) + r(cp0 * dCosL)) + r(r(r(sl * cp) * lowL) + r(r(cl * sp) * lowP))),
+    r(dSinP + r(cp * lowP))
   ];
   const unit0 = [r(sl0 * cp0), r(-cl0 * cp0), sp0];
   const altitude = r(hi[2] + lo[2]);
@@ -183,7 +188,11 @@ test('flag on: float64 origin at the camera target and float64 center', () => {
   expect(uniforms.coordinateOrigin).toEqual(origin);
   expect(uniforms.globeOriginTrig).toEqual(getGlobeOriginTrig(origin));
   expect(uniforms.globeOriginTrig[0]).toBe(Math.sin((origin[0] * Math.PI) / 180));
-  expect(uniforms.globeLongitudeWrap).toEqual([origin[0] - 360, origin[0] + 360]);
+  const wraps = [origin[0] - 360, origin[0] + 360];
+  expect(uniforms.globeLongitudeWrap).toEqual([
+    ...wraps.map(f),
+    ...wraps.map(wrap => wrap - f(wrap))
+  ]);
 
   const originCommon = viewport.projectPosition(origin);
   uniforms.commonOrigin.forEach((v, i) => expect(v).toBe(originCommon[i]));

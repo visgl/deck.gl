@@ -1,0 +1,85 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import {expect, test} from 'vitest';
+import {GlobeView, type GlobeViewport} from '@deck.gl/core';
+import {
+  measureErrors,
+  renderFrame,
+  scatterplot,
+  TOLERANCE,
+  VIEW_STATE,
+  withDeck,
+  type Vec3
+} from './globe-camera-relative-test-utils';
+
+const CAMERA_RELATIVE_VIEW = new GlobeView({_cameraRelative: true});
+
+test('camera-relative GlobeView: a wrapped longitude has the position of its equivalent', async () => {
+  await withDeck(CAMERA_RELATIVE_VIEW, async (deck, read) => {
+    await renderFrame(deck, {
+      viewState: {...VIEW_STATE, longitude: -0.00001, latitude: 0, zoom: 20}
+    });
+    const viewport = deck.getViewports()[0] as GlobeViewport;
+    for (const longitude of [359.99999, 360.00002, -360.00002]) {
+      const positions: Vec3[] = [[longitude, 0, 0]];
+      await renderFrame(deck, {layers: [scatterplot(positions, {wrapLongitude: true})]});
+      const [error] = measureErrors(read(), viewport, positions);
+      expect(error, `${longitude}`).toBeLessThan(TOLERANCE);
+    }
+  });
+});
+
+test('camera-relative GlobeView: points around a pole keep their longitude', async () => {
+  await withDeck(CAMERA_RELATIVE_VIEW, async (deck, read) => {
+    for (const pole of [90, -90]) {
+      await renderFrame(deck, {
+        viewState: {...VIEW_STATE, longitude: 0, latitude: pole, zoom: 20},
+        layers: []
+      });
+      const viewport = deck.getViewports()[0] as GlobeViewport;
+      const latitude = pole - Math.sign(pole) * 0.000001;
+      const positions = [0, 90, 180, -90].map(longitude => [longitude, latitude, 0] as Vec3);
+      for (const position of positions) {
+        await renderFrame(deck, {layers: [scatterplot([position])]});
+        const [error] = measureErrors(read(), viewport, [position]);
+        expect(error, `${position}`).toBeLessThan(TOLERANCE);
+      }
+    }
+  });
+});
+
+test('camera-relative GlobeView: meter offsets at a pole use the longitude of the origin', async () => {
+  await withDeck(CAMERA_RELATIVE_VIEW, async (deck, read) => {
+    await renderFrame(deck, {
+      viewState: {...VIEW_STATE, longitude: 90, latitude: 89.999995, zoom: 19}
+    });
+    const viewport = deck.getViewports()[0] as GlobeViewport;
+    // East at the pole on longitude 90 is the direction of longitude 180
+    const degreesPerMeter = 180 / Math.PI / 6370972;
+    await renderFrame(deck, {
+      layers: [
+        scatterplot([[1, 0, 0]], {
+          coordinateSystem: 'meter-offsets',
+          coordinateOrigin: [90, 90, 0]
+        })
+      ]
+    });
+    const [error] = measureErrors(read(), viewport, [[180, 90 - degreesPerMeter, 0]]);
+    expect(error).toBeLessThan(TOLERANCE);
+  });
+});
+
+test('camera-relative GlobeView: an elevated billboard at high zoom is visible', async () => {
+  await withDeck(CAMERA_RELATIVE_VIEW, async (deck, read) => {
+    await renderFrame(deck, {
+      viewState: {longitude: 0, latitude: 0, zoom: 19, pitch: 60, bearing: 0, position: [0, 0, 500]}
+    });
+    const viewport = deck.getViewports()[0] as GlobeViewport;
+    const positions: Vec3[] = [[0, 0, 500]];
+    await renderFrame(deck, {layers: [scatterplot(positions, {billboard: true})]});
+    const [error] = measureErrors(read(), viewport, positions);
+    expect(error).toBeLessThan(TOLERANCE);
+  });
+});

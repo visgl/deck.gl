@@ -60,7 +60,7 @@ struct ProjectUniforms {
   globeRelative: i32,
   globeOriginTrig: vec4<f32>,
   globeLayerOffset: vec3<f32>,
-  globeLongitudeWrap: vec2<f32>,
+  globeLongitudeWrap: vec4<f32>,
 };
 
 @group(0) @binding(auto)
@@ -211,11 +211,26 @@ struct RotationResult {
   transform: mat3x3<f32>,
 };
 
+// East, north and up at the coordinate origin of a layer with meter offsets; see project.glsl.ts
+fn project_get_meter_offset_orientation_() -> mat3x3<f32> {
+  if (project.globeRelative == 0) {
+    return project_get_orientation_matrix(project.commonOrigin);
+  }
+  let sinLambda = project.globeOriginTrig.x;
+  let cosLambda = project.globeOriginTrig.y;
+  let sinPhi = project.globeOriginTrig.z;
+  let cosPhi = project.globeOriginTrig.w;
+  return mat3x3<f32>(
+    vec3<f32>(cosLambda, sinLambda, 0.0),
+    vec3<f32>(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi),
+    vec3<f32>(sinLambda * cosPhi, -cosLambda * cosPhi, sinPhi)
+  );
+}
+
 fn project_needs_rotation(commonPosition: vec3<f32>) -> RotationResult {
   if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
     // Meter offsets lie in the tangent plane at the coordinate origin, as in project_position
-    let layerOrigin = select(project.commonOrigin, project.globeLayerOffset, project.globeRelative != 0);
-    return RotationResult(true, project_get_orientation_matrix(project_globe_absolute_(layerOrigin)));
+    return RotationResult(true, project_get_meter_offset_orientation_());
   } else if (project.projectionMode == PROJECTION_MODE_GLOBE) {
     return RotationResult(true, project_get_orientation_matrix(project_globe_absolute_(commonPosition)));
   } else {
@@ -228,7 +243,9 @@ fn project_normal(vector: vec3<f32>) -> vec3<f32> {
   let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
   var n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
   let rotResult = project_needs_rotation(geometry.position.xyz);
-  if (rotResult.needsRotation) {
+  // On the globe, a layer calls this function before it sets the position to avoid the rotation
+  let hasPosition = project.projectionMode != PROJECTION_MODE_GLOBE || geometry.position.w != 0.0;
+  if (hasPosition && rotResult.needsRotation) {
     n = rotResult.transform * n;
   }
   return n;
@@ -284,11 +301,14 @@ fn project_sin_cos_small_(x: f32) -> vec2<f32> {
 // Camera-relative globe position relative to project.commonOrigin; see project.glsl.ts
 fn project_globe_relative_(lnglatz: vec3<f32>, lnglatz64Low: vec3<f32>) -> vec3<f32> {
   var dLng = lnglatz.x - project.coordinateOrigin.x;
+  var lngLow = lnglatz64Low.x;
   // Across the antimeridian, one subtraction from the origin minus or plus 360; see project.glsl.ts
   if (dLng > 180.0) {
     dLng = lnglatz.x - project.globeLongitudeWrap.y;
+    lngLow -= project.globeLongitudeWrap.w;
   } else if (dLng < -180.0) {
     dLng = lnglatz.x - project.globeLongitudeWrap.x;
+    lngLow -= project.globeLongitudeWrap.z;
   }
   let dLat = lnglatz.y - project.coordinateOrigin.y;
   let hLambda = radians(dLng) * 0.5;
@@ -309,14 +329,19 @@ fn project_globe_relative_(lnglatz: vec3<f32>, lnglatz64Low: vec3<f32>) -> vec3<
   let dSinPhi = 2.0 * sinHP * (cosPhi0 * cosHP - sinPhi0 * sinHP);
   let dCosPhi = -2.0 * sinHP * (sinPhi0 * cosHP + cosPhi0 * sinHP);
 
+  let sinLambda = sinLambda0 + dSinLambda;
+  let cosLambda = cosLambda0 + dCosLambda;
+  let sinPhi = sinPhi0 + dSinPhi;
+  let cosPhi = cosPhi0 + dCosPhi;
+
   var dUnit = vec3<f32>(
-    (sinLambda0 + dSinLambda) * dCosPhi + cosPhi0 * dSinLambda,
-    -((cosLambda0 + dCosLambda) * dCosPhi + cosPhi0 * dCosLambda),
+    sinLambda * dCosPhi + cosPhi0 * dSinLambda,
+    -(cosLambda * dCosPhi + cosPhi0 * dCosLambda),
     dSinPhi
   );
   // The low part enters after the trigonometry; see project.glsl.ts
-  dUnit += vec3<f32>(cosLambda0 * cosPhi0, sinLambda0 * cosPhi0, 0.0) * radians(lnglatz64Low.x) +
-    vec3<f32>(-sinLambda0 * sinPhi0, cosLambda0 * sinPhi0, cosPhi0) * radians(lnglatz64Low.y);
+  dUnit += vec3<f32>(cosLambda * cosPhi, sinLambda * cosPhi, 0.0) * radians(lngLow) +
+    vec3<f32>(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi) * radians(lnglatz64Low.y);
   let unit0 = vec3<f32>(sinLambda0 * cosPhi0, -cosLambda0 * cosPhi0, sinPhi0);
   let altitude = lnglatz.z + lnglatz64Low.z;
   let D = (altitude / EARTH_RADIUS + 1.0) * GLOBE_RADIUS;
@@ -412,7 +437,7 @@ fn project_position_vec4_f64(position: vec4<f32>, position64Low: vec3<f32>) -> v
       if (project.globeRelative != 0) {
         layerOrigin = project.globeLayerOffset;
       }
-      let enuMatrix = project_get_orientation_matrix(project_globe_absolute_(layerOrigin));
+      let enuMatrix = project_get_meter_offset_orientation_();
       let offsetCommon = (enuMatrix * position_world.xyz) * project.commonUnitsPerMeter;
       return vec4<f32>(layerOrigin + offsetCommon, position_world.w);
     }
@@ -565,6 +590,13 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
     return clipPosition;
   }
   let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - direction * shift, 1.0));
-  return vec4<f32>(clipPosition.xy, shiftedClip.z / shiftedClip.w * clipPosition.w, clipPosition.w);
+  // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
+  // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
+  // is linear along the ray
+  let nearGap = clipPosition.z;
+  let shiftedGap = shiftedClip.z;
+  let fraction = clamp(0.99 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  let limitedClip = mix(clipPosition.zw, shiftedClip.zw, fraction);
+  return vec4<f32>(clipPosition.xy, limitedClip.x / limitedClip.y * clipPosition.w, clipPosition.w);
 }
 `;

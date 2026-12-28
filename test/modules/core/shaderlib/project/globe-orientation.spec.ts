@@ -463,3 +463,42 @@ webglTest('project32 meter offsets agree across the GlobeView zoom-12 switch', a
     }
   }
 });
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`project_normal does not rotate a normal before the position is set: ${backend}`, async ({
+    skip
+  }) => {
+    const targetDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!targetDevice || targetDevice.type !== backend) return skip();
+
+    const normal = [0.6, 0, 0.8];
+    for (const _cameraRelative of [false, true]) {
+      const viewport = new GlobeViewport({longitude: 30, latitude: 40, zoom: 1, _cameraRelative});
+      const projectProps = {viewport, coordinateSystem: 'cartesian'} as const;
+      const result =
+        backend === 'webgl'
+          ? await runOnGPU({
+              vs: `#version 300 es
+                out vec3 outValue;
+                void main() {
+                  outValue = project_normal(test.uInput);
+                }`,
+              varying: 'outValue',
+              modules: [project, testUniforms],
+              vertexCount: 1,
+              shaderInputProps: {
+                project: projectProps,
+                test: {uInput: normal as NumberArray3}
+              }
+            })
+          : await runWGSL(
+              targetDevice,
+              [project],
+              {project: projectProps},
+              `output[0] = vec4<f32>(project_normal(${wgslVec3(normal)}), 0.0);`,
+              1
+            );
+      normal.forEach((value, i) => expect(result[i]).toBeCloseTo(value, 5));
+    }
+  });
+}
