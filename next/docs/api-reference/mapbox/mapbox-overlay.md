@@ -50,12 +50,12 @@ This adds the overlay class to React Map GL's `<Map>` with its `useControl` hook
 import React from 'react';
 import {Map, useControl} from 'react-map-gl/mapbox';
 import {MapboxOverlay} from '@deck.gl/mapbox';
-import {DeckProps} from '@deck.gl/core';
+import type {MapboxOverlayProps} from '@deck.gl/mapbox';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-function DeckGLOverlay(props: DeckProps) {
-  const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay(props));
+function DeckGLOverlay(props: MapboxOverlayProps) {
+  const overlay = useControl(() => new MapboxOverlay(props));
   overlay.setProps(props);
   return null;
 }

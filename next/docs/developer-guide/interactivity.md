@@ -811,53 +811,51 @@ const deckInstance = new Deck({
 
 ```
 import React, {useState} from 'react';
-import {DeckGL} from '@deck.gl/react';
-import {PickingInfo} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {DeckGL, Html} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
+import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
   position: [longitude: number, latitude: number];
   message: string;
 };
 
-const tooltipStyle: React.CSSProperties = {
-  position: 'absolute',
-  zIndex: 1,
-  pointerEvents: 'none'
-};
+const DATA: DataType[] = [
+  {position: [-122.45, 37.78], message: 'Hover over me'}
+];
 
 function App() {
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<DataType>>();
 
-  const layers = [
-    new ScatterplotLayer<DataType>({
-      data: [
-        {position: [-122.45, 37.78], message: 'Hover over me'}
-      ],
-      getPosition: (d: DataType) => d.position,
-      getRadius: 1000,
-      getFillColor: [255, 255, 0],
-      // Required to enable picking
-      pickable: true,
-      // Update app state
-      onHover: info => setHoverInfo(info)
-    })
-  ];
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.45,
-      latitude: 37.78,
-      zoom: 12
-    }}
-    controller
-    layers={layers} >
-      {hoverInfo.object && (
-        <div style={{...tooltipStyle, left: hoverInfo.x, top: hoverInfo.y}}>
-          { hoverInfo.object.message }
-        </div>
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.45,
+        latitude: 37.78,
+        zoom: 12
+      }}
+      controller
+    >
+      <ScatterplotLayer<DataType>
+        id="points"
+        data={DATA}
+        getPosition={d => d.position}
+        getRadius={1000}
+        getFillColor={[255, 255, 0]}
+        // Required to enable picking
+        pickable
+        // Update app state
+        onHover={info => setHoverInfo(info)}
+      />
+      {hoverInfo?.object && (
+        <Html pointerEvents="none">
+          <div style={{position: 'absolute', left: hoverInfo.x, top: hoverInfo.y}}>
+            {hoverInfo.object.message}
+          </div>
+        </Html>
       )}
-  </DeckGL>;
+    </DeckGL>
+  );
 }
 ```
 

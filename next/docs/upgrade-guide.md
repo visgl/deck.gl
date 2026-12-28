@@ -127,6 +127,14 @@ Move HTML and function children of `DeckGL` into [`<Html>`](https://deck.gl/next
 
 This applies if you import `DeckGL` from the `deck.gl` package. It is now the `@deck.gl/react` renderer, as a named export: replace `import DeckGL from 'deck.gl'` with `import {DeckGL} from 'deck.gl'`. The `DeckGLRef` and `DeckGLContextValue` types are removed, and the optional `react` and `react-dom` peers are `^19.0.0`.
 
+#### React 18 and earlier
+
+This applies if your app can't move to React 19 yet. You can use deck.gl 10 without the `<DeckGL>` component, which needs React 19:
+
+* Replace the `deck.gl` package, which also needs React 19, with the packages you import from, such as `@deck.gl/core` and `@deck.gl/layers`. Remove `@deck.gl/react`.
+* On a map, replace `<DeckGL>` with the overlay class. See the React example for [`MapboxOverlay`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#example), [`MapLibreOverlay`](https://deck.gl/next/docs/api-reference/maplibre/overview.md#example) or [`GoogleMapsOverlay`](https://deck.gl/next/docs/api-reference/google-maps/google-maps-overlay.md#example).
+* Without a map library, create a [`Deck`](https://deck.gl/next/docs/api-reference/core/deck.md) in an effect, and call its `finalize` method in the cleanup.
+
 ### Mapbox and MapLibre
 
 #### `MapboxOverlay` on MapLibre
