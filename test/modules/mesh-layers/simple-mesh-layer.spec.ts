@@ -125,6 +125,7 @@ test('SimpleMeshLayer#uses flat shading for a Geometry without normals', () => {
   const positions = {size: 3, value: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])};
   const mesh = new Geometry({topology: 'triangle-list', attributes: {positions}});
   const testCases = ['first', 'second'].map(id => ({
+    title: id,
     props: {id, data: [{position: [0, 0, 0]}], mesh, _instanced: false},
     onAfterUpdate: ({layer}) => {
       const {simpleMesh} = layer.state.model.shaderInputs.getUniformValues();
