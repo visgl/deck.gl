@@ -491,6 +491,8 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
     return clipPosition;
   }
   let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - direction * shift, 1.0));
-  return vec4<f32>(clipPosition.xy, shiftedClip.z / shiftedClip.w * clipPosition.w, clipPosition.w);
+  let shiftedDepth = shiftedClip.z / shiftedClip.w * clipPosition.w;
+  // Stop at the near plane, which would otherwise clip a billboard far above the globe
+  return vec4<f32>(clipPosition.xy, min(clipPosition.z, max(shiftedDepth, 0.0)), clipPosition.w);
 }
 `;

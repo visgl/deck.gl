@@ -477,7 +477,9 @@ vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
     return clipPosition;
   }
   vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - direction * shift, 1.0));
-  clipPosition.z = shiftedClip.z / shiftedClip.w * clipPosition.w;
+  float shiftedDepth = shiftedClip.z / shiftedClip.w * clipPosition.w;
+  // Stop at the near plane, which would otherwise clip a billboard far above the globe
+  clipPosition.z = min(clipPosition.z, max(shiftedDepth, -clipPosition.w));
   return clipPosition;
 }
 `;
