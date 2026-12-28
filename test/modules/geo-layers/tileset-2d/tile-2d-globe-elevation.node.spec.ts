@@ -31,3 +31,19 @@ test.each([
   const tiles = getOSMTileIndices(viewport, 19, zRange as [number, number]);
   expect(tiles.filter(tile => isTileAt(tile, center))).toHaveLength(1);
 });
+
+test('GlobeViewport selects the tile of content that is visible above the horizon', () => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 0,
+    latitude: 4,
+    zoom: 7,
+    pitch: 60
+  });
+  const position = [0.01, 16.7, 10000];
+  const [x, y] = viewport.project(position);
+  expect(x > 0 && x < 800 && y > 0 && y < 600).toBe(true);
+  const tiles = getOSMTileIndices(viewport, 7, [10000, 10000]);
+  expect(tiles.filter(tile => isTileAt(tile, position))).toHaveLength(1);
+});

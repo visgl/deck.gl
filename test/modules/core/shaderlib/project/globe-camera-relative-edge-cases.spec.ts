@@ -88,8 +88,19 @@ test('camera-relative GlobeView: an elevated billboard at high zoom is visible',
   });
 });
 
-test('GlobeView: the normal of a geographic point cloud points away from the globe', async () => {
-  for (const view of [CAMERA_RELATIVE_VIEW, new AbsoluteGlobeView()]) {
+test.each([
+  {name: 'geographic', position: [0, 0, 0], normal: [0, 0, 1], coordinateSystem: 'lnglat' as const},
+  {
+    name: 'globe-centered',
+    position: [0, -6370972, 0],
+    normal: [0, -1, 0],
+    coordinateSystem: 'cartesian' as const
+  }
+])('GlobeView: a $name point cloud keeps its outward normal', async props => {
+  // The camera-relative view supports only geographic positions
+  const views = [new AbsoluteGlobeView()];
+  if (props.coordinateSystem === 'lnglat') views.push(CAMERA_RELATIVE_VIEW);
+  for (const view of views) {
     await withDeck(view, async (deck, read) => {
       // Light from the camera to the surface at longitude 0 and latitude 0
       const light = new DirectionalLight({
@@ -103,9 +114,10 @@ test('GlobeView: the normal of a geographic point cloud points away from the glo
         layers: [
           new PointCloudLayer({
             id: 'points',
-            data: [[0, 0, 0]],
+            data: [props.position],
+            coordinateSystem: props.coordinateSystem,
             getPosition: d => d,
-            getNormal: [0, 0, 1],
+            getNormal: props.normal as Vec3,
             getColor: [255, 255, 255],
             pointSize: 20,
             material: {ambient: 0, diffuse: 1, shininess: 1, specularColor: [0, 0, 0]}

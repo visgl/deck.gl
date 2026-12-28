@@ -35,13 +35,20 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   geometry.worldPosition = attributes.instancePositions;
 
+  // Globe-centered normals are already in common space: project them before the position is set
+  let isGeocentric = project.coordinateFrame == COORDINATE_SYSTEM_GEOCENTRIC;
+  if (isGeocentric) {
+    geometry.normal = project_normal(attributes.instanceNormals);
+  }
   let centerResult = project_position_to_clipspace_and_commonspace(
     attributes.instancePositions,
     attributes.instancePositions64Low,
     vec3<f32>(0.0)
   );
   geometry.position = centerResult.commonPosition;
-  geometry.normal = project_normal(attributes.instanceNormals);
+  if (!isGeocentric) {
+    geometry.normal = project_normal(attributes.instanceNormals);
+  }
 
   // Position on the enclosing triangle. Its edges are tangent to the unit circle.
   varyings.unitPosition = attributes.positions.xy;

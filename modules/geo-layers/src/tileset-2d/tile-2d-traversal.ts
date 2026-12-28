@@ -216,8 +216,8 @@ class OSMNode {
   }
 
   /**
-   * Returns true if a globe at the lowest elevation hides the tile at its highest elevation.
-   * The camera can be below the highest elevation.
+   * Returns true if the globe hides the tile at its highest elevation. The camera can be below
+   * the highest elevation. Content above sea level does not make the globe larger.
    */
   beyondHorizon(
     cameraPosition: number[],
@@ -240,7 +240,7 @@ class OSMNode {
     const closestLng = Math.max(west, Math.min(wrappedCamLng, east));
     const closestLat = Math.max(south, Math.min(camLat, north));
 
-    const radius = Math.hypot(...project([closestLng, closestLat, minElevation]));
+    const radius = Math.hypot(...project([closestLng, closestLat, Math.min(minElevation, 0)]));
     if (cMag <= radius) {
       return false;
     }
