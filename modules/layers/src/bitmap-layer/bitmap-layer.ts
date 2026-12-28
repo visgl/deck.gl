@@ -281,6 +281,8 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
       leavingMesh ||
       // Bounds compare by value: projected meshes are costly, and callers often pass new arrays.
       !deepEqual(props.bounds, oldProps.bounds, -1) ||
+      // In a transition, `oldProps` already has the final bounds.
+      this.isUniformTransitionValue('bounds') ||
       changeFlags.projectionChanged ||
       this.state.subdivisionStep !== subdivisionStep ||
       props._projectionTolerance !== oldProps._projectionTolerance ||
