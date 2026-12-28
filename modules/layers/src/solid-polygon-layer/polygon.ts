@@ -420,12 +420,20 @@ export function getSurfaceIndices(
           p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])
       );
     }
-    // In the source plane, all triangles have the same winding. A thin triangle along a chord can
-    // fold inward on the globe: keep its winding, so that it is culled and does not cover a hole.
-    /** Orientation of the whole cell, which selects one winding for all its triangles. */
-    const total = orientations.reduce((sum, orientation) => sum + orientation, 0);
+    if (useSourcePlane) {
+      // In the source plane, all triangles have the same winding. A thin triangle along a chord can
+      // fold inward on the globe. Remove it: it would cover a hole, or be visible from the other
+      // side of the globe.
+      /** Orientation of the whole cell, which selects one winding for all its triangles. */
+      const total = orientations.reduce((sum, orientation) => sum + orientation, 0);
+      return indices.flatMap((_, i) => {
+        if (i % 3 || orientations[i / 3] * total < 0) return [];
+        const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+        return total < 0 ? [a, c, b] : [a, b, c];
+      });
+    }
     for (let i = 0; i < indices.length; i += 3) {
-      if ((useSourcePlane ? total : orientations[i / 3]) < 0) {
+      if (orientations[i / 3] < 0) {
         [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
       }
     }

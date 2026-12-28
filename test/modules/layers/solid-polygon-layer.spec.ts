@@ -8,7 +8,7 @@ import {LayerManager, MapView, GlobeViewport} from '@deck.gl/core';
 import {GeoJsonLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {device} from '@deck.gl/test-utils/vitest';
-import {Matrix4} from '@math.gl/core/matrix';
+import {Matrix4, vec3} from '@math.gl/core/matrix';
 import {geoJSONData} from './data/fixtures';
 import PolygonTesselator from '@deck.gl/layers/solid-polygon-layer/polygon-tesselator';
 
@@ -305,11 +305,17 @@ test.each([
       const [a, b, c] = Array.from(indices.slice(i, i + 3), (index: number) =>
         positions.slice(index * 3, index * 3 + 3)
       );
+      // An inward triangle would be visible through the globe, from the opposite side.
+      const [p, q, r] = [a, b, c].map(position => viewport.projectPosition(Array.from(position)));
+      const volume = vec3.dot(p, vec3.cross([], q, r));
+      expect(volume, 'the triangle faces away from the center').toBeGreaterThanOrEqual(0);
       const signedArea = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
       expect(signedArea, 'the triangles have the same winding').toBeGreaterThanOrEqual(0);
       covered += signedArea;
     }
-    expect(covered).toBeCloseTo(area, 6);
+    // Thin triangles that fold inward on the globe are removed. The smallest hole has an area of 1.
+    expect(covered).toBeLessThan(area + 1e-6);
+    expect(covered).toBeGreaterThan(area - 0.5);
   } finally {
     manager.finalize();
   }
