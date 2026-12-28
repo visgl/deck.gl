@@ -18,6 +18,11 @@ export const TILE_SIZE = 512;
 /** GLOBE_RADIUS / EARTH_RADIUS in the project shader module */
 const GLOBE_METERS_TO_COMMON = 256 / 6370972;
 
+/** Samples per edge of lng/lat bounds in a custom projection */
+const BOUNDS_EDGE_SEGMENTS = 64;
+/** Rows and columns of samples inside lng/lat bounds in a custom projection */
+const BOUNDS_GRID_SEGMENTS = 16;
+
 /** Bounds in CARTESIAN coordinates */
 export type Bounds = [minX: number, minY: number, maxX: number, maxY: number];
 
@@ -38,7 +43,8 @@ export function lngLatToMercatorCommon(lngLat: number[]): [number, number] {
 
 /**
  * Projects lng/lat bounds `[[west, south], [east, north]]` to flat common bounds. In a custom
- * projection the edges are curves in common space: the result covers the four corners.
+ * projection the edges are curves in common space, and a point inside can be the farthest one:
+ * the result covers points along each edge and inside. It ignores points that the CRS cannot show.
  */
 export function lngLatBoundsToFlatCommon(viewport: Viewport, bounds: number[][]): Bounds {
   if (!isCustomProjectionViewport(viewport)) {
@@ -47,12 +53,30 @@ export function lngLatBoundsToFlatCommon(viewport: Viewport, bounds: number[][])
     return [bottomLeft[0], bottomLeft[1], topRight[0], topRight[1]];
   }
   const [[west, south], [east, north]] = bounds;
-  const corners = [
-    [west, south],
-    [east, south],
-    [east, north],
-    [west, north]
-  ].map(corner => viewport.projectPosition(corner));
+  const points: number[][] = [];
+  for (let i = 0; i <= BOUNDS_EDGE_SEGMENTS; i++) {
+    const t = i / BOUNDS_EDGE_SEGMENTS;
+    const longitude = west + (east - west) * t;
+    const latitude = south + (north - south) * t;
+    points.push([longitude, south], [longitude, north], [west, latitude], [east, latitude]);
+  }
+  for (let i = 1; i < BOUNDS_GRID_SEGMENTS; i++) {
+    for (let j = 1; j < BOUNDS_GRID_SEGMENTS; j++) {
+      points.push([
+        west + ((east - west) * i) / BOUNDS_GRID_SEGMENTS,
+        south + ((north - south) * j) / BOUNDS_GRID_SEGMENTS
+      ]);
+    }
+  }
+  const corners: number[][] = [];
+  for (const point of points) {
+    try {
+      const corner = viewport.projectPosition(point);
+      if (Number.isFinite(corner[0]) && Number.isFinite(corner[1])) corners.push(corner);
+    } catch {
+      // The CRS cannot show this point, for example a point on the other side of the Earth
+    }
+  }
   const xs = corners.map(corner => corner[0]);
   const ys = corners.map(corner => corner[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -364,7 +388,9 @@ export function makeViewport(opts: {
       crs: viewport.crs,
       resolution: viewport.resolution,
       center: [centerWorld[0], centerWorld[1], 0],
-      zoom
+      zoom,
+      // Layers sample the texture at their XY position, at each height
+      orthographic: true
     });
   }
 
@@ -439,9 +465,37 @@ export function getViewportBounds(viewport: Viewport, zRange?: [number, number])
 }
 
 /**
+ * Common XY of a screen pixel at a height. Do not go through lng/lat: outside the first world
+ * copy the longitude is normalized, and the point moves to the other side of the map.
+ */
+function unprojectPixelToCommon(
+  viewport: Viewport,
+  [x, y]: number[],
+  targetZ: number
+): [number, number] {
+  const matrix = viewport.pixelUnprojectionMatrix;
+  const near = vec4.transformMat4([], [x, y, 0, 1], matrix);
+  const far = vec4.transformMat4([], [x, y, 1, 1], matrix);
+  const z0 = near[2] / near[3];
+  const z1 = far[2] / far[3];
+  // The height is in meters, and a CRS can have another vertical unit
+  const targetHeight = targetZ / (viewport.crs?.zUnit.metersPerUnit || 1);
+  const z = targetHeight * viewport.distanceScales.unitsPerWorldUnit[2];
+  const t = z0 === z1 ? 0 : (z - z0) / (z1 - z0);
+  // All rays of an orthographic camera are parallel, and none of them meets the camera
+  const isPerspective = Math.abs(near[3] - far[3]) > 1e-9 * Math.abs(near[3]);
+  if (isPerspective && t < 0) {
+    // The pixel is above the horizon: its ray meets the plane behind the camera
+    return [Infinity, Infinity];
+  }
+  const lerp = (axis: number) => (near[axis] / near[3]) * (1 - t) + (far[axis] / far[3]) * t;
+  return [lerp(0), lerp(1)];
+}
+
+/**
  * Common bounds of the screen corners of a custom projection viewport. A WGS84 bounding box
  * of the screen is not a rectangle in the target CRS, so project each corner separately.
- * Corners outside the CRS domain give infinite bounds: then the layer bounds are used.
+ * Corners above the horizon give infinite bounds: then the layer bounds are used.
  */
 function getCustomProjectionViewportBounds(viewport: Viewport, zRange?: [number, number]): Bounds {
   const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -453,7 +507,7 @@ function getCustomProjectionViewportBounds(viewport: Viewport, zRange?: [number,
       [0, viewport.height],
       [viewport.width, viewport.height]
     ]) {
-      const [x, y] = viewport.projectPosition(viewport.unproject(pixel, {targetZ}));
+      const [x, y] = unprojectPixelToCommon(viewport, pixel, targetZ);
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
         return [-Infinity, -Infinity, Infinity, Infinity];
       }

@@ -13,6 +13,11 @@ import {
   MaskExtension,
   _TerrainExtension as TerrainExtension
 } from '@deck.gl/extensions';
+import {
+  getViewportBounds,
+  lngLatBoundsToFlatCommon,
+  makeViewport as makeOffscreenViewport
+} from '@deck.gl/extensions/utils/projection-utils';
 import {Buffer, luma, Texture} from '@luma.gl/core';
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 import {webgpuAdapter, type WebGPUDevice} from '@luma.gl/core/webgpu';
@@ -246,12 +251,111 @@ function polygonLayer(id: string, box: [number, number, number, number], props =
   });
 }
 
+// The screen is as wide as the world: its right corners are outside the first world copy.
+const WORLD_SCENE: Scene = {
+  name: 'a world map away from its center',
+  crs: 'EPSG:3857',
+  viewState: {center: [20, 0, 0], zoom: -1},
+  polygon: [0, -20, 40, 20],
+  background: [-60, -60, 100, 60]
+};
+
+test('lngLatBoundsToFlatCommon of a custom projection covers the visible points of a tile', async () => {
+  // One side of the Earth: the tile edges are not visible or are near the center line.
+  const crs = '+proj=ortho +lat_0=0 +lon_0=0 +datum=WGS84 +units=m +no_defs';
+  const view = new CustomProjectionView({crs});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: SIZE,
+    height: SIZE,
+    viewState: {center: [0, 0, 0], zoom: 0}
+  })!;
+  const [west, , east] = lngLatBoundsToFlatCommon(viewport, [
+    [-180, -85],
+    [180, 85]
+  ]);
+  expect(west).toBeLessThanOrEqual(viewport.projectPosition([-85, 0])[0]);
+  expect(east).toBeGreaterThanOrEqual(viewport.projectPosition([85, 0])[0]);
+});
+
+test('lngLatBoundsToFlatCommon ignores points that the custom projection cannot show', async () => {
+  const crs = '+proj=ortho +lat_0=45 +lon_0=0 +datum=WGS84 +units=m +no_defs';
+  const view = new CustomProjectionView({crs});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: SIZE,
+    height: SIZE,
+    viewState: {center: [0, 45, 0], zoom: 0}
+  })!;
+  const bounds = lngLatBoundsToFlatCommon(viewport, [
+    [-180, -85],
+    [180, 85]
+  ]);
+  const center = viewport.projectPosition([0, 45]);
+  expect(bounds.every(Number.isFinite)).toBe(true);
+  expect(bounds[0]).toBeLessThan(center[0]);
+  expect(bounds[2]).toBeGreaterThan(center[0]);
+});
+
+test('the offscreen viewport of a custom projection draws each height at the same position', async () => {
+  const view = new CustomProjectionView({crs: 'EPSG:3857'});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: SIZE,
+    height: SIZE,
+    viewState: {center: [0, 0, 0], zoom: 10}
+  })!;
+  const bounds = getViewportBounds(viewport);
+  const offscreen = makeOffscreenViewport({bounds, viewport, width: SIZE, height: SIZE})!;
+  const position = viewport.unproject([32, 32]);
+  const ground = offscreen.project([position[0], position[1], 0]);
+  const high = offscreen.project([position[0], position[1], 5000]);
+  expect(ground[0]).toBeCloseTo(32, 3);
+  expect(high[0]).toBeCloseTo(ground[0], 3);
+  expect(high[1]).toBeCloseTo(ground[1], 3);
+});
+
+test('getViewportBounds of a custom projection is infinite when the screen shows the horizon', async () => {
+  const view = new CustomProjectionView({crs: 'EPSG:3857'});
+  await view.initialize();
+  const makeViewport = (pitch: number) =>
+    view.makeViewport({
+      width: SIZE,
+      height: SIZE,
+      viewState: {center: [0, 0, 0], zoom: 6, pitch}
+    })!;
+  const [west, south, east, north] = getViewportBounds(makeViewport(0));
+  expect([west, south, east, north].map(value => Math.round(value * 100) / 100)).toEqual([
+    -2, -2, 2, 2
+  ]);
+  expect(getViewportBounds(makeViewport(85))).toEqual([-Infinity, -Infinity, Infinity, Infinity]);
+});
+
+test('getViewportBounds of a tilted orthographic custom projection has the screen corners', async () => {
+  const view = new CustomProjectionView({crs: 'EPSG:3857', orthographic: true});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: SIZE,
+    height: SIZE,
+    viewState: {center: [0, 0, 0], zoom: 14, pitch: 45}
+  })!;
+  const corners = [
+    [0, 0],
+    [SIZE, SIZE]
+  ].map(pixel => viewport.projectPosition(viewport.unproject(pixel, {targetZ: 0})));
+  const [west, south, east, north] = getViewportBounds(viewport);
+  expect(west).toBeCloseTo(corners[0][0], 6);
+  expect(north).toBeCloseTo(corners[0][1], 6);
+  expect(east).toBeCloseTo(corners[1][0], 6);
+  expect(south).toBeCloseTo(corners[1][1], 6);
+});
+
 describe.each(['webgl', 'webgpu'] as const)('CustomProjectionView effects %s', type => {
   beforeEach(async context => {
     if (type === 'webgpu' && !(await getWebGPUTestDevice())) context.skip();
   });
 
-  test.each(SCENES)(
+  test.each([...SCENES, WORLD_SCENE])(
     'MaskExtension matches the mask polygon in $name',
     async scene => {
       for (const maskInverted of [false, true]) {
@@ -268,7 +372,9 @@ describe.each(['webgl', 'webgpu'] as const)('CustomProjectionView effects %s', t
           inside: maskInverted ? BLACK : WHITE,
           outside: maskInverted ? WHITE : BLACK
         });
-        expect(result.checked, 'checked pixels').toBeGreaterThan(SIZE * SIZE * 0.5);
+        expect(result.checked, 'checked pixels').toBeGreaterThan(
+          scene === WORLD_SCENE ? 5000 : SIZE * SIZE * 0.5
+        );
         expect(
           result.wrong,
           `${scene.name} inverted=${maskInverted}: ${result.wrong} of ${result.checked} wrong, first ${result.firstWrong}`
