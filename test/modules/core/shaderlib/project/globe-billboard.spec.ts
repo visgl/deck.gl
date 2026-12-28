@@ -16,6 +16,13 @@ const ANCHOR_LONGITUDES = [5, 10, 20, 30, 45];
 
 const VIEW_STATE = {width: 400, height: 400, longitude: 0, latitude: 0};
 
+/** Anchors far above the globe. The highest ones are just behind the near plane. */
+const HIGH_ANCHORS = [
+  {pitch: 0, lngLat: [0.3, 0], altitudes: [0, 300000, 450000, 480000, 484000, 485000]},
+  {pitch: 0, lngLat: [0.6, 0], altitudes: [0, 300000, 450000, 480000, 484000, 485000]},
+  {pitch: 60, lngLat: [0, -3.3], altitudes: [0, 100000, 200000, 250000, 252500, 255000, 260000]}
+];
+
 /** Depth of an anchor, of its billboard, and of the anchor direction at the distance of `nearest`. */
 async function getDepths(
   targetDevice: Device,
@@ -95,25 +102,30 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     }
   });
 
-  test(`project_globe_billboard_clipspace stays behind the near plane: ${backend}`, async ({
+  test(`project_globe_billboard_clipspace keeps the order of heights up to the near plane: ${backend}`, async ({
     skip
   }) => {
     const targetDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
     if (!targetDevice || targetDevice.type !== backend) return skip();
 
     const nearDepth = backend === 'webgpu' ? 0 : -1;
-    const viewport = new GlobeViewport({...VIEW_STATE, zoom: 6});
-    // High above the globe, just behind the near plane, at two distances from the middle
-    for (const longitude of [0.3, 0.6]) {
-      const [anchorDepth, billboardDepth] = await getDepths(
-        targetDevice,
-        viewport,
-        viewport.projectPosition([longitude, 0, 485000]),
-        viewport.projectPosition([0, 0, 0])
-      );
-      expect(anchorDepth, `longitude ${longitude}`).toBeGreaterThan(nearDepth);
-      expect(billboardDepth, `longitude ${longitude}`).toBeGreaterThanOrEqual(nearDepth);
-      expect(billboardDepth, `longitude ${longitude}`).toBeLessThanOrEqual(anchorDepth);
+    for (const {pitch, lngLat, altitudes} of HIGH_ANCHORS) {
+      const viewport = new GlobeViewport({...VIEW_STATE, zoom: 6, pitch});
+      let previousDepth = Infinity;
+      for (const altitude of altitudes) {
+        const label = `pitch ${pitch}, ${altitude} m`;
+        const [anchorDepth, billboardDepth] = await getDepths(
+          targetDevice,
+          viewport,
+          viewport.projectPosition([...lngLat, altitude]),
+          viewport.projectPosition([0, 0, 0])
+        );
+        expect(anchorDepth, label).toBeGreaterThan(nearDepth);
+        expect(billboardDepth, label).toBeGreaterThan(nearDepth);
+        expect(billboardDepth, label).toBeLessThanOrEqual(anchorDepth);
+        expect(billboardDepth, label).toBeLessThan(previousDepth);
+        previousDepth = billboardDepth;
+      }
     }
   });
 }

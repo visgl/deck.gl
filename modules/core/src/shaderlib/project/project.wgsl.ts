@@ -491,8 +491,12 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
     return clipPosition;
   }
   let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - direction * shift, 1.0));
-  let shiftedDepth = shiftedClip.z / shiftedClip.w * clipPosition.w;
-  // Stop at the near plane, which would otherwise clip a billboard far above the globe
-  return vec4<f32>(clipPosition.xy, min(clipPosition.z, max(shiftedDepth, 0.0)), clipPosition.w);
+  // Go at most half the way to the near plane. It would otherwise clip a billboard far above the
+  // globe, and sprites at different altitudes keep their order. Clip space is linear along the ray
+  let nearGap = clipPosition.z;
+  let shiftedGap = shiftedClip.z;
+  let fraction = clamp(0.5 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  let limitedClip = mix(clipPosition.zw, shiftedClip.zw, fraction);
+  return vec4<f32>(clipPosition.xy, limitedClip.x / limitedClip.y * clipPosition.w, clipPosition.w);
 }
 `;

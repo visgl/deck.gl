@@ -442,8 +442,8 @@ float project_globe_ray_distance_(vec3 eye, vec3 direction, float fallback) {
 // Clip-space position for a billboard anchored at commonPosition. Under GLOBE the billboard is
 // moved toward the camera by the amount the globe surface rises within its footprint, so the
 // curve of the globe does not clip a sprite whose anchor is visible. The shift is the same at
-// every altitude for a given anchor direction, so sprites keep their order against each other,
-// and it is zero where the surface faces the camera. It is not zero where the surface is
+// every altitude for a given anchor direction, except near the near plane, so sprites keep their
+// order against each other. It is zero where the surface faces the camera. It is not zero where the surface is
 // foreshortened: it grows with the grazing angle, about 1.8 km at zoom 12 with pitch 60, so other
 // 3D geometry that is in front of the anchor by less than the shift no longer hides the sprite.
 // Pair with project_globe_is_occluded, which hides the sprite once the anchor itself is behind
@@ -477,9 +477,13 @@ vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
     return clipPosition;
   }
   vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - direction * shift, 1.0));
-  float shiftedDepth = shiftedClip.z / shiftedClip.w * clipPosition.w;
-  // Stop at the near plane, which would otherwise clip a billboard far above the globe
-  clipPosition.z = min(clipPosition.z, max(shiftedDepth, -clipPosition.w));
+  // Go at most half the way to the near plane. It would otherwise clip a billboard far above the
+  // globe, and sprites at different altitudes keep their order. Clip space is linear along the ray
+  float nearGap = clipPosition.z + clipPosition.w;
+  float shiftedGap = shiftedClip.z + shiftedClip.w;
+  float fraction = clamp(0.5 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  shiftedClip = mix(clipPosition, shiftedClip, fraction);
+  clipPosition.z = shiftedClip.z / shiftedClip.w * clipPosition.w;
   return clipPosition;
 }
 `;
