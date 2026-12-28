@@ -48,6 +48,11 @@ struct Varyings {
   DECKGL_FILTER_COLOR(&color, fragmentGeometry);
   let cell = vec2u(varyings.binId - aggregation.binRange.xz);
   let index = cell.y * aggregation.counts.z + cell.x;
+  // A discard in the filter makes this a helper invocation: its atomics have no effect. On Metal,
+  // they return 0 and the exchange in reduce() never succeeds. A live fragment gets 1 or more here.
+  let bin = index * ${names.length}u;
+  atomicAdd(&bins[bin].count, 1u);
+  if (atomicSub(&bins[bin].count, 1u) == 0u) {return vec4f(0.0);}
   ${names.map((_, i) => `reduce(index * ${names.length}u + ${i}u, ${i}u, color[${i}]);`).join('\n')}
   return vec4f(0.0);
 }`;

@@ -474,6 +474,50 @@ test('Brushing recomputes Grid bins on pointer changes without a layer update', 
   }
 });
 
+// The reduction must also end in the fragments that the filter discards. Atomics have no effect
+// there. If it does not end, a real GPU hangs and the device is lost. A software GPU does not hang.
+test('A filter keeps the exact sum of many points in a few bins', async ({skip}) => {
+  const device = await getWebGPUTestDevice();
+  if (!device) return skip();
+  const pointCount = 20000;
+  await testLayerAsync({
+    Layer: GridLayer,
+    device,
+    viewport: new OrthographicView().makeViewport({
+      width: 200,
+      height: 200,
+      viewState: {target: [0, 0, 0], zoom: 0}
+    }),
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          data: Array.from({length: pointCount}, (_, i) => i),
+          getPosition: i => [(i % 4) * 10 + 2, 2],
+          getColorWeight: 1,
+          cellSize: 10,
+          extensions: [new DataFilterExtension({filterSize: 1})],
+          getFilterValue: i => (i % 8 < 4 ? 1 : 0),
+          filterRange: [1, 1]
+        },
+        async onAfterUpdate({layer}) {
+          const {aggregator} = layer.state;
+          await vi.waitFor(() => expect(aggregator.getResultValues(0)).not.toBeNull(), {
+            timeout: 10000
+          });
+          const bins = Array.from({length: aggregator.binCount}, (_, i) =>
+            aggregator.getBin(i)
+          ).filter(Boolean);
+          expect(bins.map(bin => bin.count)).toEqual(Array(4).fill(pointCount / 8));
+          expect(aggregator.getResultDomain(0)).toEqual([pointCount / 8, pointCount / 8]);
+        }
+      }
+    ]
+  });
+});
+
 test('Grid geometry clipping uses the aggregation coordinate frame', async ({skip}) => {
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
