@@ -3,7 +3,7 @@
 
 The `ClipExtension` adds support for clipping rendered layers by rectangular bounds.
 
-On WebGPU, clipping is currently supported on `ScatterplotLayer`, `PathLayer`, and `SolidPolygonLayer`. Other layer types continue to require WebGL.
+Clipping works with rendering primitives in `@deck.gl/layers` and `@deck.gl/mesh-layers`. Composite layers inherit support from their sublayers. Both clipping modes compose with `BrushingExtension`. Custom layers must expose the [extension shader hooks](../../developer-guide/custom-layers/layer-extensions.md#webgpu-shader-plugins).
 
 ```js
 import {GeoJsonLayer} from '@deck.gl/layers';
@@ -36,10 +36,10 @@ new ClipExtension();
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -61,6 +61,22 @@ When added to a layer via the `extensions` prop, the `ClipExtension` adds the fo
 Rectangular bounds to be used for clipping the rendered region.
 
 Supported format: `[left, bottom, right, top]`
+
+To clip a region that crosses the antimeridian, set `left` more than 180° greater than `right`.
+For example, use `[170, -20, -170, 20]`.
+deck.gl changes the order of other reversed edges.
+Use two layers if the region is 180° wide or wider.
+Outside a `CustomProjectionView`, also use two layers if `clipByInstance` is `true`.
+
+In a [CustomProjectionView](../core/custom-projection-view.md), specify the bounds in the source coordinates of the layer.
+The layer clips to the projected outline of the bounds.
+The projection can rotate the outline and curve its edges.
+The outline has a maximum of 64 vertices.
+On a strongly curved edge, the outlines of adjacent tiles can differ by more than half a pixel.
+
+If the CRS wraps at the antimeridian, use two layers to clip a region that crosses it.
+For example, use `[170, -20, 180, 20]` for one layer and `[-180, -20, -170, 20]` for the other layer.
+If one layer spans the seam, deck.gl warns once and skips clipping for that layer. This applies to both wrapped bounds such as `[170, -20, -170, 20]` and continuous bounds such as `[170, -20, 190, 20]`.
 
 #### `clipByInstance` (boolean, optional) {#clipbyinstance}
 

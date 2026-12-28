@@ -30,7 +30,7 @@ out vec4 vColor;
 void main(void) {
   geometry.worldPosition = instancePositions;
   geometry.uv = texCoords;
-  geometry.pickingColor = picking_getPickingColorFromInstanceID();
+  geometry.pickingColor = picking_getPickingColorFromIndex(uint(gl_InstanceID) + simpleMesh.rowIndexOffset);
 
   vTexCoord = texCoords;
   cameraPosition = project.cameraPosition;
@@ -42,11 +42,21 @@ void main(void) {
   if (simpleMesh.composeModelMatrix) {
     DECKGL_FILTER_SIZE(pos, geometry);
     // using instancePositions as world coordinates
-    // when using globe mode, this branch does not re-orient the model to align with the surface of the earth
+    // when using globe mode, this branch does not re-orient the model to align with the surface of the earth,
+    // except meter offsets, which project_position and project_normal turn to the coordinate origin's frame
     // call project_normal before setting position to avoid rotation
-    normals_commonspace = project_normal(instanceModelMatrix * normals);
+    normals_commonspace = project_normal(normalTransform_direction(instanceModelMatrix, normals));
     geometry.worldPosition += pos;
-    gl_Position = project_position_to_clipspace(pos + instancePositions, instancePositions64Low, vec3(0.0), position_commonspace);
+    // Identity projection subtracts the viewport origin from the high part first.
+    // Keep small mesh offsets separate from large Cartesian anchors until then.
+    vec3 high = instancePositions + pos;
+    vec3 low = instancePositions64Low;
+    if (project.projectionMode == PROJECTION_MODE_IDENTITY) {
+      bvec3 local = greaterThan(abs(instancePositions), abs(pos));
+      high = mix(high, instancePositions, local);
+      low = mix(low, instancePositions64Low + pos, local);
+    }
+    gl_Position = project_position_to_clipspace(high, low, vec3(0.0), position_commonspace);
     geometry.position = position_commonspace;
   }
   else {
@@ -54,7 +64,7 @@ void main(void) {
     DECKGL_FILTER_SIZE(pos, geometry);
     gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, pos, position_commonspace);
     geometry.position = position_commonspace;
-    normals_commonspace = project_normal(instanceModelMatrix * normals);
+    normals_commonspace = project_normal(normalTransform_direction(instanceModelMatrix, normals));
   }
 
   geometry.normal = normals_commonspace;

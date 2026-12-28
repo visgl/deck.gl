@@ -47,6 +47,10 @@ Open http://localhost:8080 in your browser.
 
 ## Testing Resize and DPR Changes
 
+Most resize cases are automated: run `yarn test-canvas-sizing` from the repository root. See
+[test/modules/canvas-sizing](../../test/modules/canvas-sizing/README.md) for what it covers. The
+checks below are the ones it cannot automate.
+
 1. **Window Resize Test**: Resize your browser window and verify that:
    - Layers redraw correctly
    - Canvas dimensions update
@@ -124,7 +128,7 @@ To add a new basemap example:
 
 This browser extracts the core layer configurations from the get-started examples into reusable functions:
 
-- Layer configs in `src/layers.ts` match those in `examples/get-started/*/app.js`
+- Layer configs in `src/layers.ts` match those in `examples/get-started/pure-js/*/app.ts`
 - Constants in `src/constants.ts` are shared across all examples
 - Example configurations in `src/examples/index.ts` use the same initial view states
 

@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import {getLayerUniforms, testLayer} from '@deck.gl/test-utils/vitest';
 import {MVTLayer} from '@deck.gl/geo-layers';
 import {ClipExtension} from '@deck.gl/extensions';
 import {transform} from '@deck.gl/geo-layers/mvt-layer/coordinate-transform';
 import findIndexBinary from '@deck.gl/geo-layers/mvt-layer/find-index-binary';
 import {GeoJsonLayer} from '@deck.gl/layers';
-import {geojsonToBinary} from '@loaders.gl/gis';
-import {MVTLoader} from '@loaders.gl/mvt';
+import {load} from '@loaders.gl/core';
+import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
+import {MLTLoader} from '@loaders.gl/tiles/mlt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {WebMercatorViewport, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {WebMercatorViewport, GlobeViewport, log} from '@deck.gl/core';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 
 import {testPickingLayer} from '../layers/test-picking-layer';
@@ -58,7 +60,9 @@ const geoJSONDataWGS84 = [
   }
 ];
 
-const geoJSONBinaryData = geojsonToBinary(JSON.parse(JSON.stringify(geoJSONData)));
+const geoJSONBinaryData = convertGeojsonToBinaryFeatureCollection(
+  JSON.parse(JSON.stringify(geoJSONData))
+);
 
 const TRANSFORM_COORDS_DATA = [
   {
@@ -436,8 +440,10 @@ test('MVTLayer#TileJSON', async () => {
     if (layer.isLoaded) {
       expect(subLayers.length, 'Rendered sublayers').toBe(2);
       expect(layer.state.data.length, 'Data is loaded').toBe(3);
-      expect(layer.state.tileset.minZoom, 'Min zoom layer is correct').toBe(tileJSON.minZoom);
-      expect(layer.state.tileset.minZoom, 'Max zoom layer is correct').toBe(tileJSON.maxZoom);
+      if (!Array.isArray(layer.props.data)) {
+        expect(layer.state.tileset.minZoom, 'Min zoom layer is correct').toBe(tileJSON.minzoom);
+        expect(layer.state.tileset.maxZoom, 'Max zoom layer is correct').toBe(tileJSON.maxzoom);
+      }
     }
   };
 
@@ -457,16 +463,75 @@ test('MVTLayer#TileJSON', async () => {
       onAfterUpdate
     }
   ];
-  await testLayerAsync({
-    Layer: TestMVTLayer,
-    viewport: testViewport,
-    testCases,
-    onError: err => expect(err).toBeFalsy()
-  });
-
-  // restore fetcch
-  globalThis.fetch = fetch;
+  try {
+    await testLayerAsync({
+      Layer: TestMVTLayer,
+      viewport: testViewport,
+      testCases,
+      onError: err => expect(err).toBeFalsy()
+    });
+  } finally {
+    globalThis.fetch = fetch;
+  }
 });
+
+// MVTWriter and MLTWriter encoded the same point at [0.25, 0.5] in the "place" layer.
+// The data URLs omit the format so loaders.gl must select the loader by MIME type.
+for (const {id, mimeType, bytes} of [
+  {id: 'mvt', mimeType: 'application/x-protobuf', bytes: 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg'},
+  {
+    id: 'mlt',
+    mimeType: 'application/vnd.maplibre-tile',
+    bytes: 'GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA='
+  }
+]) {
+  test.each([true, false])(`MVTLayer#getTileData ${id} binary=%s`, async binary => {
+    const data = `data:application/octet-stream;base64,${bytes}`;
+    const index = {x: 1, y: 2, z: 3};
+    const layer = new MVTLayer({
+      data,
+      binary,
+      ...(id === 'mlt' && {loaders: [MLTLoader]}),
+      loadOptions: {
+        core: {worker: false},
+        [id]: {layerProperty: 'source', coordinates: 'wgs84', shape: 'arrow'}
+      },
+      fetch: (url, {loadOptions}) => {
+        expect(loadOptions.core).toMatchObject({worker: false, mimeType});
+        expect(loadOptions[id]).toEqual({
+          layerProperty: 'source',
+          shape: binary ? 'binary-geometry' : 'geojson-table',
+          coordinates: 'local',
+          tileIndex: index
+        });
+        return load(url, layer.props.loaders, loadOptions);
+      }
+    });
+    layer.state = {...layer.state, data, binary};
+    const result = await layer.getTileData({
+      index,
+      id: '1-2-3',
+      bbox: {west: -135, east: -90, north: 66.51, south: 40.98}
+    });
+    if (binary) {
+      expect(result).toMatchObject({
+        shape: 'binary-feature-collection',
+        points: {
+          positions: {value: new Float32Array([0.25, 0.5])},
+          properties: [{source: 'place'}]
+        }
+      });
+    } else {
+      expect(result).toEqual([
+        {
+          type: 'Feature',
+          geometry: {type: 'Point', coordinates: [0.25, 0.5]},
+          properties: {source: 'place'}
+        }
+      ]);
+    }
+  });
+}
 
 test('MVTLayer#core.worker false disables workers', async () => {
   class TestMVTLayer extends MVTLayer {
@@ -575,6 +640,147 @@ test('MVTLayer#dataInWGS84', async () => {
   });
 });
 
+for (const ViewportType of [WebMercatorViewport, GlobeViewport]) {
+  test(`MVTLayer#tile clipping ${ViewportType.name}`, async () => {
+    // Sub layer data is tile local under every view, so each tile clips to the unit square
+    class TestMVTLayer extends MVTLayer {
+      getTileData() {
+        return geoJSONData;
+      }
+    }
+    TestMVTLayer.layerName = 'TestMVTLayer';
+
+    expect.hasAssertions();
+    await testLayerAsync({
+      Layer: TestMVTLayer,
+      viewport: new ViewportType({
+        width: 400,
+        height: 300,
+        longitude: 0,
+        latitude: 0,
+        zoom: 2
+      }),
+      testCases: [
+        {
+          props: {data: ['https://server.com/{z}/{x}/{y}.mvt'], binary: false},
+          onAfterUpdate: ({layer, subLayers}) => {
+            if (!layer.isLoaded) return;
+            const tileCount = layer.state.tileset.selectedTiles.length;
+            expect(tileCount, 'more than one tile is loaded').toBeGreaterThan(1);
+            expect(subLayers.length, 'one sub layer per tile').toBe(tileCount);
+            for (const subLayer of subLayers) {
+              const clipExtensions = subLayer.props.extensions.filter(
+                extension => extension instanceof ClipExtension
+              );
+              expect(clipExtensions.length, 'exactly one ClipExtension per sub layer').toBe(1);
+              expect(subLayer.props.clipBounds, 'clips to the tile local unit square').toEqual([
+                0, 0, 1, 1
+              ]);
+              expect(subLayer.props.coordinateSystem, 'tile local coordinate system').toBe(
+                'OSMTile512'
+              );
+            }
+          }
+        }
+      ],
+      onError: err => expect(err).toBeFalsy()
+    });
+  });
+}
+
+test('MVTLayer#tile clipping overrides user clip props', async () => {
+  class TestMVTLayer extends MVTLayer {
+    getTileData() {
+      return geoJSONData;
+    }
+  }
+  TestMVTLayer.layerName = 'TestMVTLayer';
+
+  const warnSpy = vi.spyOn(log, 'warn');
+  expect.hasAssertions();
+  await testLayerAsync({
+    Layer: TestMVTLayer,
+    viewport: new WebMercatorViewport({
+      width: 400,
+      height: 300,
+      longitude: 0,
+      latitude: 0,
+      zoom: 0
+    }),
+    testCases: [
+      {
+        props: {
+          data: ['https://server.com/{z}/{x}/{y}.mvt'],
+          binary: false,
+          // A user supplied clip would break the per tile clip, so the layer takes it over
+          clipBounds: [-10, -10, 10, 10],
+          extensions: [new ClipExtension()]
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (!layer.isLoaded) return;
+          for (const subLayer of subLayers) {
+            const clipExtensions = subLayer.props.extensions.filter(
+              extension => extension instanceof ClipExtension
+            );
+            expect(clipExtensions.length, 'does not duplicate the ClipExtension').toBe(1);
+            expect(subLayer.props.clipBounds, 'overrides the user clipBounds').toEqual([
+              0, 0, 1, 1
+            ]);
+          }
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+  expect(
+    warnSpy.mock.calls.some(([message]) => String(message).includes('clipBounds is reserved')),
+    'warns that the user clipBounds is ignored'
+  ).toBe(true);
+  warnSpy.mockRestore();
+});
+
+test('MVTLayer#tile clipping does not warn about the default ClipExtension bounds', async () => {
+  class TestMVTLayer extends MVTLayer {
+    getTileData() {
+      return geoJSONData;
+    }
+  }
+  TestMVTLayer.layerName = 'TestMVTLayer';
+
+  const warnSpy = vi.spyOn(log, 'warn');
+  expect.hasAssertions();
+  await testLayerAsync({
+    Layer: TestMVTLayer,
+    viewport: new WebMercatorViewport({
+      width: 400,
+      height: 300,
+      longitude: 0,
+      latitude: 0,
+      zoom: 0
+    }),
+    testCases: [
+      {
+        // ClipExtension adds its default clipBounds to the props; the caller set none
+        props: {
+          data: ['https://server.com/{z}/{x}/{y}.mvt'],
+          binary: false,
+          extensions: [new ClipExtension()]
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (!layer.isLoaded) return;
+          expect(subLayers.length, 'renders sub layers').toBeGreaterThan(0);
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+  expect(
+    warnSpy.mock.calls.some(([message]) => String(message).includes('clipBounds is reserved')),
+    'does not warn when the caller set no clipBounds'
+  ).toBe(false);
+  warnSpy.mockRestore();
+});
+
 test('MVTLayer#triangulation', async () => {
   const viewport = new WebMercatorViewport({
     longitude: -100,
@@ -681,7 +887,7 @@ for (const tileset of ['mvt-tiles', 'mvt-with-hole']) {
 }
 
 test('findIndexBinary', () => {
-  const testData = geojsonToBinary([
+  const testData = convertGeojsonToBinaryFeatureCollection([
     {
       // For testing id collision
       id: 1,
@@ -759,7 +965,7 @@ test('findIndexBinary', () => {
     }
   ]);
 
-  // @loaders.gl/gis does not populate fields as of 3.0.8
+  // @loaders.gl/core/geoarrow does not populate fields as of 3.0.8
   testData.polygons.fields = [{id: 1}];
   testData.lines.fields = [{id: 2}];
   testData.points.fields = [{id: 1}, {id: 3}, {id: 4}];
@@ -827,4 +1033,41 @@ test('MVTLayer#GeoJsonLayer.defaultProps', () => {
   ];
 
   testLayer({Layer: TestMVTLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('MVTLayer rendered features use the viewport and deduplicate picks on both paths', async () => {
+  const layer = new MVTLayer({id: 'roads', data: '/{z}/{x}/{y}.pbf', uniqueIdProperty: 'roadId'});
+  const first = {id: 1, properties: {roadId: 0}};
+  const duplicate = {id: 2, properties: {roadId: 0}};
+  const unidentified = {properties: {}};
+  const picks = [first, duplicate, unidentified, unidentified].map(object => ({object}));
+  const pickObjects = vi.fn().mockReturnValue(picks);
+  const pickObjectsAsync = vi.fn().mockResolvedValue(picks);
+  const viewport = {x: 5, y: 10, width: 100, height: 80};
+  Object.assign(layer, {context: {deck: {pickObjects, pickObjectsAsync}, viewport}});
+
+  const expected = [first, unidentified, unidentified];
+  await expect(layer.getRenderedFeaturesAsync(4)).resolves.toEqual(expected);
+  expect(pickObjectsAsync).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: 4});
+  expect(pickObjects).not.toHaveBeenCalled();
+  expect(layer.getRenderedFeatures()).toEqual(expected);
+  expect(pickObjects).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: null});
+});
+
+test('MVTLayer distinguishes a missing unique property from an unset uniqueIdProperty', async () => {
+  const first = {id: 1, properties: {}};
+  const second = {id: 1, properties: {name: 'Main'}};
+  const noProperties = {id: 2, properties: null};
+  const picks = [first, second, noProperties, noProperties].map(object => ({object}));
+  const deck = {
+    pickObjects: vi.fn().mockReturnValue(picks),
+    pickObjectsAsync: vi.fn().mockResolvedValue(picks)
+  };
+  for (const uniqueIdProperty of ['', 'roadId']) {
+    const layer = new MVTLayer({data: '/{z}/{x}/{y}.pbf', uniqueIdProperty});
+    Object.assign(layer, {context: {deck, viewport: {x: 0, y: 0, width: 100, height: 80}}});
+    const expected = uniqueIdProperty ? [first, second, noProperties] : [first, noProperties];
+    expect(layer.getRenderedFeatures()).toEqual(expected);
+    await expect(layer.getRenderedFeaturesAsync()).resolves.toEqual(expected);
+  }
 });

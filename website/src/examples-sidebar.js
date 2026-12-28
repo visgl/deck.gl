@@ -12,8 +12,6 @@
 
  Create as many sidebars as you want.
  */
-const v10Sections = require('./examples/v10/examples.json');
-
 const sidebars = {
   examplesSidebar: [
     {
@@ -59,7 +57,17 @@ const sidebars = {
     {
       type: 'category',
       label: 'Views',
-      items: ['multi-view', 'globe-view', 'plot', 'orthographic-view']
+      items: ['multi-view', 'globe-view', 'custom-projection-view', 'plot', 'orthographic-view']
+    },
+    {
+      type: 'category',
+      label: 'Data',
+      items: ['wind']
+    },
+    {
+      type: 'category',
+      label: 'Data',
+      items: ['sql-earthquakes']
     },
     {
       type: 'category',
@@ -88,12 +96,7 @@ const sidebars = {
           href: `/pydeck`
         }
       ]
-    },
-    ...v10Sections.map(({label, examples}) => ({
-      type: 'category',
-      label,
-      items: examples.map(({id}) => `v10/${id}`)
-    }))
+    }
   ]
 };
 

@@ -13,17 +13,19 @@ import {
 } from '@deck.gl/core';
 import {GeoJsonLayer, GeoJsonLayerProps} from '@deck.gl/layers';
 import {ClipExtension} from '@deck.gl/extensions';
+import type {ClipExtensionProps} from '@deck.gl/extensions';
 
-import {Matrix4} from '@math.gl/core';
-import {MVTWorkerLoader} from '@loaders.gl/mvt';
-import {binaryToGeojson} from '@loaders.gl/gis';
+import {Matrix4, equals} from '@math.gl/core/matrix';
+import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
+import {convertBinaryFeatureCollectionToGeojson} from '@loaders.gl/core/geoarrow';
 
-import type {Loader} from '@loaders.gl/loader-utils';
-import type {BinaryFeatureCollection} from '@loaders.gl/schema';
+import type {Loader} from '@loaders.gl/core/loader-utils';
+import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 import type {Feature, Geometry} from 'geojson';
 
 import {transform} from './coordinate-transform';
 import findIndexBinary from './find-index-binary';
+import {getVectorTileLoadOptions} from './vector-tile-load-options';
 
 import TileLayer, {TileLayerPickingInfo, TileLayerProps} from '../tile-layer/tile-layer';
 
@@ -44,7 +46,7 @@ const defaultProps: DefaultProps<MVTLayerProps> = {
   ...GeoJsonLayer.defaultProps,
   coordinateSystem: 'OSMTile512',
   data: urlType,
-  onDataLoad: {type: 'function', value: null, optional: true, compare: false},
+  onDataLoad: {type: 'function', value: null, optional: true},
   uniqueIdProperty: '',
   highlightedFeatureId: null,
   loaders: [MVTWorkerLoader],
@@ -100,7 +102,7 @@ export type _MVTLayerProps<FeaturePropertiesT> = Omit<
   /**
    * Loaders used to transform tiles into `data` property passed to `renderSubLayers`.
    *
-   * @default [MVTWorkerLoader] from `@loaders.gl/mvt`
+   * @default [MVTWorkerLoader] from `@loaders.gl/tiles/mvt`
    */
   loaders?: Loader[];
 };
@@ -108,6 +110,10 @@ export type _MVTLayerProps<FeaturePropertiesT> = Omit<
 type ContentWGS84Cache = {_contentWGS84?: Feature[]};
 
 /** Render data formatted as [Mapbox Vector Tiles](https://docs.mapbox.com/vector-tiles/specification/). */
+/**
+ * Compatibility MVT layer retaining binary data, TileJSON, and rendered-feature APIs.
+ * Remains supported while MVT2DLayer gains equivalent feature coverage.
+ */
 export default class MVTLayer<
   FeaturePropertiesT = any,
   ExtraProps extends {} = {}
@@ -236,37 +242,21 @@ export default class MVTLayer<
     if (!url) {
       return Promise.reject('Invalid URL');
     }
-    let loadOptions = this.getLoadOptions();
-    const {fetch} = this.props;
-    loadOptions = {
-      ...loadOptions,
-      core: {
-        ...loadOptions?.core,
-        mimeType: 'application/x-protobuf'
-      },
-      mvt: {
-        ...loadOptions?.mvt,
-        shape: binary ? 'binary-geometry' : 'geojson-table',
-        coordinates: 'local',
-        tileIndex: index
-        // Local worker debug
-        // workerUrl: `modules/mvt/dist/mvt-loader.worker.js`
-        // Set worker to null to skip web workers
-        // workerUrl: null
-      }
-    };
+    const {fetch, loaders} = this.props;
+    const loadOptions = getVectorTileLoadOptions(loaders, this.getLoadOptions(), index, binary);
     const tileData = await fetch(url, {propName: 'data', layer: this, loadOptions, signal});
     // Keep the layer's feature-array contract when loaders.gl returns a GeoJSON table.
     return tileData?.shape === 'geojson-table' ? tileData.features : tileData;
   }
 
   renderSubLayers(
-    props: TileLayer['props'] & {
-      id: string;
-      data: ParsedMvtTile;
-      _offset: number;
-      tile: Tile2DHeader<ParsedMvtTile>;
-    }
+    props: TileLayer['props'] &
+      ClipExtensionProps & {
+        id: string;
+        data: ParsedMvtTile;
+        _offset: number;
+        tile: Tile2DHeader<ParsedMvtTile>;
+      }
   ): Layer | null | LayersList {
     const {x, y, z} = props.tile.index;
     const worldScale = Math.pow(2, z);
@@ -286,8 +276,25 @@ export default class MVTLayer<
     props.modelMatrix = modelMatrix;
     props.coordinateOrigin = [xOffset, yOffset, 0];
     props.coordinateSystem = 'OSMTile512';
-    if (this.context.viewport.crs?.signature === 'OSMTile512') {
-      // Rectangular common-space clipping is only valid for the Mercator target.
+
+    // A tiler writes a feature into the buffer of every tile it touches, so each tile must paint
+    // only its own area or the shared geometry is drawn once per tile. This applies to the point
+    // sub layers too: a point inside a neighbor's buffer is emitted by both tiles. `ClipExtension`
+    // clips those by anchor rather than by geometry, so a label or icon still overhangs the edge.
+    // `clip_isInBounds` is half-open, so a feature exactly on a shared edge is drawn by one tile
+    // rather than both.
+    // The tile, in tile-local coordinates
+    const tileClipBounds: [number, number, number, number] = [0, 0, 1, 1];
+    // ClipExtension's default clipBounds is the same unit square, so only other bounds were set
+    // by the caller
+    if (props.clipBounds && !equals(props.clipBounds, tileClipBounds)) {
+      log.warn(
+        `${this.id}: clipBounds is reserved by MVTLayer, which clips each sub layer to its tile`
+      )();
+    }
+    props.clipBounds = tileClipBounds;
+    // A second ClipExtension would inject the same shader declarations twice and fail to compile
+    if (!props.extensions?.some(extension => extension instanceof ClipExtension)) {
       props.extensions = [...(props.extensions || []), new ClipExtension()];
     }
 
@@ -339,7 +346,7 @@ export default class MVTLayer<
 
     if (this.state.binary && info.index !== -1) {
       const {data} = params.sourceLayer!.props;
-      info.object = binaryToGeojson(data as BinaryFeatureCollection, {
+      info.object = convertBinaryFeatureCollectionToGeojson(data as BinaryFeatureCollection, {
         globalFeatureId: info.index
       }) as Feature;
     }
@@ -397,19 +404,29 @@ export default class MVTLayer<
     return -1;
   }
 
-  private _pickObjects(maxObjects: number | null): PickingInfo[] {
-    const {deck, viewport} = this.context;
-    const width = viewport.width;
-    const height = viewport.height;
-    const x = viewport.x;
-    const y = viewport.y;
-    const layerIds = [this.id];
-    return deck!.pickObjects({x, y, width, height, layerIds, maxObjects});
+  /** Restrict picking to this layer and the current viewport, limiting picks before deduplication. */
+  private _getPickingOptions(maxObjects: number | null) {
+    const {x, y, width, height} = this.context.viewport;
+    return {x, y, width, height, layerIds: [this.id], maxObjects};
   }
 
-  /** Get the rendered features in the current viewport. */
+  /** Get rendered features synchronously on WebGL2. Use getRenderedFeaturesAsync on WebGPU. */
   getRenderedFeatures(maxFeatures: number | null = null): Feature[] {
-    const features = this._pickObjects(maxFeatures);
+    const picks = this.context.deck!.pickObjects(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  /**
+   * Get rendered GeoJSON features in the current viewport on WebGPU or WebGL2.
+   * @param maxFeatures Maximum number of picks before deduplication, or null for no limit.
+   */
+  async getRenderedFeaturesAsync(maxFeatures: number | null = null): Promise<Feature[]> {
+    const picks = await this.context.deck!.pickObjectsAsync(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  /** Keep the first pick for each resolved feature ID and every pick with an undefined ID. */
+  private _getUniqueFeatures(features: PickingInfo[]): Feature[] {
     const featureCache = new Set();
     const renderedFeatures: Feature[] = [];
 
@@ -445,7 +462,7 @@ export default class MVTLayer<
             }
 
             if (this.state.binary && Array.isArray(tile.content) && !tile.content.length) {
-              // TODO: @loaders.gl/mvt returns [] when no content. It should return a valid empty binary.
+              // TODO: @loaders.gl/tiles/mvt returns [] when no content. It should return a valid empty binary.
               // https://github.com/visgl/loaders.gl/pull/1137
               return [];
             }
@@ -454,7 +471,9 @@ export default class MVTLayer<
             if (tile._contentWGS84 === undefined && isGeoBoundingBox(bbox)) {
               // Create a cache to transform only once
 
-              const content = this.state.binary ? binaryToGeojson(tile.content) : tile.content;
+              const content = this.state.binary
+                ? convertBinaryFeatureCollectionToGeojson(tile.content)
+                : tile.content;
               tile._contentWGS84 = content.map(feature =>
                 transformTileCoordsToWGS84(feature, bbox)
               );

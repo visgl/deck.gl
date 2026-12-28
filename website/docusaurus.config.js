@@ -5,12 +5,14 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
 
-import {themes as prismThemes} from 'prism-react-renderer';
-const lightCodeTheme = prismThemes.nightOwlLight;
-const darkCodeTheme = prismThemes.nightOwl;
+const codeTheme = require('./src/code-theme');
 
 const {getSwcLoaderOptions, rspack} = require('@docusaurus/faster');
 const {resolve} = require('path');
+const {createRequire} = require('node:module');
+const exampleCatalogs = require('./scripts/example-catalogs.cjs');
+const {docsVersion, rehypeCompact, rehypeDocsVersion} = require('./scripts/compact-llm-markdown.cjs');
+const includeV10TestCatalog = exampleCatalogs.some(({id}) => id === 'examples-v10');
 const websiteBaseUrl = process.env.WEBSITE_BASE_URL || '/';
 const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
 const websiteBasePath =
@@ -33,10 +35,11 @@ const config = {
       onBrokenMarkdownLinks: 'warn'
     }
   },
-  favicon: '/favicon.png',
+  favicon: '/favicon.svg',
   organizationName: 'visgl', // Usually your GitHub org/user name.
   projectName: 'deck.gl', // Usually your repo name.
   trailingSlash: false,
+  staticDirectories: includeV10TestCatalog ? ['static', '.v10-test-static'] : ['static'],
   future: {
     v4: {
       removeLegacyPostBuildHeadAttribute: true
@@ -87,6 +90,7 @@ const config = {
         },
         theme: {
           customCss: [
+            resolve('./src/tokens.css'),
             resolve('./src/styles.css'),
             resolve('./node_modules/maplibre-gl/dist/maplibre-gl.css'),
             resolve('../modules/widgets/dist/stylesheet.css')
@@ -97,6 +101,9 @@ const config = {
   ],
 
   plugins: [
+    ...(!includeV10TestCatalog ? ['./scripts/exclude-legacy-v10-test-assets.cjs'] : []),
+    './scripts/home-taxi-preload.js',
+    './scripts/library-versions.js',
     // Publishes /llms.txt (a curated Markdown index of the documentation) and a raw
     // Markdown sibling for every docs page (e.g. /docs/api-reference/json/overview.md),
     // so coding agents can read current deck.gl documentation at inference time.
@@ -106,13 +113,14 @@ const config = {
       {
         siteTitle: 'deck.gl',
         siteDescription:
+          `Docs for ${docsVersion}. ` +
           'GPU-powered, highly performant large-scale data visualization. Layers, views, ' +
           'base map integrations (MapLibre, Mapbox, Google Maps, ArcGIS), the @deck.gl/json ' +
           'declarative format, and the developer guide.',
         // Plugin 1.x builds its route tree from base-prefixed Docusaurus paths.
-        // Preserve the configured three levels after the post-build base-path normalization
+        // Preserve the configured two levels after the post-build base-path normalization
         // (scripts/normalize-llm-output.mjs).
-        depth: Math.min(5, 3 + websiteBasePathSegments.length),
+        depth: Math.min(5, 2 + websiteBasePathSegments.length),
         enableDescriptions: true,
         includeOrder: [
           '/docs/get-started/**',
@@ -131,8 +139,11 @@ const config = {
           includeDocs: true,
           includeVersionedDocs: false,
           includeGeneratedIndex: true,
-          // /examples is the only other docs instance; TEST-STATUS is an internal tracker.
-          excludeRoutes: ['/examples/**', '/docs/TEST-STATUS'].map(prefixWebsiteRoute)
+          beforeDefaultRehypePlugins: [rehypeCompact, rehypeDocsVersion],
+          // Don't pad table cells with spaces.
+          remarkGfm: {tablePipeAlign: false},
+          // Exclude the example catalogs.
+          excludeRoutes: exampleCatalogs.map(({route}) => `/${route}/**`).map(prefixWebsiteRoute)
         }
       }
     ],
@@ -144,21 +155,36 @@ const config = {
           // Resolve dependencies through their package export maps, including subpaths.
           modules: [resolve('node_modules'), resolve('../node_modules')],
           alias: {
+            // The legacy Web Mercator package still imports the math.gl v4 root.
+            '@math.gl/core$': createRequire(require.resolve('@math.gl/web-mercator')).resolve(
+              '@math.gl/core'
+            ),
+            // concaveman imports a UMD file from its nested robust-predicates 2.x dependency.
+            'robust-predicates/umd/orient2d.min.js$': createRequire(
+              require.resolve('concaveman')
+            ).resolve('robust-predicates/umd/orient2d.min.js'),
             '@deck.gl/aggregation-layers': resolve('../modules/aggregation-layers/dist'),
             '@deck.gl/arcgis': resolve('../modules/arcgis/dist'),
             '@deck.gl/carto': resolve('../modules/carto/dist'),
+            '@deck.gl/core/sql': resolve('../modules/core/dist/arrow/upstream-math/sql-parser.js'),
+            '@deck.gl/core/arrow': resolve('../modules/core/dist/arrow/upstream-luma/arrow-converter.js'),
             '@deck.gl/core': resolve('../modules/core/dist'),
             '@deck.gl/extensions': resolve('../modules/extensions/dist'),
             '@deck.gl/geo-layers': resolve('../modules/geo-layers/dist'),
+            '@deck.gl/proposals/layers': resolve('../modules/proposals/src/layers/index.ts'),
             '@deck.gl/google-maps': resolve('../modules/google-maps/dist'),
             '@deck.gl/json': resolve('../modules/json/dist'),
             '@deck.gl/layers': resolve('../modules/layers/dist'),
             '@deck.gl/mapbox': resolve('../modules/mapbox/dist'),
             '@deck.gl/maplibre': resolve('../modules/maplibre/dist'),
             '@deck.gl/mesh-layers': resolve('../modules/mesh-layers/dist'),
-            '@deck.gl/react': resolve('../modules/react/dist'),
             '@deck.gl/widgets': resolve('../modules/widgets/dist'),
+            'proposal-examples': resolve('../test/apps/examples-v10/proposals'),
+            'examples-root': resolve('../examples'),
             'website-examples': resolve('../examples/website'),
+            'v10-website-examples': resolve('../test/apps/examples-v10/website'),
+            // Use the same Arrow runtime for website loaders and workspace layer queries.
+            'apache-arrow$': resolve('../node_modules/apache-arrow/Arrow.dom.mjs'),
             react: resolve('node_modules/react'),
             'react-dom': resolve('node_modules/react-dom')
           }
@@ -176,6 +202,8 @@ const config = {
         ],
         module: {
           rules: [
+            // Match Vite asset imports used by standalone examples.
+            {resourceQuery: /\?url$/, type: 'asset/resource'},
             // https://github.com/Esri/calcite-components/issues/2865
             {
               test: /\.m?js/,
@@ -187,17 +215,17 @@ const config = {
         }
       }
     ],
-    [
+    ...exampleCatalogs.map(({id, route}) => [
       '@docusaurus/plugin-content-docs',
       {
-        id: 'examples',
-        path: './src/examples',
-        routeBasePath: 'examples',
-        sidebarPath: resolve('./src/examples-sidebar.js'),
+        id,
+        path: `./src/${id}`,
+        routeBasePath: route,
+        sidebarPath: resolve(`./src/${id}-sidebar.js`),
         breadcrumbs: false,
         docItemComponent: resolve('./src/components/example/doc-item-component.jsx')
       }
-    ]
+    ])
   ],
 
   themeConfig:
@@ -207,19 +235,25 @@ const config = {
         title: 'deck.gl',
         logo: {
           alt: 'vis.gl Logo',
-          src: 'images/visgl-logo-dark.png',
-          srcDark: 'images/visgl-logo-light.png'
+          src: 'images/visgl-icon.svg',
+          srcDark: 'images/visgl-icon-on-dark.svg'
         },
         items: [
-          {
-            to: '/examples',
+          ...exampleCatalogs.filter(({label}) => label).map(({route, label}) => ({
+            to: `/${route}`,
             position: 'left',
-            label: 'Examples'
-          },
+            label
+          })),
           {
             to: '/docs',
             position: 'left',
-            label: 'Docs'
+            label: 'Docs',
+            activeBaseRegex: '/docs(?!/whats-new)'
+          },
+          {
+            to: '/docs/whats-new',
+            position: 'left',
+            label: 'What’s new'
           },
           {
             to: '/showcase',
@@ -227,7 +261,7 @@ const config = {
             label: 'Showcase'
           },
           {
-            to: 'https://medium.com/vis-gl',
+            to: 'https://vis.gl/blog',
             label: 'Blog',
             position: 'left'
           },
@@ -235,19 +269,21 @@ const config = {
             href: 'https://github.com/visgl/deck.gl',
             label: 'GitHub',
             position: 'right'
-          },
-          {
-            type: 'html',
-            position: 'right',
-            value: '<a href="https://openvisualization.org" target="_blank" style="content: \'\'; height: 24px; width: 80px; background-image: url(\'/openjs-foundation.svg\'); background-repeat: no-repeat;  background-size: 80px 24px; display: flex"></a>'
           }
         ]
       },
       footer: {
         style: 'dark',
+        logo: {
+          alt: 'OpenJS Foundation',
+          src: 'images/openjs-foundation-on-dark.svg',
+          href: 'https://openjsf.org',
+          width: 126,
+          height: 40
+        },
         links: [
           {
-            title: 'Resources',
+            title: 'Learn',
             items: [
               {
                 label: 'API Reference',
@@ -272,11 +308,11 @@ const config = {
             ]
           },
           {
-            title: 'Other vis.gl Libraries',
+            title: 'Libraries',
             items: [
               {
                 label: 'deck.gl-community',
-                href: 'https://visgl.github.io/deck.gl-community/'
+                href: 'https://vis.gl/deck.gl-community/'
               },
               {
                 label: 'luma.gl',
@@ -287,21 +323,25 @@ const config = {
                 href: 'https://loaders.gl'
               },
               {
+                label: 'math.gl',
+                href: 'https://vis.gl/math.gl/'
+              },
+              {
                 label: 'react-map-gl',
-                href: 'https://visgl.github.io/react-map-gl'
+                href: 'https://vis.gl/react-map-gl/'
               }
             ]
           },
           {
-            title: 'More',
+            title: 'Community',
             items: [
               {
                 label: 'Slack workspace',
                 href: 'https://slack-invite.openjsf.org'
               },
               {
-                label: 'vis.gl blog on Medium',
-                href: 'https://medium.com/vis-gl'
+                label: 'vis.gl blog',
+                href: 'https://vis.gl/blog'
               },
               {
                 label: 'GitHub',
@@ -324,8 +364,7 @@ const config = {
         searchPagePath: false
       },
       prism: {
-        theme: lightCodeTheme,
-        darkTheme: darkCodeTheme
+        theme: codeTheme
       }
     })
 };

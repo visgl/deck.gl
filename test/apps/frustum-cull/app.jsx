@@ -6,7 +6,12 @@
 import React, {Component} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import DeckGL, {MapView, SimpleMeshLayer, LineLayer, WebMercatorViewport} from 'deck.gl';
+import {DeckGL, Html} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
+import {LineLayer} from '@deck.gl/react/layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
+import {WebMercatorViewport} from '@deck.gl/core';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 import {SphereGeometry} from '@luma.gl/engine';
 
@@ -29,13 +34,15 @@ const INITIAL_VIEW_STATE = {
   }
 };
 
+/** Background of the minimap, under the deck.gl canvas. */
 const MINIMAP_STYLE = {
   width: '100%',
   height: '100%',
-  background: '#444',
-  position: 'relative',
-  zIndex: -1
+  background: '#444'
 };
+
+/** Fills the `<Html>` element, which has the main view's size. */
+const MAP_SIZE = {width: '100%', height: '100%'};
 
 const LABEL_STYLE = {
   position: 'absolute',
@@ -48,11 +55,10 @@ const LABEL_STYLE = {
 
 const POSITIONS = [[0.45, 51.47, 10000]];
 const MESH = new SphereGeometry({radius: 5000});
-const VIEWS = [
-  new MapView({id: 'main', controller: true}),
-  new MapView({id: 'minimap', clear: true, x: 20, y: 20, width: '20%', height: '20%'})
-];
-
+/**
+ * A main view over a base map and a minimap that shows the main view's frustum. The label says
+ * whether a sphere is inside the frustum.
+ */
 class Root extends Component {
   constructor(props) {
     super(props);
@@ -78,42 +84,43 @@ class Root extends Component {
     const frustomBounds = getFrustumBounds(viewport);
     const cullStatus = outDir ? `OUT (${outDir})` : 'IN';
 
-    const layers = [
-      new SimpleMeshLayer({
-        id: 'mesh',
-        data: POSITIONS,
-        mesh: MESH,
-        getPosition: p => p,
-        getColor: [255, 0, 0]
-      }),
-      new LineLayer({
-        id: 'frustum',
-        data: frustomBounds,
-        getSourcePosition: d => d.source,
-        getTargetPosition: d => d.target,
-        getColor: d => d.color,
-        getWidth: 2
-      })
-    ];
-
     return (
-      <DeckGL
-        views={VIEWS}
-        viewState={viewState}
-        layers={layers}
-        ref={this.deckRef}
-        onViewStateChange={this._onViewStateChange}
-      >
-        <MapView id="main">
-          <Map
-            key="map"
-            mapStyle="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json"
-          />
-        </MapView>
-        <MapView id="minimap">
+      <DeckGL viewState={viewState} ref={this.deckRef} onViewStateChange={this._onViewStateChange}>
+        <MapView id="main" controller />
+        <MapView id="minimap" clear x={20} y={20} width="20%" height="20%" />
+
+        <Html behind viewId="main">
+          {mainViewState => (
+            <Map
+              {...mainViewState}
+              mapStyle="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json"
+              interactive={false}
+              style={MAP_SIZE}
+            />
+          )}
+        </Html>
+        <Html behind viewId="minimap">
           <div style={MINIMAP_STYLE} />
-        </MapView>
-        <div style={LABEL_STYLE}>Culling Status: {cullStatus}</div>
+        </Html>
+        <Html>
+          <div style={LABEL_STYLE}>Culling Status: {cullStatus}</div>
+        </Html>
+
+        <SimpleMeshLayer
+          id="mesh"
+          data={POSITIONS}
+          mesh={MESH}
+          getPosition={p => p}
+          getColor={[255, 0, 0]}
+        />
+        <LineLayer
+          id="frustum"
+          data={frustomBounds}
+          getSourcePosition={d => d.source}
+          getTargetPosition={d => d.target}
+          getColor={d => d.color}
+          getWidth={2}
+        />
       </DeckGL>
     );
   }

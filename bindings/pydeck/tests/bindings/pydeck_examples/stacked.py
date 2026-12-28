@@ -20,7 +20,7 @@ def create_stacked_test_object():
         get_position="position",
         get_radius=100,
         id="first",
-        getColor="rgb",
+        getFillColor="rgb",
     )
     text_layer = Layer(
         "TextLayer",

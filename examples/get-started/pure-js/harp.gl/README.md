@@ -5,13 +5,15 @@ with [webpack-dev-server](https://webpack.js.org/guides/development/#webpack-dev
 
 ## Usage
 
+Requires Node.js 22.15 or newer.
+
 To run this example, you need a [HERE maps API key](https://developer.here.com/). You can either set an environment variable:
 
 ```bash
 export HereApiKey=<your_api_key>
 ```
 
-Or set `API_KEY` directly in `app.js`.
+Or set `API_KEY` directly in `app.ts`.
 
 To install dependencies:
 

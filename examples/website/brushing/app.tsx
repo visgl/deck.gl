@@ -6,9 +6,9 @@
 import React, {useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {ScatterplotLayer, ArcLayer} from '@deck.gl/layers';
+import {ScatterplotLayer, ArcLayer} from '@deck.gl/react/layers';
 import {BrushingExtension} from '@deck.gl/extensions';
 import {scaleSqrt} from 'd3-scale';
 
@@ -27,7 +27,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40.7,
   zoom: 3,
-  maxZoom: 15,
   pitch: 0,
   bearing: 0
 };
@@ -134,78 +133,74 @@ export default function App({
     );
   }, [layerData]);
 
-  const layers = layerData && [
-    new ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>({
-      id: 'sources-with-gain',
-      data: layerData.arcs,
-      brushingRadius: brushRadius,
-      brushingEnabled: enableBrushing,
-      brushingTarget: 'custom',
-      getPosition: d => d.target.properties.centroid,
-      getRadius: d => radiusScale(d.value),
-      getBrushingTarget: d => d.source.properties.centroid,
-      getFillColor: inFlowColor,
-      // only show source points when brushing
-      visible: enableBrushing,
-      radiusScale: 3000,
-      extensions: [brushingExtension]
-    }),
-    new ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>({
-      id: 'sources-with-loss',
-      data: layerData.arcs,
-      brushingRadius: brushRadius,
-      brushingEnabled: enableBrushing,
-      brushingTarget: 'custom',
-      getPosition: d => d.source.properties.centroid,
-      getRadius: d => radiusScale(d.value),
-      getBrushingTarget: d => d.target.properties.centroid,
-      getFillColor: outFlowColor,
-      // only show source points when brushing
-      visible: enableBrushing,
-      radiusScale: 3000,
-      extensions: [brushingExtension]
-    }),
-    new ScatterplotLayer<MigrationDestination, BrushingExtensionProps>({
-      id: 'destinations',
-      data: layerData.points,
-      brushingRadius: brushRadius,
-      lineWidthMinPixels: 2,
-      stroked: true,
-      pickable: true,
-      brushingEnabled: enableBrushing,
-      radiusScale: 3000,
-      getPosition: d => d.county.properties.centroid,
-      getLineColor: d => (d.netGain > 0 ? inFlowColor : outFlowColor),
-      getFillColor: [0, 0, 0, 0],
-      getRadius: d => radiusScale(d.netGain) + 4,
-      extensions: [brushingExtension]
-    }),
-    new ArcLayer<MigrationFlow, BrushingExtensionProps>({
-      id: 'arc',
-      data: layerData.arcs,
-      getWidth: strokeWidth,
-      opacity,
-      brushingRadius: brushRadius,
-      brushingEnabled: enableBrushing,
-      brushingTarget: 'source_target',
-      getSourcePosition: d => d.source.properties.centroid,
-      getTargetPosition: d => d.target.properties.centroid,
-      getSourceColor: outFlowColor,
-      getTargetColor: inFlowColor,
-      extensions: [brushingExtension]
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
-    >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={15}>
+      <DeckGL device={device} getTooltip={getTooltip}>
+        {layerData && (
+          <>
+            <ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>
+              id="sources-with-gain"
+              data={layerData.arcs}
+              brushingRadius={brushRadius}
+              brushingEnabled={enableBrushing}
+              brushingTarget="custom"
+              getPosition={d => d.target.properties.centroid}
+              getRadius={d => radiusScale(d.value)}
+              getBrushingTarget={d => d.source.properties.centroid}
+              getFillColor={inFlowColor}
+              // only show source points when brushing
+              visible={enableBrushing}
+              radiusScale={3000}
+              extensions={[brushingExtension]}
+            />
+            <ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>
+              id="sources-with-loss"
+              data={layerData.arcs}
+              brushingRadius={brushRadius}
+              brushingEnabled={enableBrushing}
+              brushingTarget="custom"
+              getPosition={d => d.source.properties.centroid}
+              getRadius={d => radiusScale(d.value)}
+              getBrushingTarget={d => d.target.properties.centroid}
+              getFillColor={outFlowColor}
+              // only show source points when brushing
+              visible={enableBrushing}
+              radiusScale={3000}
+              extensions={[brushingExtension]}
+            />
+            <ScatterplotLayer<MigrationDestination, BrushingExtensionProps>
+              id="destinations"
+              data={layerData.points}
+              brushingRadius={brushRadius}
+              lineWidthMinPixels={2}
+              stroked={true}
+              pickable={true}
+              brushingEnabled={enableBrushing}
+              radiusScale={3000}
+              getPosition={d => d.county.properties.centroid}
+              getLineColor={d => (d.netGain > 0 ? inFlowColor : outFlowColor)}
+              getFillColor={[0, 0, 0, 0]}
+              getRadius={d => radiusScale(d.netGain) + 4}
+              extensions={[brushingExtension]}
+            />
+            <ArcLayer<MigrationFlow, BrushingExtensionProps>
+              id="arc"
+              data={layerData.arcs}
+              getWidth={strokeWidth}
+              opacity={opacity}
+              brushingRadius={brushRadius}
+              brushingEnabled={enableBrushing}
+              brushingTarget="source_target"
+              getSourcePosition={d => d.source.properties.centroid}
+              getTargetPosition={d => d.target.properties.centroid}
+              getSourceColor={outFlowColor}
+              getTargetColor={inFlowColor}
+              extensions={[brushingExtension]}
+            />
+          </>
+        )}
+      </DeckGL>
+    </Map>
   );
 }
 

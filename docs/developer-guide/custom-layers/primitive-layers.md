@@ -46,7 +46,7 @@ A choice to make is whether your GPU primitives (draw calls) should be instanced
 import {Model, CubeGeometry} from '@luma.gl/core';
 
 export default class CubeLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -63,7 +63,7 @@ export default class CubeLayer extends Layer {
 import {Model, Geometry} from '@luma.gl/core';
 
 export default class MyLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -73,19 +73,19 @@ export default class MyLayer extends Layer {
       }),
       vertexCount: 0,
       isIndexed: true
-    });
+    }));
   }
 }
 ```
 
-It is sometimes desirable to have a single layer render using multiple geometry primitives (e.g both circles and lines, or triangles and textured meshes etc), rather than creating separate layers. The custom [AxesLayer example](https://github.com/visgl/deck.gl/tree/master/examples/website/plot/plot-layer/axes-layer.js) uses this technique to share attributes between grids and labels.
+It is sometimes desirable to have a single layer render using multiple geometry primitives (e.g both circles and lines, or triangles and textured meshes etc), rather than creating separate layers. The custom [AxesLayer example](https://github.com/visgl/deck.gl/tree/master/examples/website/plot/plot-layer/axes-layer.ts) uses this technique to share attributes between grids and labels.
 
 
 #### Defining Attributes
 
 A layer should also define its attributes during initialization. This allows the [`attribute manager`](../../api-reference/core/attribute-manager.md) to do the heavy lifting for [Attribute Management](./attribute-management.md).
 
-Define attributes by calling [`attributeManager.add`](../../api-reference/core/attribute-manager.md#add):
+Define attributes by calling [`getAttributeManager().add`](../../api-reference/core/attribute-manager.md#add):
 
 ```js
 initializeState() {
@@ -94,11 +94,11 @@ initializeState() {
     model: this._getModel(gl)
   });
 
-  this.state.attributeManager.add({
+  this.getAttributeManager().add({
     /* this attribute is automatically filled by the return value of `props.getPosition` */
     instancePositions: {size: 3, accessor: 'getPosition'},
     /* this attribute is populated by calling `layer.calculateInstanceColors` */
-    instanceColors: {size: 4, type: GL.UNSIGNED_BYTE, accessor: 'getColor', update: this.calculateInstanceColors}
+    instanceColors: {size: 4, type: 'unorm8', accessor: 'getColor', update: this.calculateInstanceColors}
   });
 }
 ```

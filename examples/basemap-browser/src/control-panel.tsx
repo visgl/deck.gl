@@ -12,8 +12,6 @@ type CanvasSize = {
   height: number;
   clientWidth?: number;
   clientHeight?: number;
-  drawingBufferWidth?: number;
-  drawingBufferHeight?: number;
 };
 
 type ControlPanelProps = {
@@ -146,14 +144,13 @@ export default function ControlPanel({onConfigChange}: ControlPanelProps) {
   const updateCanvasInfo = useCallback(() => {
     const canvas = document.querySelector('canvas');
     if (canvas) {
-      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      // Read sizes only. getContext() would create a WebGL context on a canvas that has none yet,
+      // and a canvas Deck is about to use for WebGPU can then no longer get one.
       setCanvasSize({
         width: canvas.width,
         height: canvas.height,
         clientWidth: canvas.clientWidth,
-        clientHeight: canvas.clientHeight,
-        drawingBufferWidth: gl?.drawingBufferWidth,
-        drawingBufferHeight: gl?.drawingBufferHeight
+        clientHeight: canvas.clientHeight
       });
     }
   }, []);
@@ -349,11 +346,9 @@ export default function ControlPanel({onConfigChange}: ControlPanelProps) {
               <div>
                 <b>Canvas:</b> {canvasSize.width} x {canvasSize.height}
               </div>
-              {canvasSize.drawingBufferWidth && canvasSize.drawingBufferHeight && (
-                <div>
-                  <b>Buffer:</b> {canvasSize.drawingBufferWidth} x {canvasSize.drawingBufferHeight}
-                </div>
-              )}
+              <div>
+                <b>CSS size:</b> {canvasSize.clientWidth} x {canvasSize.clientHeight}
+              </div>
             </>
           )}
         </div>

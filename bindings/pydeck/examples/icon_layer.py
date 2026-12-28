@@ -22,9 +22,7 @@ icon_data = {
 }
 
 data = pd.read_json(DATA_URL)
-data["icon_data"] = None
-for i in data.index:
-    data["icon_data"][i] = icon_data
+data["icon_data"] = [icon_data] * len(data)
 
 view_state = pdk.data_utils.compute_view(data[["lon", "lat"]], 0.1)
 

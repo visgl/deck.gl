@@ -6,9 +6,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
 import {log} from '@deck.gl/core';
 import sampleData from './all.json';
 
@@ -31,7 +31,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 39.1,
   longitude: -94.57,
   zoom: 3.8,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
@@ -141,44 +140,38 @@ export default function App({
     return () => abortController.abort();
   }, []);
 
-  const layer = new ScenegraphLayer<Aircraft>({
-    id: 'scenegraph-layer',
-    data,
-    pickable: true,
-    sizeScale,
-    scenegraph: MODEL_URL,
-    _animations: ANIMATIONS,
-    sizeMinPixels: 0.1,
-    sizeMaxPixels: 1.5,
-    getPosition: d => [
-      d[DATA_INDEX.LONGITUDE] ?? 0,
-      d[DATA_INDEX.LATITUDE] ?? 0,
-      d[DATA_INDEX.GEO_ALTITUDE] ?? 0
-    ],
-    getOrientation: d => {
-      const verticalRate = d[DATA_INDEX.VERTICAL_RATE] ?? 0;
-      const velocity = d[DATA_INDEX.VELOCITY] ?? 0;
-      // -90 looking up, +90 looking down
-      const pitch = (-Math.atan2(verticalRate, velocity) * 180) / Math.PI;
-      const yaw = -d[DATA_INDEX.TRUE_TRACK] ?? 0;
-      return [pitch, yaw, 90];
-    },
-    getScale: d => {
-      const lastContact = d[DATA_INDEX.LAST_CONTACT];
-      return lastContact < -DROP_IF_OLDER_THAN_SECONDS ? [0, 0, 0] : [1, 1, 1];
-    }
-  });
-
   return (
-    <DeckGL
-      device={device}
-      layers={[layer]}
-      initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
-    >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={16}>
+      <DeckGL device={device} getTooltip={getTooltip}>
+        <ScenegraphLayer<Aircraft>
+          id="scenegraph-layer"
+          data={data}
+          pickable={true}
+          sizeScale={sizeScale}
+          scenegraph={MODEL_URL}
+          _animations={ANIMATIONS}
+          sizeMinPixels={0.1}
+          sizeMaxPixels={1.5}
+          getPosition={d => [
+            d[DATA_INDEX.LONGITUDE] ?? 0,
+            d[DATA_INDEX.LATITUDE] ?? 0,
+            d[DATA_INDEX.GEO_ALTITUDE] ?? 0
+          ]}
+          getOrientation={d => {
+            const verticalRate = d[DATA_INDEX.VERTICAL_RATE] ?? 0;
+            const velocity = d[DATA_INDEX.VELOCITY] ?? 0;
+            // -90 looking up, +90 looking down
+            const pitch = (-Math.atan2(verticalRate, velocity) * 180) / Math.PI;
+            const yaw = -d[DATA_INDEX.TRUE_TRACK] ?? 0;
+            return [pitch, yaw, 90];
+          }}
+          getScale={d => {
+            const lastContact = d[DATA_INDEX.LAST_CONTACT];
+            return lastContact < -DROP_IF_OLDER_THAN_SECONDS ? [0, 0, 0] : [1, 1, 1];
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

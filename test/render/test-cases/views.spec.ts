@@ -3,11 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {SphereGeometry} from '@luma.gl/engine';
-import {_GlobeView as GlobeView, OrthographicView, MapView, FirstPersonView} from '@deck.gl/core';
+import {GlobeView, OrthographicView, MapView, FirstPersonView} from '@deck.gl/core';
 import {ScatterplotLayer, GeoJsonLayer} from '@deck.gl/layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {MVTLayer} from '@deck.gl/geo-layers';
-import {MVTLoader} from '@loaders.gl/mvt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 import {parseColor} from '../../../examples/layer-browser/src/utils/color';
 
 import * as dataSamples from 'deck.gl-test/data';
@@ -32,7 +32,9 @@ const testCases = [
       latitude: 37.751537058389985,
       longitude: -122.42694203247012,
       altitude: 20,
-      bearing: 270
+      bearing: 270,
+      // Looks slightly down, so distant lines do not sit on the pixel boundary at the horizon
+      pitch: -1
     },
     layers: [
       new GeoJsonLayer({
@@ -184,9 +186,6 @@ const testCases = [
   }
 ];
 
-describe.each([
-  'webgl'
-  // 'webgpu'
-] as const)('%s', deviceType => {
+describe.each(['webgl', 'webgpu'] as const)('%s', deviceType => {
   runRenderTestSuite(testCases as TestCase[], deviceType);
 });

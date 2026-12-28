@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 
 const glslUniformBlock = `\
 layout(std140) uniform scatterplotUniforms {
@@ -18,6 +18,7 @@ layout(std140) uniform scatterplotUniforms {
   bool billboard;
   highp int radiusUnits;
   highp int lineWidthUnits;
+  highp uint rowIndexOffset;
 } scatterplot;
 `;
 
@@ -34,6 +35,8 @@ export type ScatterplotProps = {
   billboard: boolean;
   radiusUnits: number;
   lineWidthUnits: number;
+  /** Global row offset for chunked column draws. */
+  rowIndexOffset?: number;
 };
 
 export const scatterplotUniforms = {
@@ -50,9 +53,10 @@ export const scatterplotUniforms = {
     lineWidthMaxPixels: 'f32',
     stroked: 'f32',
     filled: 'f32',
-    antialiasing: 'f32',
-    billboard: 'f32',
+    antialiasing: 'i32',
+    billboard: 'i32',
     radiusUnits: 'i32',
-    lineWidthUnits: 'i32'
+    lineWidthUnits: 'i32',
+    rowIndexOffset: 'u32'
   }
 } as const satisfies ShaderModule<ScatterplotProps>;

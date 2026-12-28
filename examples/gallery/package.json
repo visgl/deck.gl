@@ -7,7 +7,6 @@
     "start": "node build-tools/serve",
     "start-local": "node build-tools/serve --version=local"
   },
-  "dependencies": {},
   "devDependencies": {
     "express": "^4.16.3",
     "mustache": "^2.3.0"

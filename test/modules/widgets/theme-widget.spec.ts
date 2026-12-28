@@ -201,3 +201,88 @@ test('ThemeWidget - applies theme to widget container', async () => {
   expect(container.style.getPropertyValue('--button-background')).toBe('rgb(250, 250, 250)');
   expect(container.style.getPropertyValue('--menu-background')).toBe('rgb(240, 240, 240)');
 });
+
+test('ThemeWidget - applies theme to the theme root that holds widgets outside the container', async () => {
+  const darkModeTheme = {'--button-background': 'rgb(10, 10, 10)'};
+  // Like MapboxOverlay: the map container holds a control corner outside deck.gl's container
+  const themeRoot = document.createElement('div');
+  themeRoot.className = 'deck-widget-theme-root';
+  const corner = themeRoot.appendChild(document.createElement('div'));
+  document.body.append(themeRoot);
+
+  try {
+    testInstance = new WidgetTester({
+      widgets: [new ThemeWidget({initialThemeMode: 'dark', darkModeTheme, _container: corner})]
+    });
+    await testInstance.idle();
+
+    expect(corner.querySelector('.deck-widget-theme'), 'Widget is in the corner').toBeTruthy();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+  } finally {
+    themeRoot.remove();
+  }
+});
+
+test('ThemeWidget - removes its theme from a theme root that outlives it', async () => {
+  const darkModeTheme = {'--button-background': 'rgb(10, 10, 10)'};
+  // Like the map container of MapboxOverlay, which stays after the overlay is removed
+  const themeRoot = document.createElement('div');
+  themeRoot.className = 'deck-widget-theme-root';
+  const corner = themeRoot.appendChild(document.createElement('div'));
+  document.body.append(themeRoot);
+  const widget = new ThemeWidget({initialThemeMode: 'dark', darkModeTheme, _container: corner});
+
+  try {
+    testInstance = new WidgetTester({widgets: [widget]});
+    await testInstance.idle();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+
+    testInstance.setProps({widgets: []});
+    expect(themeRoot.style.getPropertyValue('--button-background'), 'Theme removed').toBe('');
+
+    // The same instance, added again, themes the root again
+    testInstance.setProps({widgets: [widget]});
+    await testInstance.idle();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+  } finally {
+    themeRoot.remove();
+  }
+});
+
+test('ThemeWidget - another ThemeWidget on the same theme root keeps its theme', async () => {
+  // Like two overlays on one map, each with a ThemeWidget
+  const themeRoot = document.createElement('div');
+  themeRoot.className = 'deck-widget-theme-root';
+  const firstCorner = themeRoot.appendChild(document.createElement('div'));
+  const secondCorner = themeRoot.appendChild(document.createElement('div'));
+  document.body.append(themeRoot);
+  const first = new ThemeWidget({
+    id: 'first',
+    initialThemeMode: 'dark',
+    darkModeTheme: {'--button-background': 'rgb(10, 10, 10)', '--button-stroke': 'rgb(1, 1, 1)'},
+    _container: firstCorner
+  });
+  const second = new ThemeWidget({
+    id: 'second',
+    initialThemeMode: 'dark',
+    darkModeTheme: {'--button-background': 'rgb(20, 20, 20)'},
+    _container: secondCorner
+  });
+  const getStyle = (name: string) => themeRoot.style.getPropertyValue(name);
+
+  try {
+    testInstance = new WidgetTester({widgets: [first, second]});
+    await testInstance.idle();
+    expect(getStyle('--button-background'), 'The last theme applied wins').toBe('rgb(20, 20, 20)');
+
+    testInstance.setProps({widgets: [first]});
+    expect(getStyle('--button-background'), 'The remaining theme is back').toBe('rgb(10, 10, 10)');
+    expect(getStyle('--button-stroke')).toBe('rgb(1, 1, 1)');
+
+    testInstance.setProps({widgets: []});
+    expect(getStyle('--button-background'), 'Removed with the last widget').toBe('');
+    expect(getStyle('--button-stroke')).toBe('');
+  } finally {
+    themeRoot.remove();
+  }
+});

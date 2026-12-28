@@ -55,7 +55,7 @@ new Deck({
 
 ```ts
 import {Deck} from '@deck.gl/core';
-import {HexagonLayer, HexagonLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {HexagonLayer} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -84,7 +84,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: HexagonLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`,
+  getTooltip: ({object}) => object ? `Count: ${object.elevationValue}` : null,
   layers: [layer]
 });
 ```
@@ -95,7 +95,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {HexagonLayer, HexagonLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {HexagonLayer} from '@deck.gl/react/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -104,30 +104,30 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new HexagonLayer<BikeRack>({
-    id: 'HexagonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    gpuAggregation: true,
-    extruded: true,
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getColorWeight: (d: BikeRack) => d.SPACES,
-    getElevationWeight: (d: BikeRack) => d.SPACES,
-    elevationScale: 4,
-    radius: 200,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: HexagonLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}) => (object ? `Count: ${object.elevationValue}` : null)}
+    >
+      <HexagonLayer<BikeRack>
+        id="HexagonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        gpuAggregation
+        extruded
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getColorWeight={(d: BikeRack) => d.SPACES}
+        getElevationWeight={(d: BikeRack) => d.SPACES}
+        elevationScale={4}
+        radius={200}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -155,11 +155,11 @@ new HexagonLayer<DataT>(...props: HexagonLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -184,10 +184,20 @@ In the right context, enabling GPU aggregation can significantly speed up your a
 CPU aggregation is used as fallback in the following cases:
 
 - The current browser does not support GPU aggregation
-- `gridAggregator` is defined
+- `hexagonAggregator` is defined
 - `getColorValue` is defined
 - `getElevationValue` is defined
 
+
+##### Compute aggregation
+
+On a WebGPU device, HexagonLayer aggregates in compute shaders when `gpuAggregation` is true.
+Automatic domains, picking, domain callbacks, quantile and ordinal scales and percentiles copy
+results back to the CPU after each change. Until the copy lands, the previous cells stay visible
+and cannot be picked. With `colorDomain`, `elevationDomain`, linear or quantize scales and default
+percentiles, new cells draw without waiting. Extensions work with accessor data and [supported GPU columns](./aggregator.md#gpu-column-extensions).
+GPU column inputs also need `dataBounds`.
+Data over the device buffer limits uses CPU aggregation.
 
 #### `radius` (number, optional) {#radius}
 
@@ -533,6 +543,21 @@ The HexagonLayer renders the following sublayers:
 
 * `cells` - a [ColumnLayer](../layers/column-layer.md) rendering the aggregated columns.
 
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the aggregation path. This is particularly useful when applications compute input data on the GPU. Values follow input point order.
+
+- `positions` – A GPUVector of input positions.
+- `weights` – Matching weight vectors in color and elevation order.
+- `dataBounds` – `[min, max]` – Bounds in input coordinates.
+
+Notes:
+
+- GPU inputs require a compatible WebGPU compute configuration with explicit color and elevation domains.
+- The GPU position path requires a coordinate system that the layer can use without CPU preprojection.
 
 ## Source
 

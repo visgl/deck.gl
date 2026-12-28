@@ -4,14 +4,14 @@
 
 /* eslint-disable max-params */
 import earcut from 'earcut';
-import {modifyPolygonWindingDirection, WINDING} from '@math.gl/polygon';
+import {modifyPolygonWindingDirection} from '@math.gl/geometry/polygon';
 
-import type {PolygonWinding} from '@math.gl/polygon';
+import type {PolygonWinding} from '@math.gl/geometry/polygon';
 import type {Position} from '@deck.gl/core';
-import type {NumericArray} from '@math.gl/core';
+import type {NumericArray} from '@math.gl/core/matrix';
 
-const OUTER_POLYGON_WINDING = WINDING.CLOCKWISE;
-const HOLE_POLYGON_WINDING = WINDING.COUNTER_CLOCKWISE;
+const OUTER_POLYGON_WINDING = 'clockwise';
+const HOLE_POLYGON_WINDING = 'counter-clockwise';
 
 type WindingOptions = {
   start?: number;
@@ -27,23 +27,29 @@ const windingOptions: WindingOptions = {
 
 // 4 data formats are supported:
 
-/** Simple Polygon: an array of points */
-export type NestedSimplePolygonGeometry = Position[];
+/** Simple Polygon: an array of points.
+ * Each point is a `Position` or any array of numbers, so plain `number[][]` data
+ * (e.g. parsed JSON) is accepted without casting. Read-only arrays are accepted
+ * because polygons are never mutated.
+ */
+export type NestedSimplePolygonGeometry = ReadonlyArray<Position | Readonly<number[]>>;
 /** Complex Polygon: an array of array of points (array of rings)
  * with the first ring representing the outer hull and other rings representing holes
  */
-export type NestedComplexPolygonGeometry = Position[][];
+export type NestedComplexPolygonGeometry = ReadonlyArray<NestedSimplePolygonGeometry>;
 /** An array of numbers (flattened "simple polygon") */
 export type FlatSimplePolygonGeometry = NumericArray;
 /** Flattened "complex polygon" */
 export type FlatComplexPolygonGeometry = {positions: NumericArray; holeIndices: NumericArray};
 
+/** Any polygon format accepted by `SolidPolygonLayer`'s `getPolygon` accessor */
 export type PolygonGeometry =
   | NestedSimplePolygonGeometry
   | NestedComplexPolygonGeometry
   | FlatSimplePolygonGeometry
   | FlatComplexPolygonGeometry;
 
+/** A polygon in a flat format, as produced by `normalize` */
 export type NormalizedPolygonGeometry = FlatSimplePolygonGeometry | FlatComplexPolygonGeometry;
 
 /**

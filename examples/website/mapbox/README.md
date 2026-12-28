@@ -14,7 +14,7 @@ To run this example, you need a [Mapbox access token](https://docs.mapbox.com/he
 export MapboxAccessToken=<mapbox_access_token>
 ```
 
-Or set `MAPBOX_TOKEN` directly in `app.js`.
+Or set `MAPBOX_TOKEN` directly in `app.tsx`.
 
 Other options can be found at [using with Mapbox GL](../../../docs/developer-guide/base-maps/using-with-mapbox.md).
 

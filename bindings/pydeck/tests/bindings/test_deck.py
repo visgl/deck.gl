@@ -45,7 +45,7 @@ def test_deck_default_map_style(map_provider_enum: BaseMapProvider, expected_map
 def test_json_output():
     """Verify that the JSON rendering produces an @deck.gl/json library-compliant JSON object
 
-    Screen capture tests that correspond to the JSON output here is in `/test/render/jupyter-widget.js`
+    Screen capture tests that correspond to the JSON output here is in `/test/render/jupyter-widget.spec.ts`
     in the root of the deck.gl repo.
     """
     TEST_CASES = [

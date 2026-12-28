@@ -4,6 +4,7 @@
 
 import {deepEqual} from '../utils/deep-equal';
 import LightingEffect from '../effects/lighting/lighting-effect';
+import PostProcessEffect from '../effects/post-process-effect';
 import type {Effect, EffectContext} from './effect';
 
 const DEFAULT_LIGHTING_EFFECT = new LightingEffect();
@@ -79,7 +80,14 @@ export default class EffectManager {
       const oldEffect = oldEffectsMap[effect.id];
       let effectToAdd = effect;
       if (oldEffect && oldEffect !== effect) {
-        if (oldEffect.setProps) {
+        if (
+          oldEffect instanceof PostProcessEffect &&
+          effect instanceof PostProcessEffect &&
+          oldEffect.definition !== effect.definition
+        ) {
+          effect.setup(this._context);
+          oldEffect.cleanup();
+        } else if (oldEffect.setProps) {
           oldEffect.setProps(effect.props);
           effectToAdd = oldEffect;
         } else {

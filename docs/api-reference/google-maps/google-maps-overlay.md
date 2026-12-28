@@ -4,6 +4,14 @@ This class implements the [OverlayView](https://developers.google.com/maps/docum
 
 As detailed in the [overview](./overview.md), the overlay supports both Vector and Raster Google map rendering. Depending on the Google Map configuration, the correct deck.gl overlay rendering method will be chosen at runtime.
 
+The overlay creates a new deck when a Vector map falls back to Raster rendering because the browser cannot run it, and when an interleaved Vector map restores a lost WebGL context. The new deck can't draw layer instances that an earlier deck drew, so the overlay removes them. Supply new instances in `onLoad`, which runs each time the overlay creates a deck:
+
+```ts
+const overlay = new GoogleMapsOverlay({
+  onLoad: () => overlay.setProps({layers: createLayers()})
+});
+```
+
 ## Example
 
 import Tabs from '@theme/Tabs';
@@ -46,21 +54,23 @@ overlay.setMap(map);
   </TabItem>
   <TabItem value="react" label="React">
 
-```tsx
-import React, {useMemo, useEffect} from 'react';
-import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
-import {DeckProps} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
-import {GoogleMapsOverlay} from '@deck.gl/google-maps';
+This adds the overlay class to the `<Map>` of [`@vis.gl/react-google-maps`](https://visgl.github.io/react-google-maps/). To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/google-maps` instead. See [Using with Google Maps](../../developer-guide/react/base-maps/using-with-google-maps.md).
 
-function DeckGLOverlay(props: DeckProps) {
+```tsx
+import React, {useEffect, useState} from 'react';
+import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
+import {GoogleMapsOverlay} from '@deck.gl/google-maps';
+import type {GoogleMapsOverlayProps} from '@deck.gl/google-maps';
+import {ScatterplotLayer} from '@deck.gl/layers';
+
+function DeckGLOverlay(props: GoogleMapsOverlayProps) {
   const map = useMap();
-  const overlay = useMemo(() => new GoogleMapsOverlay(props));
+  const [overlay] = useState(() => new GoogleMapsOverlay(props));
 
   useEffect(() => {
     overlay.setMap(map);
     return () => overlay.setMap(null);
-  }, [map])
+  }, [overlay, map]);
 
   overlay.setProps(props);
   return null;
@@ -110,7 +120,6 @@ new GoogleMapsOverlay(props: GoogleMapsOverlayProps);
 - `parameters`
 - `pickingRadius`
 - `useDevicePixels`
-- `onWebGLInitialized`
 - `onBeforeRender`
 - `onAfterRender`
 - `onLoad`
@@ -163,4 +172,8 @@ Remove the overlay and release all underlying resources.
 
 ##### getCanvas
 
-See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`, returns the base map's `canvas`.
+See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`, returns the base map's `canvas`. Returns `null` before the overlay creates its Deck.
+
+##### getViewports
+
+Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports of the last render. Returns an empty list before the overlay has drawn. With `interleaved: true` on a vector map, the overlay draws once Google Maps provides its WebGL context.

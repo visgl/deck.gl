@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-// Type declarations for browser test driver functions injected by @probe.gl/test-utils
+// Type declarations for browser test driver functions injected by the test runner,
+// e.g. deck.gl's vitest browser commands or @probe.gl/test-utils BrowserTestDriver
 
 interface BrowserTestDriverDiffOptions {
   goldenImage: string;

@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {LayerExtension} from '@deck.gl/core';
-import shaderModule, {BrushingModuleProps} from './shader-module';
+import {addBrushingAttributes} from './attributes';
+import {brushingPlugin, BrushingModuleProps} from './shader-module';
 
 import type {Layer, LayerContext, Accessor} from '@deck.gl/core';
 
@@ -43,47 +44,26 @@ export default class BrushingExtension extends LayerExtension {
 
   getShaders(): any {
     return {
-      modules: [shaderModule]
+      plugins: [brushingPlugin]
     };
   }
 
   initializeState(this: Layer<BrushingExtensionProps>, context: LayerContext, extension: this) {
     const attributeManager = this.getAttributeManager();
     if (attributeManager) {
-      attributeManager.add({
-        brushingTargets: {
-          size: 2,
-          stepMode: 'dynamic',
-          accessor: 'getBrushingTarget'
-        }
-      });
+      addBrushingAttributes(attributeManager);
     }
 
-    // Trigger redraw when mouse moves
+    // Redraw when the pointer position that `draw` reads from the layer context changes
     const onMouseMove = () => {
       this.getCurrentLayer()?.setNeedsRedraw();
     };
-    // TODO - expose this in a better way
     this.state.onMouseMove = onMouseMove;
-    if (context.deck) {
-      // @ts-expect-error (2446) accessing protected property
-      context.deck.eventManager.on({
-        pointermove: onMouseMove,
-        pointerleave: onMouseMove
-      });
-    }
+    context.layerManager.addMousePositionListener(onMouseMove);
   }
 
   finalizeState(this: Layer<BrushingExtensionProps>, context: LayerContext, extension: this) {
-    // Remove event listeners
-    if (context.deck) {
-      const onMouseMove = this.state.onMouseMove as () => void;
-      // @ts-expect-error (2446) accessing protected property
-      context.deck.eventManager.off({
-        pointermove: onMouseMove,
-        pointerleave: onMouseMove
-      });
-    }
+    context.layerManager.removeMousePositionListener(this.state.onMouseMove as () => void);
   }
 
   draw(this: Layer<BrushingExtensionProps>, params: any, extension: this) {

@@ -7,9 +7,7 @@ import {Deck} from '@deck.gl/core';
 import {JSONConverter} from '@deck.gl/json';
 import {JSON_CONFIGURATION} from './json-configuration-for-deck';
 import JSON_DATA from './data/deck-props.json';
-import {device, gl} from '@deck.gl/test-utils/vitest';
-
-const getDeckProps = () => (globalThis.__JSDOM__ ? {gl} : {device});
+import {device} from '@deck.gl/test-utils/vitest';
 
 test('JSONConverter#render', async () => {
   const jsonConverter = new JSONConverter({configuration: JSON_CONFIGURATION});
@@ -20,7 +18,7 @@ test('JSONConverter#render', async () => {
 
   await new Promise<void>((resolve, reject) => {
     const jsonDeck = new Deck({
-      ...getDeckProps(),
+      device,
       onAfterRender: () => {
         try {
           expect(jsonDeck, 'JSONConverter rendered').toBeTruthy();

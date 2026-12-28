@@ -39,6 +39,34 @@ const testCases = [
     ],
     goldenImage: './test/render/golden-images/icon-lnglat.png'
   },
+  // Golden: the icon-lnglat markers, each turned 45° counterclockwise. The WebGL image is the
+  // reference, so a WebGPU match shows that both backends turn icons in the same direction
+  {
+    name: 'icon-lnglat-angle',
+    viewState: {
+      latitude: 37.751537058389985,
+      longitude: -122.42694203247012,
+      zoom: 11.5,
+      pitch: 0,
+      bearing: 0
+    },
+    layers: [
+      new IconLayer({
+        id: 'icon-lnglat-angle',
+        data: points,
+        iconAtlas: ICON_ATLAS,
+        iconMapping,
+        sizeScale: 12,
+        getPosition: d => d.COORDINATES,
+        getColor: d => [64, 64, 72],
+        getIcon: d => (d.PLACEMENT === 'SW' ? 'marker' : 'marker-warning'),
+        getSize: d => (d.RACKS > 2 ? 2 : 1),
+        getAngle: 45,
+        opacity: 0.8
+      })
+    ],
+    goldenImage: './test/render/golden-images/icon-lnglat-angle.png'
+  },
   {
     name: 'icon-lnglat-rectangle',
     viewState: {

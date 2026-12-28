@@ -27,33 +27,6 @@ test('GeoJsonLayer#conformance', () => {
 });
 ```
 
-## Example (tape)
-
-```js
-import test from 'tape-promise/tape';
-import {testLayer, generateLayerTests} from '@deck.gl/test-utils';
-import {GeoJsonLayer} from '@deck.gl/layers';
-
-test('GeoJsonLayer#tests', t => {
-  
-  const testCases = generateLayerTests({
-    Layer: GeoJsonLayer,
-    sampleProps: {
-      data: SAMPLE_GEOJSON
-    },
-    assert: ({layer, subLayers}) => {
-      t.ok(layer.state.features, 'should update features');
-      t.is(subLayers.length, layer.props.stroked ? 2 : 1, 'correct number of sublayers');
-    }
-  });
-
-  testLayer({Layer: GeoJsonLayer, testCases});
-
-  t.end();
-});
-```
-
-
 ## Usage
 
 ```ts

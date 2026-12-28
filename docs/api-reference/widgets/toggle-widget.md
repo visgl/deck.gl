@@ -59,7 +59,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {ToggleWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ToggleWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -118,7 +119,7 @@ Tooltip message displayed while hovering over the widget.
 
 * Default: value of `label`
 
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `onLabel` (string, optional) {#onlabel}
 
@@ -130,7 +131,7 @@ Tooltip shown while the widget is checked.
 
 * Default: value of `onLabel`
 
-Custom tooltip content when the widget is checked. Overrides the default onLabel text in the tooltip. Pass `false` to disable.
+Custom tooltip content when the widget is checked. Overrides the default onLabel text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `color` (string, optional) {#color}
 

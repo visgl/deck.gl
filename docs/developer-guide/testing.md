@@ -7,73 +7,69 @@ The [@deck.gl/test-utils](../api-reference/test-utils/overview.md) module is use
 
 ## Unit Tests for deck.gl Layers
 
-Lifecycle test functions are designed to allow for integration with different unit test frameworks. Some of the details depend on the test framework you are using. deck.gl itself uses `tape` so the tests in the deck.gl repository contain extensive examples of `tape` integration, but it should also be straightforward to integrate with other unit testing frameworks.
+Lifecycle test functions are designed to allow for integration with different unit test frameworks. deck.gl itself uses [Vitest](https://vitest.dev), and `@deck.gl/test-utils/vitest` provides entry points that create spies with `vi.spyOn()`. To use another framework, import from `@deck.gl/test-utils` and pass `createSpy` and `resetSpy` (see [testLayer](../api-reference/test-utils/test-layer.md)).
 
 ### Example
 
 Using [testLayer](../api-reference/test-utils/test-layer.md) util to instantiate a layer and test a series of prop updates:
 
 ```js
-import test from 'tape-promise/tape';
-import {testLayer} from '@deck.gl/test-utils';
+import {test, expect} from 'vitest';
+import {testLayer} from '@deck.gl/test-utils/vitest';
 import {GeoJsonLayer} from '@deck.gl/layers';
 
-test('GeoJsonLayer#tests', t => {
-  testLayer({Layer: GeoJsonLayer, testCases: [
-    // Test case 1
-    {
-      props: {data: []}
-    },
-    // Test case 2
-    {
-      props: {
-        data: SAMPLE_GEOJSON
+test('GeoJsonLayer#tests', () => {
+  testLayer({
+    Layer: GeoJsonLayer,
+    testCases: [
+      // Test case 1
+      {
+        props: {data: []}
       },
-      assert({layer, oldState}) {
-        t.ok(layer.state.features !== oldState.features, 'should update features');
-        t.is(subLayers.length, 2, 'should render 2 subLayers');
-      }
-    },
-    // Test case 3
-    {
-      updateProps: {
-        // will be merged with the previous props
-        lineWidthScale: 3
+      // Test case 2
+      {
+        props: {
+          data: SAMPLE_GEOJSON
+        },
+        onAfterUpdate({layer, oldState, subLayers}) {
+          expect(layer.state.features).not.toBe(oldState.features);
+          expect(subLayers.length).toBe(2);
+        }
       },
-      assert({subLayers}) {
-        const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
-        t.is(pathLayer.props.widthScale, 3, 'widthScale is passed to sub layer');
+      // Test case 3
+      {
+        updateProps: {
+          // will be merged with the previous props
+          lineWidthScale: 3
+        },
+        onAfterUpdate({subLayers}) {
+          const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
+          expect(pathLayer.props.widthScale).toBe(3);
+        }
       }
-    }
-  ]});
-
-  t.end();
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
 });
 ```
 
 The [generateLayerTests](../api-reference/test-utils/generate-layer-tests.md) utility automatically generates a series of test cases for `testLayers` based on the layer class' default props. It is useful for checking the conformance of a layer class:
 
 ```js
-import test from 'tape-promise/tape';
-import {testLayer, generateLayerTests} from '@deck.gl/test-utils';
+import {test, expect} from 'vitest';
+import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 import {GeoJsonLayer} from '@deck.gl/layers';
 
-test('GeoJsonLayer#tests', t => {
-  
+test('GeoJsonLayer#tests', () => {
   const testCases = generateLayerTests({
     Layer: GeoJsonLayer,
     sampleProps: {
       data: SAMPLE_GEOJSON
     },
-    assert: ({layer, subLayers}) => {
-      t.ok(layer.state.features, 'should update features');
-      t.is(subLayers.length, layer.props.stroked ? 2 : 1, 'correct number of sublayers');
-    }
+    assert: (condition, comment) => expect(condition, comment).toBeTruthy()
   });
 
-  testLayer({Layer: GeoJsonLayer, testCases});
-
-  t.end();
+  testLayer({Layer: GeoJsonLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 ```
 

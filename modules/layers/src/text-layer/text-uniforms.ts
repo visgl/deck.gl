@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 import type {Viewport, OrthographicViewport} from '@deck.gl/core';
 
 export type ContentAlignModes = keyof typeof CONTENT_ALIGN;
@@ -62,6 +62,6 @@ export const textUniforms = {
     cutoffPixels: 'vec2<f32>',
     align: 'vec2<i32>',
     fontSize: 'f32',
-    flipY: 'f32'
+    flipY: 'i32'
   }
 } as const satisfies ShaderModule<TextModuleProps, TextUniforms>;

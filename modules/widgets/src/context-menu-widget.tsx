@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-/* global document */
 import {Widget} from '@deck.gl/core';
 import type {Deck, PickingInfo, WidgetProps} from '@deck.gl/core';
 import {render, type JSX} from 'preact';
@@ -49,6 +48,11 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
   className = 'deck-widget-context-menu';
   placement = 'fill' as const;
 
+  /** Canvas that owns the listener, retained for removal even after Deck detaches. */
+  private canvas: HTMLCanvasElement | null = null;
+  /** Marks stale pick results and removes the temporary dismissal listener on abort. */
+  private pendingPick: AbortController | null = null;
+
   menu: {
     items: MenuItem[];
     pickInfo: PickingInfo;
@@ -59,16 +63,61 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
     this.setProps(this.props);
   }
 
-  onAdd({deck}: {deck: Deck<any>}) {
-    deck.getCanvas()?.addEventListener('contextmenu', event => this.handleContextMenu(event));
+  /** Listen on the canvas for the lifetime of this widget. */
+  onAdd({deck}: {deck: Deck<any>}): void {
+    this.canvas = deck.getCanvas();
+    this.canvas?.addEventListener('contextmenu', this.onContextMenu);
   }
 
-  handleContextMenu(srcEvent: MouseEvent) {
+  /** Detach the canvas listener and discard any pending menu. */
+  onRemove(): void {
+    this.canvas?.removeEventListener('contextmenu', this.onContextMenu);
+    this.canvas = null;
+    this.hide();
+  }
+
+  /** Stable callback shared by canvas registration and removal. */
+  private onContextMenu = (event: MouseEvent) => this.handleContextMenu(event);
+
+  /** Suppress the browser menu immediately while picking the object under the pointer. */
+  handleContextMenu(srcEvent: MouseEvent): void {
+    srcEvent.preventDefault();
+    this.hide();
     const targetRect = (srcEvent.target as HTMLElement).getBoundingClientRect();
     const x = srcEvent.clientX - targetRect.x;
     const y = srcEvent.clientY - targetRect.y;
 
-    const pickInfo = this.deck?.pickObject({x, y}) || {
+    const deck = this.deck;
+    if (!deck) return;
+
+    const request = new AbortController();
+    this.pendingPick = request;
+    // A click elsewhere can dismiss the menu before the GPU readback completes.
+    this.canvas?.ownerDocument.addEventListener('mousedown', () => this.hide(), {
+      signal: request.signal
+    });
+    deck
+      .pickObjectAsync({x, y})
+      .then(info => {
+        if (!request.signal.aborted) this.showMenu(info, x, y);
+      })
+      .catch(error => {
+        if (!request.signal.aborted) deck.props.onError?.(error);
+      })
+      .finally(() => {
+        if (this.pendingPick === request) this.cancelPendingPick();
+      });
+  }
+
+  /** Ignore late results and remove the temporary document listener. */
+  private cancelPendingPick(): void {
+    this.pendingPick?.abort();
+    this.pendingPick = null;
+  }
+
+  /** Resolve items for the picked object or an empty canvas location. */
+  private showMenu(info: PickingInfo | null, x: number, y: number): void {
+    const pickInfo = info ?? {
       x,
       y,
       picked: false,
@@ -85,7 +134,6 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
             pickInfo
           }
         : null;
-    srcEvent.preventDefault();
     this.updateHTML();
   }
 
@@ -123,7 +171,9 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
     render(ui, rootElement);
   }
 
-  hide() {
+  /** Dismiss the menu, including one still waiting for a pick. */
+  hide(): void {
+    this.cancelPendingPick();
     this.menu = null;
     this.updateHTML();
   }

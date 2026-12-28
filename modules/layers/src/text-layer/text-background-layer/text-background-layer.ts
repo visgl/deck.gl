@@ -2,9 +2,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Layer, color, project32, picking, UNIT} from '@deck.gl/core';
+import {
+  Layer,
+  color,
+  project32,
+  picking,
+  UNIT,
+  _GPUVectorModel as GPUVectorModel
+} from '@deck.gl/core';
 import {Geometry} from '@luma.gl/engine';
-import {Model} from '@luma.gl/engine';
+import type {Model} from '@luma.gl/engine';
 
 import {TextBackgroundProps, textBackgroundUniforms} from './text-background-layer-uniforms';
 import {TextModuleProps, textUniforms} from '../text-uniforms';
@@ -165,7 +172,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {billboard, sizeScale, sizeUnits, sizeMinPixels, sizeMaxPixels, getLineWidth, fontSize} =
       this.props;
     let {padding, borderRadius} = this.props;
@@ -199,14 +206,15 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
       viewport: this.context.viewport
     };
     model.shaderInputs.setProps({textBackground: textBackgroundProps, text: textProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {
-    // a square that minimally cover the unit circle
-    const positions = [0, 0, 1, 0, 0, 1, 1, 1];
+    // Unit square, top row first: the shader flips y, so this order keeps the strip front-facing
+    // (counter-clockwise) and it survives back-face culling, which GlobeView enables by default
+    const positions = [0, 1, 1, 1, 0, 0, 1, 0];
 
-    return new Model(this.context.device, {
+    return new GPUVectorModel(this.context.device, {
       ...this.getShaders(),
       id: this.props.id,
       bufferLayout: this.getAttributeManager()!.getBufferLayouts(),

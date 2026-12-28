@@ -82,6 +82,7 @@ test('Tooltip - HTMLElement content', async () => {
   expect(tooltip.querySelector('kbd')).toBeTruthy();
   expect(tooltip.textContent).toContain('Zoom');
   expect(tooltip.textContent).toContain('⌘+');
+  expect(tooltip.contains(tip), 'the element itself, not a copy').toBe(true);
 });
 
 test('Tooltip - HTMLElement replacement on content change', async () => {
@@ -196,4 +197,28 @@ test('Tooltip - renders numeric zero content', async () => {
 
   const tooltip = componentContainer.querySelector('.deck-widget-tooltip');
   expect(tooltip?.textContent).toBe('0');
+});
+
+test('Tooltip - switching an open tooltip from an element to Preact content', async () => {
+  componentContainer = document.createElement('div');
+  document.body.appendChild(componentContainer);
+  const tip = document.createElement('span');
+  tip.textContent = 'Element';
+  const renderTooltip = (content: any) =>
+    render(
+      h(Tooltip, {content, children: h('button', {type: 'button'}, 'Trigger')}),
+      componentContainer!
+    );
+
+  renderTooltip(tip);
+  const button = componentContainer.querySelector('button') as HTMLButtonElement;
+  button.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+  await waitForPositionUpdate();
+  const tooltip = () => componentContainer!.querySelector('.deck-widget-tooltip');
+  expect(tooltip()?.contains(tip)).toBe(true);
+
+  renderTooltip(h('div', null, 'Preact'));
+  await waitForPositionUpdate();
+  expect(tooltip()?.contains(tip), 'the element is removed').toBe(false);
+  expect(tooltip()?.textContent).toBe('Preact');
 });

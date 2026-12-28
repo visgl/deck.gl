@@ -8,25 +8,32 @@ Ensure you follow the [Terms and Conditions](https://drive.google.com/file/d/1P7
 
 ### React
 
-**Important Note:** Mapbox-GL-JS v2.0 changed to a license that requires an API key for loading the library, which will prevent you from using `react-map-gl` ( a higher level library). They have an in-depth guide about it [here](https://github.com/visgl/react-map-gl/blob/v6.0.0/docs/get-started/mapbox-tokens.md).
-
-In short, if you want to use the library without a Mapbox token, then you have two options: use a `react-map-gl` version less than 6.0 (`npm i react-map-gl@5`), or [substitute `mapbox-gl` with a fork](https://github.com/visgl/react-map-gl/blob/v6.0.0/docs/get-started/get-started.md#using-with-a-mapbox-gl-fork).
+CARTO basemaps work with MapLibre GL JS, which doesn't need an access token.
 
 To install the dependencies from NPM:
 
 ```bash
-npm install deck.gl
-# or
-npm install @deck.gl/core @deck.gl/layers @deck.gl/carto
+npm install @deck.gl/core @deck.gl/layers @deck.gl/react @deck.gl/maplibre @deck.gl/carto react-map-gl maplibre-gl
 ```
 
-```js
-import {DeckGL} from '@deck.gl/react';
+In a bundled app, MapLibre GL JS 6 also needs the URL of its worker file. See [Configure the MapLibre worker](../../developer-guide/react/base-maps/using-with-maplibre.md#configure-the-maplibre-worker).
+
+```tsx
 import {Map} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {BASEMAP} from '@deck.gl/carto';
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller={true} layers={layers}>
-  <StaticMap mapStyle={BASEMAP.POSITRON} />
-</DeckGL>;
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+function App() {
+  return (
+    <Map initialViewState={INITIAL_VIEW_STATE} mapStyle={BASEMAP.POSITRON}>
+      <DeckGL>
+        <ScatterplotLayer id="points" data={DATA} getPosition={d => d.position} />
+      </DeckGL>
+    </Map>
+  );
+}
 ```
 
 ### Standalone
@@ -34,19 +41,20 @@ import {BASEMAP} from '@deck.gl/carto';
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core/@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- basemap provider -->
-<script src="https://unpkg.com/maplibre-gl/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
 ```js
@@ -65,7 +73,7 @@ const deckgl = new deck.DeckGL({
   onViewStateChange: ({viewState}) => {
     const {longitude, latitude, ...rest} = viewState;
     map.jumpTo({center: [longitude, latitude], ...rest});
-  }
+  },
   controller: true
 });
 ```

@@ -71,10 +71,10 @@ new TerrainExtension();
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -112,6 +112,15 @@ How data should be fitted to the terrain surface. If not specified, will be auto
     </tr>
   </tbody>
 </table>
+
+## Limitations
+
+When using `terrainDrawMode: 'offset'` on WebGPU, a custom layer with `operation: 'terrain'` must
+return three-dimensional bounds from `getBounds()`. Return `[[minX, minY, minZ], [maxX, maxY, maxZ]]`
+in the terrain layer's coordinate system and include the full elevation range of the surface.
+The offset pass uses that range to encode terrain heights.
+
+`TerrainLayer` and non-instanced `SimpleMeshLayer` meshes already provide the elevation range.
 
 ## Source
 

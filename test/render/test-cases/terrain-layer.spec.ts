@@ -6,7 +6,7 @@ import {describe} from 'vitest';
 import {runRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
-import {_GlobeView as GlobeView} from '@deck.gl/core';
+import {GlobeView} from '@deck.gl/core';
 import {GeoJsonLayer, IconLayer} from '@deck.gl/layers';
 import {TerrainLayer} from '@deck.gl/geo-layers';
 import {_TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
@@ -25,7 +25,8 @@ const DECODER = {
 };
 
 function waitAfterDefaultCompletion(waitMs = 0) {
-  let doneScheduled = false;
+  // Each test case runs on WebGL and on WebGPU, with a new Deck
+  let scheduledDeck: unknown = null;
 
   return ({deck, layers, done}) => {
     // Match the shared render test readiness check, then allow the terrain
@@ -34,8 +35,8 @@ function waitAfterDefaultCompletion(waitMs = 0) {
     const needsUpdate = deck.layerManager?.needsUpdate();
     const allLoaded = layers.every(layer => layer.isLoaded);
 
-    if (!needsUpdate && allLoaded && !doneScheduled) {
-      doneScheduled = true;
+    if (!needsUpdate && allLoaded && scheduledDeck !== deck) {
+      scheduledDeck = deck;
       if (waitMs > 0) {
         setTimeout(done, waitMs);
       } else {
@@ -66,7 +67,6 @@ const testCases = [
   },
   {
     name: 'terrain-extension-drape',
-    skip: ['webgpu'],
     viewState: {
       longitude: -122.45,
       latitude: 37.75,
@@ -91,17 +91,11 @@ const testCases = [
     goldenImage: './test/render/golden-images/terrain-extension-drape.png'
   },
   {
-    // GlobeView twin of the case above (same viewState; zoom 11.5 stays below GlobeView's zoom-12
-    // handoff to WebMercatorViewport), fills only. TerrainLayer switches its tile meshes to LNGLAT
-    // under GlobeViewport and TerrainExtension samples its Mercator-space cover FBOs through the
-    // globe -> Mercator inverse, so the draped fills follow the terrain on the globe.
-    // The stroke is left out on purpose: a draped PathLayer on GlobeView is re-tessellated twice
-    // per frame (Layer.activateViewport -> PathLayer.shouldUpdateState sees viewport.getSubdivisionStep(sourceCrs) /
-    // projectionMode flip between the Mercator terrain-cover pass and the globe screen pass),
-    // which flags needsRedraw every frame and starves the screenshot. Add `stroked` back once
-    // that is fixed.
+    // terrain-extension-drape in GlobeView, without outlines.
+    // Golden: the same choropleth fills draped over the terrain, on the globe.
+    // No stroke: a draped PathLayer on GlobeView re-tessellates every frame, so the screenshot
+    // never settles.
     name: 'terrain-extension-drape-fill-globe',
-    skip: ['webgpu'],
     views: new GlobeView({resolution: 36}),
     viewState: {
       longitude: -122.45,

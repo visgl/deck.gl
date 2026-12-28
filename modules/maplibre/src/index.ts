@@ -4,3 +4,4 @@
 
 export {default as MapLibreOverlay} from './overlay';
 export type {MapLibreOverlayProps} from './overlay';
+export type {MapLibreLayerProps} from './layer-utils';

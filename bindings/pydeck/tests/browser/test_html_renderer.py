@@ -19,7 +19,7 @@ d = Deck(
             get_radius=100,
             picking_radius=5,
             pickable=True,
-            get_color="rgb",
+            get_fill_color="rgb",
             get_position="position",
         ),
         Layer(

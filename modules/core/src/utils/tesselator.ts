@@ -197,8 +197,9 @@ export default abstract class Tesselator<GeometryT, NormalizedGeometryT, ExtraOp
     }
   }
 
+  /** Rebuild packed geometry for the full data set or a changed row range. */
   /* eslint-disable complexity,max-statements */
-  private _rebuildGeometry(dataRange?: {startRow: number; endRow?: number}): void {
+  protected _rebuildGeometry(dataRange?: {startRow: number; endRow?: number}): void {
     if (!this.data) {
       return;
     }

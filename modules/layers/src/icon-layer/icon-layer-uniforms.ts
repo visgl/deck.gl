@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 import {Texture} from '@luma.gl/core';
 
 const uniformBlock = `\
@@ -15,6 +15,7 @@ layout(std140) uniform iconUniforms {
   bool billboard;
   highp int sizeUnits;
   float alphaCutoff;
+  highp uint rowIndexOffset;
 } icon;
 `;
 
@@ -31,6 +32,7 @@ type IconUniformProps = {
   billboard: boolean;
   sizeUnits: number;
   alphaCutoff: number;
+  rowIndexOffset?: number;
 };
 
 export type IconProps = IconBindingProps & IconUniformProps;
@@ -45,8 +47,9 @@ export const iconUniforms = {
     sizeBasis: 'f32',
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
-    billboard: 'f32',
+    billboard: 'i32',
     sizeUnits: 'i32',
-    alphaCutoff: 'f32'
+    alphaCutoff: 'f32',
+    rowIndexOffset: 'u32'
   }
 } as const satisfies ShaderModule<IconProps>;

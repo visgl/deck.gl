@@ -4,7 +4,9 @@
 
 import type {Layer} from '@deck.gl/core';
 
+/** Props `MapLibreOverlay` reads from a layer in interleaved mode. */
 export type MapLibreLayerProps = {
+  /** The id of the map style layer to draw the layer before. */
   beforeId?: string;
 };
 

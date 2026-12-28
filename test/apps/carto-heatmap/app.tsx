@@ -6,22 +6,26 @@
 /* eslint-disable no-console */
 import React, {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import DeckGL from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import {HeatmapTileLayer, ClusterTileLayer, colorBins, colorContinuous} from '@deck.gl/carto';
 
 import {getColorRange} from './palette-utils';
 import {datasets} from './datasets';
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+/** The map's starting camera. */
 const INITIAL_VIEW_STATE = {
   longitude: -73.75,
   latitude: 40.73,
   zoom: 9,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
+
+/** Fills the window. The map is the app's root element, so it needs its own size. */
+const MAP_SIZE = {width: '100vw', height: '100vh'};
 
 // Configure your CARTO credentials
 const apiBaseUrl = 'https://gcp-us-east1.api.carto.com';
@@ -36,7 +40,10 @@ function normalize(value, min, max) {
 
 const cartoColorPalettes = ['OrYel', 'SunsetDark', 'Purp', 'Peach', 'BrwnYl', 'Earth', 'Temps'];
 
+/** A CARTO heatmap or cluster layer over a base map, with a panel to tune it. */
 function App() {
+  /** The map, once it has mounted, for `DeckGL` to attach to. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [selectedDataset, setSelectedDataset] = useState('H3 Table (Population)');
   const [selectedPalette, setSelectedPalette] = useState('OrYel');
   const [visualizationType, setVisualizationType] = useState<'heatmap' | 'cluster'>('cluster');
@@ -119,20 +126,26 @@ function App() {
 
   return (
     <>
-      <DeckGL
+      <Map
+        ref={setMap}
+        mapStyle={MAP_STYLE}
         initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        layers={[layer]}
-        getTooltip={({object}) => {
-          if (!object || !object.properties) return null;
-          const props = object.properties;
-          return Object.entries(props)
-            .map(([key, value]) => `${key}: ${value}`)
-            .join('\n');
-        }}
+        maxZoom={16}
+        style={MAP_SIZE}
       >
-        <Map mapStyle={MAP_STYLE} />
-      </DeckGL>
+        <DeckGL
+          map={map}
+          getTooltip={({object}) => {
+            if (!object || !object.properties) return null;
+            const props = object.properties;
+            return Object.entries(props)
+              .map(([key, value]) => `${key}: ${value}`)
+              .join('\n');
+          }}
+        >
+          <deckLayer layer={layer} />
+        </DeckGL>
+      </Map>
 
       <div id="control-panel">
         <h3>CARTO Visualization Test</h3>

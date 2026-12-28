@@ -6,7 +6,9 @@
 /* eslint-disable no-console */
 import React, {useMemo, useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL, {OrthographicView, ScatterplotLayer, PolygonLayer} from 'deck.gl';
+import {DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {ScatterplotLayer, PolygonLayer} from '@deck.gl/react/layers';
 
 import DataGenerator from './data-generator';
 
@@ -59,6 +61,7 @@ const polygonTransitionsByType = {
   }
 };
 
+/** Points and polygons that animate to new random data, with interpolation or a spring. */
 function Root() {
   const dataGenerator = useMemo(() => new DataGenerator());
   const [points, setPoints] = useState(dataGenerator.points);
@@ -75,34 +78,28 @@ function Root() {
     setTransitionType(currentTarget.value);
   });
 
-  const layers = [
-    new ScatterplotLayer({
-      data: points,
-      getPosition: d => d.position,
-      getFillColor: d => d.color,
-      getRadius: d => d.radius,
-      transitions: scatterplotTransitionsByType[transitionType]
-    }),
-    new PolygonLayer({
-      data: polygons,
-      stroked: true,
-      filled: true,
-      getPolygon: d => d.polygon,
-      getLineColor: d => d.color,
-      getFillColor: d => [d.color[0], d.color[1], d.color[2], 128],
-      getLineWidth: d => d.width,
-      transitions: polygonTransitionsByType[transitionType]
-    })
-  ];
-
   return (
     <div>
-      <DeckGL
-        views={new OrthographicView()}
-        controller={true}
-        initialViewState={initialViewState}
-        layers={layers}
-      />
+      <DeckGL controller={true} initialViewState={initialViewState}>
+        <OrthographicView />
+        <ScatterplotLayer
+          data={points}
+          getPosition={d => d.position}
+          getFillColor={d => d.color}
+          getRadius={d => d.radius}
+          transitions={scatterplotTransitionsByType[transitionType]}
+        />
+        <PolygonLayer
+          data={polygons}
+          stroked={true}
+          filled={true}
+          getPolygon={d => d.polygon}
+          getLineColor={d => d.color}
+          getFillColor={d => [d.color[0], d.color[1], d.color[2], 128]}
+          getLineWidth={d => d.width}
+          transitions={polygonTransitionsByType[transitionType]}
+        />
+      </DeckGL>
       <div id="control-panel">
         <button onClick={randomize}>Randomize</button>
         <select value={transitionType} onChange={onChangeTransitionType}>

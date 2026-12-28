@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import DeckGL from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {DeckGL as MapDeckGL} from '@deck.gl/react/maplibre';
 import {Map} from 'react-map-gl/maplibre';
 import styled from 'styled-components';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -48,6 +49,8 @@ const DemoContainer = styled.div`
   left: 0;
   top: 0;
   overflow: hidden;
+  /* Keeps the overlay canvas and map controls, which set z-index, under the source link */
+  isolation: isolate;
 
   @media screen and (max-width: 768px) {
     height: 60vh;
@@ -90,6 +93,7 @@ function evalObject(source, globals, output) {
   })`)(globals);
 }
 
+/** Creates an inline layer demo; sourceLink replaces Codepen for repository-only examples. */
 export function makeLayerDemo(config) {
   const {
     Layer,
@@ -98,7 +102,8 @@ export function makeLayerDemo(config) {
     mapStyle = true,
     attribution = false,
     initialViewState = INITIAL_VIEW_STATE,
-    imports
+    imports,
+    sourceLink
   } = config;
   config.initialViewState = initialViewState;
 
@@ -115,8 +120,12 @@ export function makeLayerDemo(config) {
 
   const layerProps = evalObject(props, imports);
 
+  // The map owns the camera. A reused map keeps its last camera, so pitch and bearing are set.
+  const {maxZoom, minZoom, ...mapViewState} = {pitch: 0, bearing: 0, ...initialViewState};
+
   function Demo() {
     const {colorMode} = useColorMode();
+    const [map, setMap] = React.useState(null);
 
     const layer = new Layer(layerProps);
 
@@ -128,23 +137,38 @@ export function makeLayerDemo(config) {
     return (
       <DemoPlaceholder>
         <DemoContainer>
-          <DeckGL
-            pickingRadius={5}
-            initialViewState={initialViewState}
-            getTooltip={styledGetTooltip}
-            controller={true}
-            layers={[layer]}
-          >
-            {mapStyle && (
-              <Map
-                reuseMaps
-                mapStyle={mapStyleSheet}
-              />
-            )}
-          </DeckGL>
+          {mapStyle ? (
+            <Map
+              ref={setMap}
+              reuseMaps
+              mapStyle={mapStyleSheet}
+              initialViewState={mapViewState}
+              maxZoom={maxZoom}
+              minZoom={minZoom}
+            >
+              <MapDeckGL map={map} pickingRadius={5} getTooltip={styledGetTooltip}>
+                <deckLayer layer={layer} />
+              </MapDeckGL>
+            </Map>
+          ) : (
+            <DeckGL
+              pickingRadius={5}
+              initialViewState={initialViewState}
+              getTooltip={styledGetTooltip}
+              controller={true}
+            >
+              <deckLayer layer={layer} />
+            </DeckGL>
+          )}
           {attribution && <OpenFreeMapAttribution />}
         </DemoContainer>
-        <DemoSourceLink onClick={() => gotoLayerSource(config, layer)}>
+        <DemoSourceLink
+          as={sourceLink ? 'a' : 'div'}
+          href={sourceLink}
+          target={sourceLink ? '_blank' : undefined}
+          rel={sourceLink ? 'noreferrer' : undefined}
+          onClick={sourceLink ? undefined : () => gotoLayerSource(config, layer)}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path
@@ -152,7 +176,7 @@ export function makeLayerDemo(config) {
               d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"
             />
           </svg>
-          Edit on Codepen
+          {sourceLink ? 'View source' : 'Edit on Codepen'}
         </DemoSourceLink>
       </DemoPlaceholder>
     );

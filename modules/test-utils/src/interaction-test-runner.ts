@@ -49,7 +49,7 @@ export class InteractionTestRunner extends TestRunner<InteractionTestCase, {}> {
     for (const event of testCase.events) {
       if (event.wait) {
         await sleep(event.wait);
-      } else {
+      } else if ('type' in event) {
         await window.browserTestDriver_emulateInput(event);
       }
     }

@@ -10,6 +10,8 @@ import TabItem from '@theme/TabItem';
 
 Displays a context menu on right-click events with customizable menu items based on picked objects.
 
+The widget prevents the browser menu immediately and picks asynchronously on WebGPU and WebGL2. Only the latest right-click can open the menu. Clicking elsewhere or calling `hide()` dismisses a pending menu.
+
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">
 
@@ -138,9 +140,10 @@ const deck = new Deck({
   <TabItem value="react" label="React">
 
 ```tsx
-import React, {useState, useCallback} from 'react';
-import DeckGL, {ContextMenuWidget} from '@deck.gl/react';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import React, {useState} from 'react';
+import {DeckGL} from '@deck.gl/react';
+import {ContextMenuWidget} from '@deck.gl/react/widgets';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -149,31 +152,24 @@ type Point = [longitude: number, latitude: number];
 function App() {
   const [points, setPoints] = useState<Point[]>([[-122.4, 37.78]]);
 
-  const getMenuItems = useCallback(getMenuItems: (info: PickingInfo<Point>) => {
+  const getMenuItems = (info: PickingInfo<Point>) => {
     if (info.layer?.id === 'points') {
       return [
         {
           value: 'delete',
           label: 'Delete point',
-          onSelect: () => {
-            points = points.filter((_, index) => index !== info.index);
-            deck.setProps({layers: [renderLayer()]});
-          }
-        }
-      ];
-    } else {
-      return [
-        {
-          value: 'add',
-          label: 'Add point',
-          onSelect: () => {
-            points = points.concat([info.coordinate as Point]);
-            deck.setProps({layers: [renderLayer()]});
-          }
+          onSelect: () => setPoints(current => current.filter((_, index) => index !== info.index))
         }
       ];
     }
-  }, []);
+    return [
+      {
+        value: 'add',
+        label: 'Add point',
+        onSelect: () => setPoints(current => current.concat([info.coordinate as Point]))
+      }
+    ];
+  };
 
   return (
     <DeckGL
@@ -183,17 +179,15 @@ function App() {
         zoom: 10
       }}
       controller
-      layers={[
-        new ScatterplotLayer<Point>({
-          id: 'points',
-          data: points,
-          getPosition: d => d,
-          getRadius: 5000,
-          getFillColor: [200, 0, 80],
-          pickable: true
-        })
-      ]}
     >
+      <ScatterplotLayer<Point>
+        id="points"
+        data={points}
+        getPosition={d => d}
+        getRadius={5000}
+        getFillColor={[200, 0, 80]}
+        pickable
+      />
       <ContextMenuWidget getMenuItems={getMenuItems} />
     </DeckGL>
   );

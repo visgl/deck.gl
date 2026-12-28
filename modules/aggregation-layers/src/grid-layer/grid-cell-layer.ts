@@ -5,8 +5,8 @@
 import {Texture} from '@luma.gl/core';
 import {UpdateParameters, Color} from '@deck.gl/core';
 import {ColumnLayer} from '@deck.gl/layers';
-import {CubeGeometry} from '@luma.gl/engine';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
+import GridCellGeometry from './grid-cell-geometry';
 import source from './grid-cell-layer.wgsl';
 import vs from './grid-cell-layer-vertex.glsl';
 import {GridProps, gridUniforms} from './grid-layer-uniforms';
@@ -27,7 +27,11 @@ type GridCellLayerProps = {
 
 export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
   null,
-  ExtraPropsT & Required<GridCellLayerProps>
+  ExtraPropsT &
+    Required<GridCellLayerProps> & {
+      /** Whether plain-array palette entries are normalized. */
+      normalizedColorRange?: boolean;
+    }
 > {
   static layerName = 'GridCellLayer';
 
@@ -76,12 +80,16 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     const {props, oldProps} = params;
     const model = this.state.fillModel!;
 
-    if (oldProps.colorRange !== props.colorRange) {
+    if (
+      oldProps.colorRange !== props.colorRange ||
+      oldProps.normalizedColorRange !== props.normalizedColorRange
+    ) {
       this.state.colorTexture?.destroy();
       this.state.colorTexture = createColorRangeTexture(
         this.context.device,
         props.colorRange,
-        props.colorScaleType
+        props.colorScaleType,
+        props.normalizedColorRange
       );
       const gridProps: Partial<GridProps> = {colorRange: this.state.colorTexture};
       model.shaderInputs.setProps({grid: gridProps});
@@ -96,12 +104,13 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     this.state.colorTexture?.destroy();
   }
 
+  /** Draws each cell as a box without a bottom face, so zero-height cells stay lit. */
   protected _updateGeometry() {
-    const geometry = new CubeGeometry();
+    const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       cellOriginCommon,
       cellSizeCommon,
@@ -137,6 +146,6 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
       column: {extruded, coverage},
       grid: gridProps
     });
-    fillModel.draw(this.context.renderPass);
+    fillModel.draw(this.context.renderPass, this.getModelDrawOptions(fillModel, opts));
   }
 }

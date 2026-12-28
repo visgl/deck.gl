@@ -156,8 +156,11 @@ def compute_view(points, view_proportion=1, view_type=ViewState):
     Parameters
     ----------
     points : list of list of float or pandas.DataFrame
-        A list of points
-    view_propotion : float, default 1
+        Supply pairs in [longitude, latitude] order, for example
+        ``[[-122.4, 37.8], [-73.9, 40.7]]``. For a DataFrame, select those
+        two columns in that order, e.g. ``compute_view(df[["lon", "lat"]])``.
+        Column names and the index are ignored.
+    view_proportion : float, default 1
         Proportion of the data that is meaningful to plot
     view_type : class constructor for pydeck.ViewState, default :class:`pydeck.bindings.view_state.ViewState`
         Class constructor for a viewport. In the current version of pydeck,

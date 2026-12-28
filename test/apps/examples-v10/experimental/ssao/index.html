@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screen-space ambient occlusion</title>
+    <style>
+      body {
+        margin: 0;
+        background: #24292c;
+        color: #f7f3e9;
+        font: 14px/1.4 system-ui, sans-serif;
+      }
+      #scene {
+        position: absolute;
+        inset: 0;
+      }
+      .controls {
+        position: absolute;
+        inset: 16px auto auto 16px;
+        max-width: calc(100% - 64px);
+        padding: 12px 16px;
+        border: 1px solid #565b5b;
+        border-radius: 10px;
+        background: #24292cf2;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 650;
+      }
+      input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: #e8b792;
+      }
+      p {
+        margin: 6px 0 0;
+        color: #d5d2c9;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="scene" role="main" aria-label="Interactive 3D scene"></div>
+    <section class="controls" aria-label="Effect controls">
+      <label><input id="ssao" type="checkbox" checked disabled /> Ambient occlusion</label>
+      <p>Drag to orbit. Scroll to zoom.</p>
+      <p id="status" role="status">Starting WebGPU…</p>
+    </section>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>
