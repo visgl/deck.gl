@@ -46,7 +46,7 @@ export function makePathShaderWGSL({
       if (!picking_isColorValid(varyings.pathPickingColor)) { discard; }
       var extensionColor = vec4<f32>(varyings.pathPickingColor, 1.0);
       DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
-      return vec4<f32>(varyings.pathPickingColor, 1.0);
+      return picking_getFragmentOutput(varyings.pathPickingColor, varyings.position);
     }
   `,
   colorFilter = /* wgsl */ `

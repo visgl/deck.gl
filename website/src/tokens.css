@@ -1,0 +1,73 @@
+/* deck.gl visual language: colours, type and shape as CSS variables.
+   The numbers after a colour are its contrast on each ground it may sit on. */
+:root {
+  /* Grounds */
+  --paper: #ffffff;
+  --tile: #f3f5fa;
+  /* Text: on paper, on tile */
+  --ink: #0c0f20; /* 19.01, 17.43 */
+  --ink-muted: #4f5c7d; /* 6.65, 6.09 */
+  --link: #006f94; /* 5.67, 5.20. The site blue, one step darker, because #00ade6 is 2.59 on white. */
+  --link-hover: #005a78; /* 7.68, 7.04 */
+  --danger: #b42318; /* 6.57, 6.03 */
+  /* Fills and lines */
+  --brand: #00ade6; /* A fill under --on-brand. Never text on a light ground. */
+  --on-brand: #0c0f20; /* 7.35 on --brand */
+  --hairline: #dfe3ec; /* Decoration only */
+  --control-border: #7a86a3; /* 3.64, 3.34 */
+  /* Code on --tile */
+  --code-text: #0c0f20; /* 17.43 */
+  --code-keyword: #8a5300; /* 5.80 */
+  --code-string: #0b6e69; /* 5.58 */
+  --code-quiet: #566180; /* 5.63 */
+
+  --font-sans: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-display: clamp(2.25rem, 1.5rem + 3vw, 3.75rem); /* The home page's h1 */
+  --text-title: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem); /* Section titles */
+  --text-body: 1.0625rem;
+  --text-code: 0.9375rem;
+  --text-fine: 0.875rem; /* Captions and credits. Nothing is smaller. */
+
+  --page-width: 1120px;
+  --radius: 10px;
+
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1); /* Things that arrive */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* Things that change place */
+  --time-hover: 120ms;
+  --time-panel: 180ms;
+  --time-picture: 240ms;
+}
+
+/* The dark theme. .night gives any band of a light page the same colours.
+   The footer is a night band too.
+   Contrast: on field, on surface, on raised. */
+[data-theme='dark'],
+.night,
+.footer {
+  --paper: #0c0f20;
+  --tile: #161b34;
+  --raised: #212848;
+  --ink: #e8ecf6; /* 16.08, 14.32, 12.15 */
+  --ink-muted: #a9b4cf; /* 9.16, 8.16, 6.92 */
+  --link: #00ade6; /* 7.35, 6.55, 5.55 */
+  --link-hover: #5bcdf2; /* 10.37, 9.24, 7.84 */
+  --danger: #ff9d7a; /* 9.37, 8.35, 7.08 */
+  --hairline: rgba(232, 236, 246, 0.16);
+  --control-border: #66739a; /* 4.06, 3.61, 3.07 */
+  --code-text: #e8ecf6;
+  --code-keyword: #ffb357; /* 9.54 on --tile */
+  --code-string: #9fd8c4; /* 10.56 on --tile */
+  --code-quiet: #93a0c0; /* 6.47 on --tile */
+  /* Picture accents. They belong to a picture, its caption or its code, and fail as text on white. */
+  --amber: #ffb357; /* 10.71 on field. The amber of the vis.gl mark. */
+  --teal: #46ded6; /* 11.48 on field */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --time-hover: 0ms;
+    --time-panel: 0ms;
+    --time-picture: 0ms;
+  }
+}

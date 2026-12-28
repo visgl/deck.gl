@@ -16,6 +16,7 @@ import type {NumberArray4} from '@math.gl/core/matrix';
 
 import {normalizeByteColor4} from '@luma.gl/shaders';
 import Pass from './pass';
+import ViewportClear from './viewport-clear';
 import type Viewport from '../viewports/viewport';
 import type View from '../views/view';
 import type Layer from '../lib/layer';
@@ -101,9 +102,17 @@ export type RenderStats = {
 export default class LayersPass extends Pass {
   _lastRenderIndex: number = -1;
   private _activatedLayers = new Set<Layer>();
+  /** Clears views on WebGPU. Created the first time a view sets `clear`. */
+  private _viewportClear?: ViewportClear;
 
   render(options: LayersPassRenderOptions): void {
     this._render(options);
+  }
+
+  /** Releases the GPU resources owned by this pass. */
+  cleanup(): void {
+    this._viewportClear?.destroy();
+    this._viewportClear = undefined;
   }
 
   protected _render(options: LayersPassRenderOptions): RenderStats[] {
@@ -191,11 +200,13 @@ export default class LayersPass extends Pass {
                   canvasContext,
                   shaderModuleProps,
                   viewport: subViewport,
-                  view,
+                  // World copies share one rectangle, so only the first one clears it.
+                  view: subViewport === subViewports[0] ? view : undefined,
                   pass,
                   layers: options.layers,
                   isPicking: options.isPicking,
-                  normalizedColors: options.normalizedColors
+                  normalizedColors: options.normalizedColors,
+                  colorMask: options.colorMask
                 },
                 drawLayerParams
               );
@@ -348,7 +359,8 @@ export default class LayersPass extends Pass {
       viewport,
       view,
       isPicking,
-      normalizedColors = false
+      normalizedColors = false,
+      colorMask
     }: {
       layers: Layer[];
       shaderModuleProps: Record<string, any>;
@@ -359,6 +371,7 @@ export default class LayersPass extends Pass {
       view?: View;
       isPicking?: boolean;
       normalizedColors?: boolean;
+      colorMask?: number;
     },
     drawLayerParams: DrawLayerParameters[],
     renderViewport?: [number, number, number, number]
@@ -406,17 +419,29 @@ export default class LayersPass extends Pass {
           stencilToUse = clearStencil;
         }
 
-        const clearRenderPass = this.device.beginRenderPass({
-          framebuffer,
-          parameters: {
+        if (this.device.type === 'webgpu') {
+          // WebGPU cannot begin a pass inside the open one.
+          this._viewportClear ??= new ViewportClear(this.device);
+          this._viewportClear.draw(renderPass, {
             viewport: glViewport,
-            scissorRect: glViewport
-          },
-          clearColor: colorToUse,
-          clearDepth: depthToUse,
-          clearStencil: stencilToUse
-        });
-        clearRenderPass.end();
+            clearColor: colorToUse,
+            clearDepth: depthToUse,
+            clearStencil: stencilToUse,
+            colorMask
+          });
+        } else {
+          const clearRenderPass = this.device.beginRenderPass({
+            framebuffer,
+            parameters: {
+              viewport: glViewport,
+              scissorRect: glViewport
+            },
+            clearColor: colorToUse,
+            clearDepth: depthToUse,
+            clearStencil: stencilToUse
+          });
+          clearRenderPass.end();
+        }
       }
     }
 
