@@ -697,6 +697,8 @@ The TextLayer has full support for Unicode characters. To reference a Unicode ch
 
 At the moment this layer doesn't render multi-color emojis.
 
+### Right-to-left text
+
 The layer draws the characters of a string from left to right, in the order they are stored. It does not apply the [Unicode Bidirectional Algorithm](https://unicode.org/reports/tr9/) and does not join Arabic letters, so right-to-left text such as Arabic or Hebrew comes out reversed, with Arabic letters in their isolated forms. To render it correctly, convert the string to visual order before it reaches the layer, for example with [mapbox-gl-rtl-text](https://github.com/mapbox/mapbox-gl-rtl-text):
 
 ```js
@@ -710,8 +712,6 @@ const layer = new TextLayer({
 ```
 
 This example assumes that labels are not wrapped with `maxWidth`. Wrapping text that is already in visual order puts the last words on the first line. To break a label into lines, pass the break positions as the second argument of `processBidirectionalText`.
-
-Arabic also needs a font that contains the Arabic Presentation Forms-B characters, such as Noto Sans Arabic. The browser draws characters that are missing from the font in a fallback font.
 
 ### Font Atlas Cache Limit
 
