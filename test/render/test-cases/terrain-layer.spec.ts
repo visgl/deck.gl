@@ -25,7 +25,8 @@ const DECODER = {
 };
 
 function waitAfterDefaultCompletion(waitMs = 0) {
-  let doneScheduled = false;
+  // Each test case runs on WebGL and on WebGPU, with a new Deck
+  let scheduledDeck: unknown = null;
 
   return ({deck, layers, done}) => {
     // Match the shared render test readiness check, then allow the terrain
@@ -34,8 +35,8 @@ function waitAfterDefaultCompletion(waitMs = 0) {
     const needsUpdate = deck.layerManager?.needsUpdate();
     const allLoaded = layers.every(layer => layer.isLoaded);
 
-    if (!needsUpdate && allLoaded && !doneScheduled) {
-      doneScheduled = true;
+    if (!needsUpdate && allLoaded && scheduledDeck !== deck) {
+      scheduledDeck = deck;
       if (waitMs > 0) {
         setTimeout(done, waitMs);
       } else {
