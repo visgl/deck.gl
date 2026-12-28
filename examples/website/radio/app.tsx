@@ -193,7 +193,6 @@ export default function App({
       onResize={updateViewportBounds}
     >
       <DeckGL
-        map={map}
         device={device}
         parameters={{depthCompare: 'always'}}
         layerFilter={layerFilter}

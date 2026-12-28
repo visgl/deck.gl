@@ -83,7 +83,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {HeatmapLayer} from '@deck.gl/aggregation-layers';
+import {HeatmapLayer} from '@deck.gl/react/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -92,25 +92,25 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new HeatmapLayer<BikeRack>({
-    id: 'HeatmapLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    aggregation: 'SUM',
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getWeight: (d: BikeRack) => d.SPACES,
-    radiusPixels: 25
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+    >
+      <HeatmapLayer<BikeRack>
+        id="HeatmapLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        aggregation="SUM"
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getWeight={(d: BikeRack) => d.SPACES}
+        radiusPixels={25}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -138,11 +138,11 @@ new HeatmapLayer<DataT>(...props: HeatmapLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

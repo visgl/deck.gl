@@ -35,4 +35,4 @@ const configuration = new JSONConfiguration({
 });
 ```
 
-See more details in the `Configuration Reference` section.
+See the [Conversion Reference](./conversion-reference.md) for how JSON refers to each of these catalogs.

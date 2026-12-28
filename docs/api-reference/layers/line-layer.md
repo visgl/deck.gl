@@ -59,11 +59,11 @@ type BartSegment = {
   outbound: number;
   from: {
     name: string;
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
   };
   to: {
     name: string;
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
   };
 };
 
@@ -96,7 +96,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {LineLayer} from '@deck.gl/layers';
+import {LineLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartSegment = {
@@ -104,36 +104,38 @@ type BartSegment = {
   outbound: number;
   from: {
     name: string;
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
   };
   to: {
     name: string;
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
   };
 };
 
 function App() {
-  const layer = new LineLayer<BartSegment>({
-    id: 'LineLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-segments.json',
-    
-    getColor: (d: BartSegment) => [Math.sqrt(d.inbound + d.outbound), 140, 0],
-    getSourcePosition: (d: BartSegment) => d.from.coordinates,
-    getTargetPosition: (d: BartSegment) => d.to.coordinates,
-    getWidth: 12,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartSegment>) => object && `${object.from.name} to ${object.to.name}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartSegment>) =>
+        object && `${object.from.name} to ${object.to.name}`
+      }
+    >
+      <LineLayer<BartSegment>
+        id="LineLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-segments.json"
+        getColor={(d: BartSegment) => [Math.sqrt(d.inbound + d.outbound), 140, 0]}
+        getSourcePosition={(d: BartSegment) => d.from.coordinates}
+        getTargetPosition={(d: BartSegment) => d.to.coordinates}
+        getWidth={12}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -183,10 +185,10 @@ new LineLayer<DataT>(...props: LineLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

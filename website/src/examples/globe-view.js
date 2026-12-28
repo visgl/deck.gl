@@ -27,7 +27,7 @@ class MultiViewDemo extends Component {
   static renderInfo(meta) {
     return (
       <div>
-        <p>The development of air traffic on selected dates between Feburary and October, 2020.</p>
+        <p>The development of air traffic on selected dates between February and October, 2020.</p>
         <p>
           Data source: <a href="https://zenodo.org/record/3974209">Crowdsourced air traffic data</a>{' '}
           from <a href="https://opensky-network.org"> The OpenSky Network</a>
@@ -44,7 +44,7 @@ class MultiViewDemo extends Component {
 
   render() {
     return (
-      <div style={{width: '100%', height: '100%', position: 'absolute', background: '#111'}}>
+      <div style={{width: '100%', height: '100%', position: 'absolute', background: '#0c0f20'}}>
         <App key={this.props.device?.type} {...this.props} />
       </div>
     );

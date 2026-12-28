@@ -854,3 +854,53 @@ test('Layer#updateModules', async () => {
     onError: err => expect(err).toBeFalsy()
   });
 });
+
+test('resolved opacity uses normal layer diffs and uniform transitions', () => {
+  const timeline = new Timeline();
+  const onStart = vi.fn();
+  const draws: number[] = [];
+  /** Records what a consumer sees without interpreting the source of opacity. */
+  class DerivedLayer extends Layer {
+    /** No layer resources are needed. */
+    initializeState() {}
+    /** Record the interpolated value. */
+    draw() {
+      draws.push(this.props.opacity);
+    }
+  }
+  testLayer({
+    Layer: DerivedLayer,
+    timeline,
+    testCases: [
+      {
+        title: 'initial caller value',
+        props: {opacity: 0, transitions: {opacity: {duration: 200, onStart}}},
+        onBeforeUpdate: () => timeline.setTime(0)
+      },
+      {
+        title: 'publish a resolved target',
+        updateProps: {},
+        onBeforeUpdate: ({layer}) => {
+          timeline.setTime(100);
+          layer.internalState!.setDerivedProps({opacity: 1});
+        },
+        onAfterUpdate: () => expect(onStart).toHaveBeenCalledOnce()
+      },
+      {
+        title: 'interpolate normally',
+        updateProps: {},
+        onBeforeUpdate: () => timeline.setTime(200),
+        onAfterUpdate: () => expect(draws.at(-1)).toBeCloseTo(0.5)
+      },
+      {
+        title: 'reach the resolved value',
+        updateProps: {},
+        onBeforeUpdate: () => timeline.setTime(300),
+        onAfterUpdate: () => expect(draws.at(-1)).toBe(1)
+      }
+    ],
+    onError: error => {
+      throw error;
+    }
+  });
+});

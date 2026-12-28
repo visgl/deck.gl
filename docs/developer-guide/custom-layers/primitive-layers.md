@@ -46,7 +46,7 @@ A choice to make is whether your GPU primitives (draw calls) should be instanced
 import {Model, CubeGeometry} from '@luma.gl/core';
 
 export default class CubeLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -63,7 +63,7 @@ export default class CubeLayer extends Layer {
 import {Model, Geometry} from '@luma.gl/core';
 
 export default class MyLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -73,12 +73,12 @@ export default class MyLayer extends Layer {
       }),
       vertexCount: 0,
       isIndexed: true
-    });
+    }));
   }
 }
 ```
 
-It is sometimes desirable to have a single layer render using multiple geometry primitives (e.g both circles and lines, or triangles and textured meshes etc), rather than creating separate layers. The custom [AxesLayer example](https://github.com/visgl/deck.gl/tree/master/examples/website/plot/plot-layer/axes-layer.js) uses this technique to share attributes between grids and labels.
+It is sometimes desirable to have a single layer render using multiple geometry primitives (e.g both circles and lines, or triangles and textured meshes etc), rather than creating separate layers. The custom [AxesLayer example](https://github.com/visgl/deck.gl/tree/master/examples/website/plot/plot-layer/axes-layer.ts) uses this technique to share attributes between grids and labels.
 
 
 #### Defining Attributes

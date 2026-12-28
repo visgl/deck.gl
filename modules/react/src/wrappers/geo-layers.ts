@@ -8,7 +8,6 @@ import type {ReactElement} from 'react';
 import {
   A5Layer as DeckA5Layer,
   GeohashLayer as DeckGeohashLayer,
-  GreatCircleLayer as DeckGreatCircleLayer,
   H3ClusterLayer as DeckH3ClusterLayer,
   H3HexagonLayer as DeckH3HexagonLayer,
   MVTLayer as DeckMVTLayer,
@@ -23,7 +22,6 @@ import {
 import type {
   A5LayerProps,
   GeohashLayerProps,
-  GreatCircleLayerProps,
   H3ClusterLayerProps,
   H3HexagonLayerProps,
   MVTLayerProps,
@@ -50,13 +48,6 @@ export function GeohashLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<GeohashLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
   return renderLayer(new DeckGeohashLayer(props as LayerProps<typeof DeckGeohashLayer>));
-}
-
-/** Renders `GreatCircleLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
-export function GreatCircleLayer<DataT = any, ExtraPropsT extends {} = {}>(
-  props: Partial<GreatCircleLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
-): ReactElement {
-  return renderLayer(new DeckGreatCircleLayer(props as LayerProps<typeof DeckGreatCircleLayer>));
 }
 
 /** Renders `H3ClusterLayer` from `@deck.gl/geo-layers`; takes the layer's props. */

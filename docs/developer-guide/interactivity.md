@@ -1023,7 +1023,7 @@ function App() {
   }, [])
 
   return <div onClick={onClick}>
-    <DeckGL ref={deckRef} ... />
+    <DeckGL ref={deckRef} /* ... */ />
   </div>;
 }
 ```

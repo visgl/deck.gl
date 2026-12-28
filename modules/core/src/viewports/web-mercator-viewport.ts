@@ -81,14 +81,12 @@ export type WebMercatorViewportOptions = {
   repeat?: boolean;
   /** Internal use */
   worldOffset?: number;
-  /** @deprecated Revert to approximated meter size calculation prior to v8.5 */
-  legacyMeterSizes?: boolean;
 };
 
 type MercatorCameraOptions = ViewportOptions &
   Pick<
     WebMercatorViewportOptions,
-    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'altitude' | 'repeat' | 'legacyMeterSizes'
+    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'altitude' | 'repeat'
   >;
 
 /**
@@ -107,8 +105,6 @@ export default class WebMercatorViewport extends Viewport {
 
   /** Each sub viewport renders one copy of the world if repeat:true. The list is generated and cached on first request. */
   private _subViewports: WebMercatorViewport[] | null;
-  /** @deprecated Revert to approximated meter size calculation prior to v8.5 */
-  private _pseudoMeters: boolean;
 
   constructor(opts: WebMercatorViewportOptions = {}) {
     const options = WebMercatorViewport._getViewportOptions(opts);
@@ -122,7 +118,6 @@ export default class WebMercatorViewport extends Viewport {
     this.fovy = options.fovy ?? 75;
     this.orthographic = options.orthographic ?? false;
     this._subViewports = options.repeat ? [] : null;
-    this._pseudoMeters = options.legacyMeterSizes ?? false;
     Object.freeze(this);
   }
 
@@ -302,31 +297,14 @@ export default class WebMercatorViewport extends Viewport {
     return this._subViewports;
   }
 
-  /** Returns whether two Web Mercator viewports use the same projection settings. */
-  equals(viewport: Viewport): boolean {
-    return (
-      viewport instanceof WebMercatorViewport &&
-      viewport._pseudoMeters === this._pseudoMeters &&
-      super.equals(viewport)
-    );
-  }
-
   projectPosition(xyz: number[], options: ProjectPositionOptions = {}): [number, number, number] {
     if (options.sourceCrs) return this._projectPositionFromCRS(xyz, options.sourceCrs);
-    if (this._pseudoMeters) {
-      const [x, y] = this.projectFlat(xyz);
-      return [x, y, (xyz[2] || 0) * this.distanceScales.unitsPerWorldUnit[2]];
-    }
     const [X, Y] = this.projectFlat(xyz);
     const Z = (xyz[2] || 0) * unitsPerMeter(xyz[1]);
     return [X, Y, Z];
   }
 
   unprojectPosition(xyz: number[]): [number, number, number] {
-    if (this._pseudoMeters) {
-      const [x, y] = this.unprojectFlat(xyz);
-      return [x, y, (xyz[2] || 0) / this.distanceScales.unitsPerWorldUnit[2]];
-    }
     const [X, Y] = this.unprojectFlat(xyz);
     const Z = (xyz[2] || 0) / unitsPerMeter(Y);
     return [X, Y, Z];

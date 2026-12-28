@@ -276,8 +276,8 @@ const hidden = new Set<string>();
 
 function renderLayers() {
   return [
-    new ScatterplotLayer({id: 'points', visible: !hidden.has('points'), ...}),
-    new GeoJsonLayer({id: 'boundaries', visible: !hidden.has('boundaries'), ...})
+    new ScatterplotLayer({id: 'points', visible: !hidden.has('points'), /* ... */}),
+    new GeoJsonLayer({id: 'boundaries', visible: !hidden.has('boundaries'), /* ... */})
   ];
 }
 

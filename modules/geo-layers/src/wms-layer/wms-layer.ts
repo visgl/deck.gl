@@ -57,7 +57,6 @@ const defaultProps: DefaultProps<WMSLayerProps> = {
   onImageLoad: {type: 'function', value: () => {}},
   onImageLoadError: {
     type: 'function',
-    compare: false,
     // eslint-disable-next-line
     value: (requestId: unknown, error: Error) => console.error(error, requestId)
   }

@@ -46,7 +46,7 @@ const defaultProps: DefaultProps<MVTLayerProps> = {
   ...GeoJsonLayer.defaultProps,
   coordinateSystem: 'OSMTile512',
   data: urlType,
-  onDataLoad: {type: 'function', value: null, optional: true, compare: false},
+  onDataLoad: {type: 'function', value: null, optional: true},
   uniqueIdProperty: '',
   highlightedFeatureId: null,
   loaders: [MVTWorkerLoader],

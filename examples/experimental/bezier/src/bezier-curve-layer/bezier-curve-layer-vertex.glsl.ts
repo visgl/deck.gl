@@ -11,11 +11,6 @@ in vec3 instanceSourcePositions;
 in vec3 instanceTargetPositions;
 in vec3 instanceControlPoints;
 in vec4 instanceColors;
-in vec3 instancePickingColors;
-
-uniform float numSegments;
-uniform float strokeWidth;
-uniform float opacity;
 
 out vec4 vColor;
 
@@ -27,14 +22,14 @@ vec2 getExtrusionOffset(vec2 line_clipspace, float offset_direction) {
   // rotate by 90 degrees
   dir_screenspace = vec2(-dir_screenspace.y, dir_screenspace.x);
 
-  vec2 offset_screenspace = dir_screenspace * offset_direction * strokeWidth / 2.0;
+  vec2 offset_screenspace = dir_screenspace * offset_direction * bezier.strokeWidth / 2.0;
   vec2 offset_clipspace = project_pixel_size_to_clipspace(offset_screenspace).xy;
 
   return offset_clipspace;
 }
 
 float getSegmentRatio(float index) {
-  return smoothstep(0.0, 1.0, index / numSegments);
+  return smoothstep(0.0, 1.0, index / bezier.numSegments);
 }
 
 vec4 computeBezierCurve(vec4 source, vec4 target, vec4 controlPoint, float segmentRatio) {
@@ -57,6 +52,9 @@ vec4 computeBezierCurve(vec4 source, vec4 target, vec4 controlPoint, float segme
 }
 
 void main(void) {
+  geometry.worldPosition = instanceSourcePositions;
+  geometry.worldPositionAlt = instanceTargetPositions;
+
   // Position
   vec3 sourcePos = project_position(instanceSourcePositions);
   vec3 targetPos = project_position(instanceTargetPositions);
@@ -69,6 +67,11 @@ void main(void) {
   float segmentIndex = positions.x;
   float segmentRatio = getSegmentRatio(segmentIndex);
   vec4 p = computeBezierCurve(source, target, controlPoint, segmentRatio);
+  geometry.position = computeBezierCurve(
+    vec4(sourcePos, 1.0), vec4(targetPos, 1.0), vec4(controlPointPos, 1.0), segmentRatio
+  );
+  geometry.uv = positions.xy;
+  geometry.pickingColor = picking_getPickingColorFromIndex(uint(gl_InstanceID));
 
   // next point
   float indexDir = mix(-1.0, 1.0, step(segmentIndex, 0.0));
@@ -79,12 +82,11 @@ void main(void) {
   float direction = float(positions.y);
   direction = mix(-1.0, 1.0, step(segmentIndex, 0.0)) *  direction;
   vec2 offset = getExtrusionOffset(nextP.xy - p.xy, direction);
+  DECKGL_FILTER_GL_POSITION(p, geometry);
   gl_Position = p + vec4(offset, 0.0, 0.0);
 
   // Color
-  vColor = vec4(instanceColors.rgb, instanceColors.a * opacity) / 255.;
-
-  // Set color to be rendered to picking fbo (also used to check for selection highlight).
-  picking_setPickingColor(instancePickingColors);
+  vColor = vec4(instanceColors.rgb, instanceColors.a * layer.opacity);
+  DECKGL_FILTER_COLOR(vColor, geometry);
 }
 `;

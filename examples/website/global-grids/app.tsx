@@ -4,16 +4,16 @@
 
 import React, {useState} from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {Map, useControl} from 'react-map-gl/maplibre';
-import {MapLibreOverlay as DeckOverlay} from '@deck.gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import {
   GeohashLayer,
   H3HexagonLayer,
-  H3HexagonLayerProps,
   QuadkeyLayer,
   S2Layer,
   A5Layer
-} from '@deck.gl/geo-layers';
+} from '@deck.gl/react/geo-layers';
+import type {H3HexagonLayerProps} from '@deck.gl/geo-layers';
 import type {Device} from '@luma.gl/core';
 import type {GlobeViewState} from '@deck.gl/core';
 import {getLandcoverQuery, LANDCOVER_LEGEND} from './landcover-palette';
@@ -78,54 +78,6 @@ export default function App({
     query
   } as Omit<H3HexagonLayerProps<GridCell>, 'data' | 'id'> & {beforeId: string};
 
-  const layers = [
-    loaded.includes('a5') &&
-      new A5Layer<GridCell>({
-        id: 'a5-layer',
-        // Sample row (id,value): fbba00000000000,15
-        data: `${DATA_URL}${GRID_DATA_FILES.a5}`,
-        visible: gridSystem === 'a5',
-        getPentagon: {sql: 'id'},
-        ...commonLayerProps
-      }),
-    loaded.includes('geohash') &&
-      new GeohashLayer<GridCell>({
-        id: 'geohash-layer',
-        // Sample row (id,value): 0000,15
-        data: `${DATA_URL}${GRID_DATA_FILES.geohash}`,
-        visible: gridSystem === 'geohash',
-        getGeohash: {sql: 'id'},
-        ...commonLayerProps
-      }),
-    loaded.includes('h3') &&
-      new H3HexagonLayer<GridCell>({
-        id: 'h3-layer',
-        // Sample row (id,value): 8400011ffffffff,15
-        data: `${DATA_URL}${GRID_DATA_FILES.h3}`,
-        visible: gridSystem === 'h3',
-        getHexagon: {sql: 'id'},
-        ...commonLayerProps
-      }),
-    loaded.includes('quadkey') &&
-      new QuadkeyLayer<GridCell>({
-        id: 'quadkey-layer',
-        // Sample row (id,value): 011021211,15
-        data: `${DATA_URL}${GRID_DATA_FILES.quadkey}`,
-        visible: gridSystem === 'quadkey',
-        getQuadkey: {sql: 'id'},
-        ...commonLayerProps
-      }),
-    loaded.includes('s2') &&
-      new S2Layer<GridCell>({
-        id: 's2-layer',
-        // Sample row (id,value): 00964,9
-        data: `${DATA_URL}${GRID_DATA_FILES.s2}`,
-        visible: gridSystem === 's2',
-        getS2Token: {sql: 'id'},
-        ...commonLayerProps
-      })
-  ];
-
   return (
     <div
       style={{
@@ -149,7 +101,58 @@ export default function App({
         dragRotate={false}
         maxPitch={0}
       >
-        <DeckGLOverlay key={device?.type} device={device} layers={layers} interleaved={!isWebGPU} />
+        <DeckGL key={device?.type} device={device} interleaved={!isWebGPU}>
+          {loaded.includes('a5') && (
+            <A5Layer<GridCell>
+              id="a5-layer"
+              // Sample row (id,value): fbba00000000000,15
+              data={`${DATA_URL}${GRID_DATA_FILES.a5}`}
+              visible={gridSystem === 'a5'}
+              getPentagon={{sql: 'id'}}
+              {...commonLayerProps}
+            />
+          )}
+          {loaded.includes('geohash') && (
+            <GeohashLayer<GridCell>
+              id="geohash-layer"
+              // Sample row (id,value): 0000,15
+              data={`${DATA_URL}${GRID_DATA_FILES.geohash}`}
+              visible={gridSystem === 'geohash'}
+              getGeohash={{sql: 'id'}}
+              {...commonLayerProps}
+            />
+          )}
+          {loaded.includes('h3') && (
+            <H3HexagonLayer<GridCell>
+              id="h3-layer"
+              // Sample row (id,value): 8400011ffffffff,15
+              data={`${DATA_URL}${GRID_DATA_FILES.h3}`}
+              visible={gridSystem === 'h3'}
+              getHexagon={{sql: 'id'}}
+              {...commonLayerProps}
+            />
+          )}
+          {loaded.includes('quadkey') && (
+            <QuadkeyLayer<GridCell>
+              id="quadkey-layer"
+              // Sample row (id,value): 011021211,15
+              data={`${DATA_URL}${GRID_DATA_FILES.quadkey}`}
+              visible={gridSystem === 'quadkey'}
+              getQuadkey={{sql: 'id'}}
+              {...commonLayerProps}
+            />
+          )}
+          {loaded.includes('s2') && (
+            <S2Layer<GridCell>
+              id="s2-layer"
+              // Sample row (id,value): 00964,9
+              data={`${DATA_URL}${GRID_DATA_FILES.s2}`}
+              visible={gridSystem === 's2'}
+              getS2Token={{sql: 'id'}}
+              {...commonLayerProps}
+            />
+          )}
+        </DeckGL>
       </Map>
     </div>
   );
@@ -158,10 +161,4 @@ export default function App({
 export async function renderToDOM(container: HTMLDivElement) {
   const root = createRoot(container);
   root.render(<App gridSystem="h3" />);
-}
-
-function DeckGLOverlay(props) {
-  const overlay = useControl(() => new DeckOverlay(props));
-  overlay.setProps(props);
-  return null;
 }

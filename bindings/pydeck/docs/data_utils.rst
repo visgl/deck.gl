@@ -34,7 +34,7 @@ Our goal is to quickly color the data by category.
 >>>     },
 >>>     {
 >>>         'site': 'Kensington Palace',
->>>         'attraction_type': 'Palace':
+>>>         'attraction_type': 'Palace',
 >>>         'lat': 51.5046188,
 >>>         'lng': -0.1839472
 >>>     },
@@ -59,7 +59,7 @@ Our goal is to quickly color the data by category.
     },
     {
         'site': 'Kensington Palace',
-        'attraction_type': 'Palace':
+        'attraction_type': 'Palace',
         'lat': 51.5046188,
         'lng': -0.1839472,
         'color': [53, 243, 130]

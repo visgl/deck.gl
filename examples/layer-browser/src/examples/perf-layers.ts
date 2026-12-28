@@ -44,7 +44,7 @@ const PointCloudLayerExample = {
     getNormal: d => d.normal,
     getColor: d => d.color,
     opacity: 1,
-    radiusPixels: 4,
+    pointSize: 4,
     pickable: true
   }
 };
@@ -60,7 +60,7 @@ const PointCloudLayerExample2 = {
     getNormal: d => [d.normal[0] * 1e-5, d.normal[1] * 1e-5, d.normal[2]],
     getColor: d => d.color,
     opacity: 1,
-    radiusPixels: 4,
+    pointSize: 4,
     pickable: true
   }
 };
@@ -80,7 +80,6 @@ const PathLayerMetersExample = {
     autoHighlight: false,
     highlightColor: [255, 255, 255, 255],
     sizeScale: 200,
-    rounded: false,
     getMarkerPercentages: () => [],
     coordinateSystem: 'meter-offsets',
     coordinateOrigin: dataSamples.positionOrigin

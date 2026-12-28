@@ -20,7 +20,9 @@ export const DeckGL = createDeckGL<MapboxOverlayProps, MapboxOverlay, ControlHos
   /** `MapboxOverlay` renders deck.gl views beside the map's own view, which has the id 'mapbox'. */
   forwardViews: true,
   /** Adds the overlay to the `map` prop's map as a control. */
-  attach: attachControl
+  attach: attachControl,
+  /** Attaches to an enclosing React Map GL `<Map>` when `map` is not passed. */
+  hostTypes: ['mapbox']
 });
 
 export type {MapboxOverlay, MapboxOverlayProps};

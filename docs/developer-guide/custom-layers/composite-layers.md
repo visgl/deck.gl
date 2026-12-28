@@ -67,7 +67,7 @@ LabeledIconLayer.defaultProps = {
   fontWeight: DEFAULT_FONT_WEIGHT,
   // Text accessors
   getText: {type: 'accessor', value: x => x.text},
-  getTextSize: {type: 'accessor', value: 12}
+  getTextSize: {type: 'accessor', value: 12},
   getTextColor: {type: 'accessor', value: [0, 0, 0, 255]}
 }
 ```
@@ -130,7 +130,7 @@ class LabeledIconLayer extends CompositeLayer {
 
         getPosition: this.props.getPosition,
         getText: this.props.getText,
-        getSize: this.props.getTextSize
+        getSize: this.props.getTextSize,
         getColor: this.props.getTextColor
       })
     ];
@@ -148,7 +148,7 @@ class LabeledIconLayer extends CompositeLayer {
     return [
       // the icons
       new IconLayer({
-        ...
+        // ...
         updateTriggers: {
           getPosition: this.props.updateTriggers.getPosition,
           getIcon: this.props.updateTriggers.getIcon,
@@ -158,7 +158,7 @@ class LabeledIconLayer extends CompositeLayer {
       }),
       // the labels
       new TextLayer({
-        ...
+        // ...
         updateTriggers: {
           getPosition: this.props.updateTriggers.getPosition,
           getText: this.props.updateTriggers.getText,
@@ -215,7 +215,7 @@ class LabeledIconLayer extends CompositeLayer {
 
         getPosition: this.props.getPosition,
         getText: this.props.getText,
-        getSize: this.props.getTextSize
+        getSize: this.props.getTextSize,
         getColor: this.props.getTextColor,
 
         updateTriggers: {
@@ -239,7 +239,7 @@ In this case, The composite layer may intercept the event info and modify it by 
 ```js
 class AwesomeCompositeLayer extends CompositeLayer {
 
-  ...
+  // ...
 
   getPickingInfo({info, sourceLayer}) {
     // override info.object

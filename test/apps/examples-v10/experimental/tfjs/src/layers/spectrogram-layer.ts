@@ -31,9 +31,9 @@ export class SpectrogramLayer extends CompositeLayer<{
     uv: number[];
   };
 
-  initializeState({gl}) {
+  initializeState({device}) {
     this.setState({
-      tfContext: CustomTFContext.getDefaultContext(gl)
+      tfContext: CustomTFContext.getDefaultContext(device.handle as WebGL2RenderingContext)
     });
   }
 

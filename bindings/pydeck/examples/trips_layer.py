@@ -27,7 +27,8 @@ layer = pdk.Layer(
     get_color=[253, 128, 93],
     opacity=0.8,
     width_min_pixels=5,
-    rounded=True,
+    cap_rounded=True,
+    joint_rounded=True,
     trail_length=600,
     current_time=500,
 )
