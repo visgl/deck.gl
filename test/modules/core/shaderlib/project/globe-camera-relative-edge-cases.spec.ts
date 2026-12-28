@@ -98,7 +98,7 @@ test.each([
   }
 ])('GlobeView: a $name point cloud keeps its outward normal', async props => {
   // The camera-relative view supports only geographic positions
-  const views = [new AbsoluteGlobeView()];
+  const views: GlobeView[] = [new AbsoluteGlobeView()];
   if (props.coordinateSystem === 'lnglat') views.push(CAMERA_RELATIVE_VIEW);
   for (const view of views) {
     await withDeck(view, async (deck, read) => {
