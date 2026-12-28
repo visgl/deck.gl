@@ -479,8 +479,10 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
   if (inwardLength == 0.0) {
     return clipPosition;
   }
-  // Ray through the inward edge of the footprint
-  let footprint = project_pixel_size_float(GLOBE_BILLBOARD_FOOTPRINT_PIXELS);
+  // Ray through the inward edge of the footprint. The surface is lower past the point of the globe
+  // below the camera, so the edge stops there
+  let inwardLimit = anchorDistance * inwardLength / max(dot(-eye, direction), 1e-6);
+  let footprint = min(project_pixel_size_float(GLOBE_BILLBOARD_FOOTPRINT_PIXELS), inwardLimit);
   let edgeDirection = normalize(ray + inward / inwardLength * footprint);
   let surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
   let edgeDistance = project_globe_ray_distance_(eye, edgeDirection, surfaceDistance);

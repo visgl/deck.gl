@@ -14,11 +14,8 @@ import {
 } from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {Buffer, type Device} from '@luma.gl/core';
-import {Computation} from '@luma.gl/engine';
 import type {NumberArray3} from '@math.gl/core/matrix';
-import type {ShaderModule} from '@luma.gl/shaders';
-import {runOnGPU, testUniforms} from './project-glsl-test-utils';
+import {runOnGPU, runWGSL, testUniforms, wgslVec3} from './project-glsl-test-utils';
 
 const EARTH_RADIUS = 6370972;
 const GLOBE_METERS_TO_COMMON = 256 / EARTH_RADIUS;
@@ -49,46 +46,6 @@ function getEastNorthUp(longitude: number, latitude: number): number[][] {
     [Math.sin(lambda) * Math.cos(phi), -Math.cos(lambda) * Math.cos(phi), Math.sin(phi)]
   ];
 }
-
-/** Runs a WGSL compute snippet that writes `count` vec4 results to `output`. */
-async function runWGSL(
-  webgpuDevice: Device,
-  modules: ShaderModule[],
-  props: {project: ProjectProps},
-  body: string,
-  count: number
-): Promise<Float32Array> {
-  const output = webgpuDevice.createBuffer({
-    byteLength: count * 16,
-    usage: Buffer.STORAGE | Buffer.COPY_SRC
-  });
-  const computation = new Computation(webgpuDevice, {
-    modules,
-    source: `
-      @group(0) @binding(0) var<storage, read_write> output: array<vec4<f32>>;
-      @compute @workgroup_size(1)
-      fn main() {
-        ${body}
-      }`,
-    bindings: {output}
-  });
-  try {
-    computation.shaderInputs.setProps(props);
-    computation.predraw(webgpuDevice.commandEncoder);
-    const pass = webgpuDevice.beginComputePass();
-    computation.dispatch(pass, 1);
-    pass.end();
-    webgpuDevice.submit();
-    const bytes = await output.readAsync();
-    return new Float32Array(bytes.buffer, bytes.byteOffset, count * 4);
-  } finally {
-    computation.destroy();
-    output.destroy();
-  }
-}
-
-// Exponent notation keeps the tiny horizontal component of a position at a pole
-const wgslVec3 = (value: number[]) => `vec3<f32>(${value.map(x => x.toExponential(9)).join(', ')})`;
 
 for (const backend of ['webgl', 'webgpu'] as const) {
   test(`project_get_orientation_matrix points east, north and up on the globe: ${backend}`, async ({

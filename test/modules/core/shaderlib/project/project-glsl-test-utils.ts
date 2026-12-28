@@ -5,7 +5,8 @@
 import {equals, NumericArray, NumberArray2, NumberArray3, NumberArray4} from '@math.gl/core/matrix';
 import type {ShaderModule} from '@luma.gl/shaders';
 
-import {BufferTransform, BufferTransformProps} from '@luma.gl/engine';
+import {Buffer, type Device} from '@luma.gl/core';
+import {BufferTransform, BufferTransformProps, Computation} from '@luma.gl/engine';
 import {ProjectProps} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils';
 import {getSourceCRS} from '@deck.gl/core/shaderlib/project/coordinate-systems';
@@ -89,6 +90,47 @@ export async function runOnGPU({
     transform.destroy();
   }
 }
+
+/** Runs a WGSL compute snippet that writes `count` vec4 results to `output`. */
+export async function runWGSL(
+  webgpuDevice: Device,
+  modules: ShaderModule[],
+  props: {project: ProjectProps},
+  body: string,
+  count: number
+): Promise<Float32Array> {
+  const output = webgpuDevice.createBuffer({
+    byteLength: count * 16,
+    usage: Buffer.STORAGE | Buffer.COPY_SRC
+  });
+  const computation = new Computation(webgpuDevice, {
+    modules,
+    source: `
+      @group(0) @binding(0) var<storage, read_write> output: array<vec4<f32>>;
+      @compute @workgroup_size(1)
+      fn main() {
+        ${body}
+      }`,
+    bindings: {output}
+  });
+  try {
+    computation.shaderInputs.setProps(props);
+    computation.predraw(webgpuDevice.commandEncoder);
+    const pass = webgpuDevice.beginComputePass();
+    computation.dispatch(pass, 1);
+    pass.end();
+    webgpuDevice.submit();
+    const bytes = await output.readAsync();
+    return new Float32Array(bytes.buffer, bytes.byteOffset, count * 4);
+  } finally {
+    computation.destroy();
+    output.destroy();
+  }
+}
+
+/** WGSL literal. Exponent notation keeps the tiny horizontal component of a position at a pole. */
+export const wgslVec3 = (value: number[]) =>
+  `vec3<f32>(${value.map(x => x.toExponential(9)).join(', ')})`;
 
 export function verifyGPUResult(
   actual: Float32Array,
