@@ -338,11 +338,12 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
     if (!result) {
       // Otherwise, calculate bounding box from positions
-      const {attributes} = getGeometry(mesh as Exclude<Mesh, GPUVectorGeometry>);
-      attributes.POSITION = attributes.POSITION || attributes.positions;
+      const {attributes} =
+        mesh instanceof Geometry ? mesh : getGeometry(mesh as Exclude<Mesh, GPUVectorGeometry>);
+      const POSITION = attributes.POSITION || attributes.positions;
 
       //@ts-expect-error
-      result = getMeshBoundingBox(attributes);
+      result = getMeshBoundingBox({POSITION});
     }
 
     const matrixAttribute = this.getAttributeManager()?.getAttributes().instanceModelMatrix;
