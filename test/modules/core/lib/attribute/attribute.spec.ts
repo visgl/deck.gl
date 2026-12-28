@@ -1453,46 +1453,52 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
 });
 
 for (const backend of ['webgl', 'webgpu'] as const) {
-  test.each([
+  test.for<[string, (attribute: Attribute) => boolean]>([
     [
       'binary rows',
-      (attribute: Attribute) =>
+      attribute =>
         attribute.setBinaryValue({value: new Float32Array([1, 9, 2, 9, 3, 9, 4, 9]), stride: 8})
     ],
     [
       'an external array',
-      (attribute: Attribute) =>
+      attribute =>
         attribute.setExternalBuffer({value: new Float32Array([1, 9, 2, 9, 3, 9, 4, 9]), stride: 8})
     ],
-    ['a constant', (attribute: Attribute) => attribute.setConstantValue(null, [9])]
-  ])(`Attribute#updateBuffer writes every row after %s - ${backend}`, async (_name, supply) => {
-    const testDevice = backend === 'webgl' ? device : await getWebGPUTestDevice();
-    if (!testDevice) return;
-    const attribute = new Attribute(testDevice, {id: 'radius', size: 1, accessor: 'getRadius'});
-    /** Runs the updater for the changed rows and returns the first four uploaded rows. */
-    const update = async (data: number[], dataRange?: {startRow: number; endRow: number}) => {
-      attribute.setExternalBuffer();
-      attribute.setBinaryValue();
-      attribute.setNeedsUpdate('data', dataRange);
-      attribute.allocate(data.length);
-      attribute.updateBuffer({
-        numInstances: data.length,
-        data,
-        props: {getRadius: (row: number) => row},
-        context: null
-      });
-      const bytes = await attribute.getBuffer()!.readAsync(0, 16);
-      return Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 4));
-    };
-    try {
-      supply(attribute);
-      expect(await update([1, 5, 3, 4], {startRow: 1, endRow: 2})).toEqual([1, 5, 3, 4]);
-      // The buffer now holds rows from the updater, so only the changed row is written
-      const write = vi.spyOn(attribute.getBuffer()!, 'write');
-      expect(await update([1, 5, 6, 4], {startRow: 2, endRow: 3})).toEqual([1, 5, 6, 4]);
-      expect(write.mock.calls.map(([data]) => data.byteLength)).toEqual([4]);
-    } finally {
-      attribute.delete();
+    ['a constant', attribute => attribute.setConstantValue(null, [9])]
+  ])(
+    `Attribute#updateBuffer writes every row after %s - ${backend}`,
+    async ([, supply], {skip}) => {
+      const testDevice = backend === 'webgl' ? device : await getWebGPUTestDevice();
+      if (!testDevice) {
+        skip();
+        return;
+      }
+      const attribute = new Attribute(testDevice, {id: 'radius', size: 1, accessor: 'getRadius'});
+      /** Runs the updater for the changed rows and returns the first four uploaded rows. */
+      const update = async (data: number[], dataRange?: {startRow: number; endRow: number}) => {
+        attribute.setExternalBuffer();
+        attribute.setBinaryValue();
+        attribute.setNeedsUpdate('data', dataRange);
+        attribute.allocate(data.length);
+        attribute.updateBuffer({
+          numInstances: data.length,
+          data,
+          props: {getRadius: (row: number) => row},
+          context: null
+        });
+        const bytes = await attribute.getBuffer()!.readAsync(0, 16);
+        return Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 4));
+      };
+      try {
+        supply(attribute);
+        expect(await update([1, 5, 3, 4], {startRow: 1, endRow: 2})).toEqual([1, 5, 3, 4]);
+        // The buffer now holds rows from the updater, so only the changed row is written
+        const write = vi.spyOn(attribute.getBuffer()!, 'write');
+        expect(await update([1, 5, 6, 4], {startRow: 2, endRow: 3})).toEqual([1, 5, 6, 4]);
+        expect(write.mock.calls.map(([data]) => data.byteLength)).toEqual([4]);
+      } finally {
+        attribute.delete();
+      }
     }
-  });
+  );
 }
