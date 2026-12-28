@@ -6,7 +6,13 @@ import {test, expect, vi} from 'vitest';
 
 import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 
-import {PathLayer, PolygonLayer, SolidPolygonLayer} from 'deck.gl';
+import {
+  PathLayer,
+  PolygonLayer,
+  SolidPolygonLayer,
+  WebMercatorViewport,
+  GlobeViewport
+} from 'deck.gl';
 
 import * as FIXTURES from 'deck.gl-test/data';
 
@@ -213,6 +219,90 @@ test('PolygonLayer repeats normalized callback colors across RGB child vertices'
           expect(
             Array.from(stroke.getAttributeManager()!.attributes.instanceColors.value!.slice(0, 6))
           ).toEqual([0, 255, 128, 0, 255, 128]);
+        }
+      }
+    ]
+  });
+});
+
+/** Returns the start and end longitude of every outline segment that a PolygonLayer draws. */
+function getOutlineSegments(subLayers: any[]): [number, number][] {
+  const stroke = subLayers.find(layer => layer.id.endsWith('-stroke'));
+  const {pathTesselator} = stroke.state;
+  const positions = pathTesselator.get('positions');
+  const segmentTypes = pathTesselator.get('segmentTypes');
+  const segments: [number, number][] = [];
+  for (let i = 0; i < pathTesselator.instanceCount - 1; i++) {
+    // Segments with this flag are not drawn
+    if (!(segmentTypes[i] & 4)) {
+      segments.push([positions[i * 3], positions[i * 3 + 3]]);
+    }
+  }
+  return segments;
+}
+
+/** Longest longitude difference between the ends of a segment. */
+function getLongestSpan(segments: [number, number][]): number {
+  return Math.max(...segments.map(([start, end]) => Math.abs(end - start)));
+}
+
+test.each([
+  ['WebMercatorViewport', new WebMercatorViewport({width: 100, height: 100, zoom: 1})],
+  ['GlobeViewport', new GlobeViewport({width: 100, height: 100, zoom: 1})],
+  [
+    'GlobeViewport with resolution',
+    new GlobeViewport({width: 100, height: 100, zoom: 1, resolution: 36})
+  ]
+])('PolygonLayer cuts outlines at the 180th meridian with wrapLongitude: %s', (_, viewport) => {
+  const outerRing = [
+    [170, -20],
+    [170, 20],
+    [-170, 20],
+    [-170, -20]
+  ];
+  const hole = [
+    [175, -10],
+    [-175, -10],
+    [-175, 10],
+    [175, 10]
+  ];
+  const awayFromMeridian = [
+    [0, 0],
+    [10, 0],
+    [10, 10]
+  ];
+
+  testLayer({
+    Layer: PolygonLayer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        title: 'wrapLongitude: false',
+        props: {data: [[outerRing, hole], awayFromMeridian], getPolygon: d => d},
+        onAfterUpdate: ({subLayers}) => {
+          const segments = getOutlineSegments(subLayers);
+          expect(segments).toHaveLength(4 + 4 + 3);
+          expect(getLongestSpan(segments)).toBe(350);
+        }
+      },
+      {
+        title: 'wrapLongitude: true',
+        updateProps: {wrapLongitude: true},
+        onAfterUpdate: ({subLayers}) => {
+          const segments = getOutlineSegments(subLayers);
+          // Two edges of each ring cross the meridian and are drawn as two segments
+          expect(segments).toHaveLength(6 + 6 + 3);
+          expect(getLongestSpan(segments)).toBe(10);
+        }
+      },
+      {
+        title: 'wrapLongitude: false again',
+        updateProps: {wrapLongitude: false},
+        onAfterUpdate: ({subLayers}) => {
+          expect(getOutlineSegments(subLayers)).toHaveLength(4 + 4 + 3);
         }
       }
     ]

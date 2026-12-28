@@ -6,7 +6,7 @@ import {describe} from 'vitest';
 import {runRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
-import {OrthographicView, GlobeView} from '@deck.gl/core';
+import {MapView, OrthographicView, GlobeView} from '@deck.gl/core';
 import {PolygonLayer} from '@deck.gl/layers';
 import {Fp64Extension, PathStyleExtension} from '@deck.gl/extensions';
 
@@ -95,6 +95,46 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/polygon-dash.png'
+  },
+  {
+    // Golden: Half of a hexagon at each side of the map, with a hole. Outlines stop at the 180th
+    // meridian and none cross the middle of the map.
+    name: 'polygon-wrap-longitude',
+    views: new MapView({repeat: false}),
+    viewState: {
+      latitude: 0,
+      longitude: 0,
+      zoom: 0.5
+    },
+    layers: [
+      new PolygonLayer({
+        id: 'polygon-wrap-longitude',
+        data: [
+          [
+            [
+              [150, 0],
+              [165, 30],
+              [-165, 30],
+              [-150, 0],
+              [-165, -30],
+              [165, -30]
+            ],
+            [
+              [170, 10],
+              [170, -10],
+              [-170, -10],
+              [-170, 10]
+            ]
+          ]
+        ],
+        getPolygon: d => d,
+        wrapLongitude: true,
+        getLineColor: [0, 0, 0],
+        getFillColor: [160, 160, 0],
+        lineWidthMinPixels: 4
+      })
+    ],
+    goldenImage: './test/render/golden-images/polygon-wrap-longitude.png'
   },
   {
     name: 'polygon-globe',
