@@ -156,8 +156,8 @@ type PathDashTessellation = {
   instanceCount: number;
   /** Whether the tessellator normalizes paths. */
   normalize: boolean;
-  /** Whether the tessellator packs positions for WebGPU. */
-  opts?: {isWebGPU?: boolean};
+  /** Options that make the tessellator pack the positions of a binary path. */
+  opts?: {isWebGPU?: boolean; transform?: unknown};
   /** Reads packed tessellated positions. */
   get(name: 'positions'): TypedArray | null;
   /** Lists rendered segment indices in path order. */
@@ -644,9 +644,13 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
     const hasReadableBinaryPath = ArrayBuffer.isView(binaryValue);
     // With `_pathType`, WebGL binds binary positions directly and the tesselator's allocated
     // positions array is only a zero-filled placeholder. WebGPU materializes packed neighboring
-    // positions when the binary source is CPU-readable.
+    // positions when the binary source is CPU-readable. So does a conversion to the viewport CRS.
     const usePackedPositions =
-      packedPositions && (!binaryPath || pathTesselator.normalize || pathTesselator.opts?.isWebGPU);
+      packedPositions &&
+      (!binaryPath ||
+        pathTesselator.normalize ||
+        pathTesselator.opts?.isWebGPU ||
+        pathTesselator.opts?.transform);
     if ((binaryPath && !hasReadableBinaryPath) || (!usePackedPositions && !hasReadableBinaryPath)) {
       return null;
     }
@@ -674,7 +678,6 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       // PathLayer normalizes/cuts wrapped paths on the CPU; its shader never wraps again.
       autoWrapLongitude: layer.wrapLongitude
     }) as ProjectUniforms;
-    const {transform} = layer.usePositionTransforms();
     const readPosition = (vertexIndex: number): number[] => {
       if (usePackedPositions) {
         sourcePosition[0] = packedPositions[vertexIndex * 3];
@@ -685,8 +688,6 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         sourcePosition[0] = binaryValue[sourceIndex];
         sourcePosition[1] = binaryValue[sourceIndex + 1];
         sourcePosition[2] = binarySize === 3 ? binaryValue[sourceIndex + 2] : 0;
-        // The tesselator did not convert these positions to the CRS of the viewport.
-        return transform ? (transform.call(layer, sourcePosition) as number[]) : sourcePosition;
       }
       return sourcePosition;
     };

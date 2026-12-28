@@ -130,6 +130,39 @@ describe.each(['webgl', 'webgpu'] as const)('%s', type => {
     }
   );
 
+  test('PathStyleExtension#a period of 40 micrometers keeps its phase', async () => {
+    const zoom = 22;
+    const start = 0.00011;
+    const readPixel = await drawLayer(
+      type,
+      new PathLayer({
+        id: 'short-dashes',
+        data: [
+          [
+            [-0.00005, 0],
+            [0.00005, 0]
+          ]
+        ],
+        coordinateSystem: 'cartesian',
+        getPath: d => d,
+        _getDashSourceDistances: [start, start + 0.0001],
+        getDashArray: [0.00002, 0.00002],
+        dashUnits: 'meters',
+        widthUnits: 'pixels',
+        getWidth: 8,
+        getColor: [255, 255, 255],
+        extensions: [EXTENSION]
+      } as any),
+      new OrthographicView({id: 'ortho'}),
+      {target: [0, 0, 0], zoom}
+    );
+    const ratios = [0.05, 0.2, 0.4, 0.6, 0.8, 0.95];
+    const isDrawn = ratios.map(
+      ratio => readPixel(SIZE / 2 + (ratio - 0.5) * 0.0001 * 2 ** zoom, SIZE / 2) > 128
+    );
+    expect(isDrawn).toEqual(ratios.map(ratio => (start + ratio * 0.0001) % 0.00004 < 0.00002));
+  });
+
   // On WebGL, TripsLayer and whole-path dashes need more than 16 vertex attributes.
   const webgpuTest = type === 'webgpu' ? test : test.skip;
   webgpuTest('TripsLayer#a segment without source length keeps its time', async () => {

@@ -285,51 +285,57 @@ test('PathStyleExtension#binary source distances use the offset and the stride',
   });
 });
 
-test('PathStyleExtension#binary paths use projected positions for the rendered distances', async () => {
-  const path = [0, 0, 2, 0, 4, 0];
-  const view = new CustomProjectionView({crs: '+proj=eqc +lon_0=0 +R=6378137 +units=m'});
-  await view.initialize();
-  const viewport = view.makeViewport({
-    width: 800,
-    height: 600,
-    viewState: {center: [0, 0, 0], zoom: 2}
-  })!;
-  const binaryData = {
-    length: 1,
-    startIndices: [0, 3],
-    attributes: {getPath: {value: new Float64Array(path), size: 2}}
-  };
-  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
-  try {
-    for (const data of [[path], binaryData]) {
-      testLayer({
-        Layer: PathLayer,
-        viewport,
-        testCases: [
-          {
-            props: {
-              data,
-              ...(Array.isArray(data) && {getPath: (row: number[]) => row}),
-              _pathType: 'open',
-              positionFormat: 'XY',
-              coordinateSystem: 'EPSG:4326',
-              modelMatrix: new Matrix4().scale([0.5, 1, 1]),
-              // The count does not match, so the row uses its rendered distances.
-              _getDashSourceDistances: [0],
-              extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
-            } as any,
-            onAfterUpdate: ({layer}) => {
-              const {value} = layer.getAttributeManager()!.getAttributes().instanceDashOffsets;
-              const [, , , offset, length] = value!;
-              expect(offset).toBeCloseTo(512 / 360, 5);
-              expect(length).toBeCloseTo((2 * 512) / 360, 5);
+test.each([
+  {type: 'open', path: [0, 0, 2, 0, 4, 0], count: 3, degrees: 2},
+  {type: 'loop', path: [0, 0, 2, 0, 4, 0, 0, 0], count: 4, degrees: 4}
+])(
+  'PathStyleExtension#binary $type paths use projected positions for the rendered distances',
+  async ({type, path, count, degrees}) => {
+    const view = new CustomProjectionView({crs: '+proj=eqc +lon_0=0 +R=6378137 +units=m'});
+    await view.initialize();
+    const viewport = view.makeViewport({
+      width: 800,
+      height: 600,
+      viewState: {center: [0, 0, 0], zoom: 2}
+    })!;
+    const binaryData = {
+      length: 1,
+      startIndices: [0, count],
+      attributes: {getPath: {value: new Float64Array(path), size: 2}}
+    };
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+    try {
+      for (const data of [[path], binaryData]) {
+        testLayer({
+          Layer: PathLayer,
+          viewport,
+          testCases: [
+            {
+              props: {
+                data,
+                ...(Array.isArray(data) && {getPath: (row: number[]) => row}),
+                _pathType: type,
+                positionFormat: 'XY',
+                coordinateSystem: 'EPSG:4326',
+                modelMatrix: new Matrix4().scale([0.5, 1, 1]),
+                // The count does not match, so the row uses its rendered distances.
+                _getDashSourceDistances: [0],
+                extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+              } as any,
+              onAfterUpdate: ({layer}) => {
+                const {value} = layer.getAttributeManager()!.getAttributes().instanceDashOffsets;
+                // In both cases, the segment at index 1 starts at the second position
+                const [offset, length] = value!.slice(3);
+                expect(offset).toBeCloseTo(512 / 360, 5);
+                expect(length).toBeCloseTo((degrees * 512) / 360, 5);
+              }
             }
-          }
-        ],
-        onError: error => expect(error, error?.message).toBeFalsy()
-      });
+          ],
+          onError: error => expect(error, error?.message).toBeFalsy()
+        });
+      }
+    } finally {
+      warn.mockRestore();
     }
-  } finally {
-    warn.mockRestore();
   }
-});
+);
