@@ -273,7 +273,8 @@ export default class ArcLayer<DataT = any, ExtraPropsT extends {} = {}> extends 
         transition: true,
         accessor: 'getSourceColor',
         semanticType: 'color',
-        defaultValue: DEFAULT_COLOR
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'arc-instance-data'
       },
       instanceTargetColors: {
         size: this.props.colorFormat.length,
@@ -281,25 +282,29 @@ export default class ArcLayer<DataT = any, ExtraPropsT extends {} = {}> extends 
         transition: true,
         accessor: 'getTargetColor',
         semanticType: 'color',
-        defaultValue: DEFAULT_COLOR
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'arc-instance-data'
       },
       instanceWidths: {
         size: 1,
         transition: true,
         accessor: 'getWidth',
-        defaultValue: 1
+        defaultValue: 1,
+        bufferGroup: 'arc-instance-data'
       },
       instanceHeights: {
         size: 1,
         transition: true,
         accessor: 'getHeight',
-        defaultValue: 1
+        defaultValue: 1,
+        bufferGroup: 'arc-instance-data'
       },
       instanceTilts: {
         size: 1,
         transition: true,
         accessor: 'getTilt',
-        defaultValue: 0
+        defaultValue: 0,
+        bufferGroup: 'arc-instance-data'
       }
     });
     /* eslint-enable max-len */

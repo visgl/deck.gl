@@ -115,8 +115,9 @@ The following code adds the [LASLoader](https://loaders.gl/docs/modules/las/api-
 import {LASLoader} from '@loaders.gl/pointclouds/las';
 
 new PointCloudLayer({
-  mesh: '/path/to/pointcloud.laz',
-  loaders: [LASLoader]
+  data: '/path/to/pointcloud.laz',
+  loaders: [LASLoader],
+  loadOptions: {las: {shape: 'mesh'}}
 });
 ```
 

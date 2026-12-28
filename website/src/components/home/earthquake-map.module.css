@@ -1,0 +1,30 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.scene {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--tile);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.picture {
+  transition: opacity var(--time-picture) var(--ease-out);
+}
+
+.scene[data-ready] .picture,
+.scene:not([data-ready]) .map {
+  opacity: 0;
+}
