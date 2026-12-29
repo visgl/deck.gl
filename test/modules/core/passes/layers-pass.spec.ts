@@ -701,6 +701,51 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
   }
 });
 
+test('LayersPass#WebGPU viewport is not larger than a framebuffer with a rounded size', async ({
+  skip
+}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  // Half the resolution of a 101 x 81 viewport is 50.5 x 40.5 pixels
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: 50,
+    height: 40,
+    colorAttachments: ['rgba8unorm']
+  });
+  const base = new Viewport({id: 'base', width: 101, height: 81});
+  const inset = new Viewport({id: 'inset', x: 1, y: 1, width: 41, height: 21});
+  const layerManager = new LayerManager(webgpuDevice, {viewport: base});
+  const layersPass = new DrawLayersPass(webgpuDevice);
+  const beginRenderPass = vi.spyOn(webgpuDevice, 'beginRenderPass');
+
+  try {
+    const getGLViewport = (viewport: Viewport) => {
+      beginRenderPass.mockClear();
+      layersPass.render({
+        framebuffer,
+        viewports: [viewport],
+        layers: [],
+        onViewportActive: layerManager.activateViewport,
+        shaderModuleProps: {project: {devicePixelRatio: 0.5}}
+      });
+      return beginRenderPass.mock.results[0].value.parameters.viewport.slice(0, 4);
+    };
+
+    expect(getGLViewport(base), 'the part of a pixel outside is removed').toEqual([0, 0, 50, 40]);
+    expect(getGLViewport(inset), 'a viewport that fits does not change').toEqual([
+      0.5, 0.5, 20.5, 10.5
+    ]);
+  } finally {
+    beginRenderPass.mockRestore();
+    layerManager.finalize();
+    framebuffer.destroy();
+  }
+});
+
 test('LayersPass#WebGPU view clear stays inside its viewport', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) {
