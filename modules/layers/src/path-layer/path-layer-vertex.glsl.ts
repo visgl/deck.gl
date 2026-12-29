@@ -35,7 +35,6 @@ out vec2 vDashSegment;
 #endif
 
 const float EPSILON = 0.001;
-const vec3 ZERO_OFFSET = vec3(0.0);
 
 float flipIfTrue(bool flag) {
   return -(float(flag) * 2. - 1.);
@@ -236,103 +235,123 @@ void main() {
     path.widthMinPixels, path.widthMaxPixels) / 2.0);
   vec3 width;
 
-  if (path.billboard) {
-    // Extrude in clipspace
+  // Project each point once and call each hook once. GPU drivers inline every project_position
+  // call, and each copy makes the first draw slower, so call it in a loop. Drivers unroll a loop
+  // with a constant limit. The joint type is 0 or 1, but the driver cannot know this.
+  // The block keeps the local variables out of the scope of vs:#main-end injections.
+  {
+    vec3 pathCommon[3] = vec3[3](prevPosition, currPosition, nextPosition);
+    vec3 pathPosition64Low[3] = vec3[3](prevPosition64Low, currPosition64Low, nextPosition64Low);
+    int pointCount = 3 + int(path.jointType < 0.0);
+    for (int i = 0; i < pointCount; i++) {
+      pathCommon[i] = project_position(pathCommon[i], pathPosition64Low[i]);
+    }
+    vec3 prevPositionCommon = pathCommon[0];
+    vec3 currPositionCommon = pathCommon[1];
+    vec3 nextPositionCommon = pathCommon[2];
+
+    // Inputs of getLineJoinOffset: common space, or clip space for billboard paths
+    vec3 joinPrevPosition = prevPositionCommon;
+    vec3 joinCurrPosition = currPositionCommon;
+    vec3 joinNextPosition = nextPositionCommon;
+    vec4 clipPosition = vec4(0.0);
 #ifdef DASH_ENABLED
-    vec4 prevPositionCommon;
-    vec4 nextPositionCommon;
-    vec4 prevPositionScreen = project_position_to_clipspace(
-      prevPosition, prevPosition64Low, ZERO_OFFSET, prevPositionCommon
-    );
+    float billboardPathLength = 1.0;
+    vec2 billboardPathRange = vec2(0.0, 1.0);
+#endif
+
+    if (path.billboard) {
+      // Extrude in clipspace
+#ifdef PROJECT64
+      // Fp64Extension replaces project_position_to_clipspace with an fp64 version
+      vec4 prevPositionCommon64;
+      vec4 currPositionCommon64;
+      vec4 nextPositionCommon64;
+      vec4 prevPositionScreen = project_position_to_clipspace(
+        prevPosition, prevPosition64Low, vec3(0.0), prevPositionCommon64
+      );
+      vec4 currPositionScreen = project_position_to_clipspace(
+        currPosition, currPosition64Low, vec3(0.0), currPositionCommon64
+      );
+      vec4 nextPositionScreen = project_position_to_clipspace(
+        nextPosition, nextPosition64Low, vec3(0.0), nextPositionCommon64
+      );
+      prevPositionCommon = prevPositionCommon64.xyz;
+      currPositionCommon = currPositionCommon64.xyz;
+      nextPositionCommon = nextPositionCommon64.xyz;
 #else
-    vec4 prevPositionScreen = project_position_to_clipspace(
-      prevPosition, prevPosition64Low, ZERO_OFFSET
-    );
+      vec4 prevPositionScreen = project_common_position_to_clipspace(vec4(prevPositionCommon, 1.0));
+      vec4 currPositionScreen = project_common_position_to_clipspace(vec4(currPositionCommon, 1.0));
+      vec4 nextPositionScreen = project_common_position_to_clipspace(vec4(nextPositionCommon, 1.0));
 #endif
-    vec4 currPositionScreen = project_position_to_clipspace(currPosition, currPosition64Low, ZERO_OFFSET, geometry.position);
-#ifdef DASH_ENABLED
-    vec4 nextPositionScreen = project_position_to_clipspace(
-      nextPosition, nextPosition64Low, ZERO_OFFSET, nextPositionCommon
-    );
-#else
-    vec4 nextPositionScreen = project_position_to_clipspace(
-      nextPosition, nextPosition64Low, ZERO_OFFSET
-    );
-#endif
+      geometry.position = vec4(currPositionCommon, 1.0);
 
 #ifdef DASH_ENABLED
-    vec4 sourcePathStartScreen = mix(currPositionScreen, prevPositionScreen, isEnd);
-    vec4 sourcePathEndScreen = mix(nextPositionScreen, currPositionScreen, isEnd);
-    vec2 billboardPathRange = getClippedPathRange(
-      sourcePathStartScreen.w, sourcePathEndScreen.w
-    );
+      vec4 sourcePathStartScreen = mix(currPositionScreen, prevPositionScreen, isEnd);
+      vec4 sourcePathEndScreen = mix(nextPositionScreen, currPositionScreen, isEnd);
+      billboardPathRange = getClippedPathRange(sourcePathStartScreen.w, sourcePathEndScreen.w);
 #endif
 
-    clipLine(prevPositionScreen, currPositionScreen);
-    clipLine(nextPositionScreen, currPositionScreen);
-    clipLine(currPositionScreen, mix(nextPositionScreen, prevPositionScreen, isEnd));
+      clipLine(prevPositionScreen, currPositionScreen);
+      clipLine(nextPositionScreen, currPositionScreen);
+      clipLine(currPositionScreen, mix(nextPositionScreen, prevPositionScreen, isEnd));
 
-    width = vec3(widthPixels, 0.0);
+      joinPrevPosition = prevPositionScreen.xyz / prevPositionScreen.w;
+      joinCurrPosition = currPositionScreen.xyz / currPositionScreen.w;
+      joinNextPosition = nextPositionScreen.xyz / nextPositionScreen.w;
+      clipPosition = currPositionScreen;
+      width = vec3(widthPixels, 0.0);
+    } else {
+      // Extrude in commonspace
+      prevPosition = prevPositionCommon;
+      currPosition = currPositionCommon;
+      nextPosition = nextPositionCommon;
+      width = vec3(project_pixel_size(widthPixels), 0.0);
+    }
+
     DECKGL_FILTER_SIZE(width, geometry);
 #ifdef ANTIALIASING
     vec2 coveragePadding = vec2(0.5 / project.devicePixelRatio);
+    if (!path.billboard) {
+      coveragePadding = project_pixel_size(coveragePadding);
+    }
     float coverageScale = length(width.xy) > 0.0
       ? length(width.xy + coveragePadding) / length(width.xy)
       : 1.0;
 #endif
 
 #ifdef DASH_ENABLED
-    vec3 currentDeltaCommon = isEnd > 0.0
-      ? geometry.position.xyz - prevPositionCommon.xyz
-      : nextPositionCommon.xyz - geometry.position.xyz;
-    float billboardPathLength = width.x > 0.0
-      ? length(currentDeltaCommon) * project.scale / (width.x * project.focalDistance)
-      : 0.0;
+    if (path.billboard) {
+      vec3 currentDeltaCommon = isEnd > 0.0
+        ? currPositionCommon - prevPositionCommon
+        : nextPositionCommon - currPositionCommon;
+      billboardPathLength = width.x > 0.0
+        ? length(currentDeltaCommon) * project.scale / (width.x * project.focalDistance)
+        : 0.0;
+    }
 #endif
 
     vec3 offset = getLineJoinOffset(
-      prevPositionScreen.xyz / prevPositionScreen.w,
-      currPositionScreen.xyz / currPositionScreen.w,
-      nextPositionScreen.xyz / nextPositionScreen.w,
-      project_pixel_size_to_clipspace(width.xy)
+      joinPrevPosition, joinCurrPosition, joinNextPosition,
+      path.billboard ? project_pixel_size_to_clipspace(width.xy) : width.xy
 #ifdef DASH_ENABLED
-      ,
-      billboardPathLength, billboardPathRange
-#endif
-#ifdef ANTIALIASING
-      ,
-      coverageScale
-#endif
-    );
-    DECKGL_FILTER_GL_POSITION(currPositionScreen, geometry);
-    gl_Position = vec4(currPositionScreen.xyz + offset * currPositionScreen.w, currPositionScreen.w);
-  } else {
-    // Extrude in commonspace
-    prevPosition = project_position(prevPosition, prevPosition64Low);
-    currPosition = project_position(currPosition, currPosition64Low);
-    nextPosition = project_position(nextPosition, nextPosition64Low);
-
-    width = vec3(project_pixel_size(widthPixels), 0.0);
-    DECKGL_FILTER_SIZE(width, geometry);
-#ifdef ANTIALIASING
-    vec2 coveragePadding = project_pixel_size(vec2(0.5 / project.devicePixelRatio));
-    float coverageScale = length(width.xy) > 0.0
-      ? length(width.xy + coveragePadding) / length(width.xy)
-      : 1.0;
-#endif
-
-    vec3 offset = getLineJoinOffset(
-      prevPosition, currPosition, nextPosition, width.xy
-#ifdef DASH_ENABLED
-      , 1.0, vec2(0.0, 1.0)
+      , billboardPathLength, billboardPathRange
 #endif
 #ifdef ANTIALIASING
       , coverageScale
 #endif
     );
-    geometry.position = vec4(currPosition + offset, 1.0);
-    gl_Position = project_common_position_to_clipspace(geometry.position);
-    DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
+
+    if (!path.billboard) {
+      geometry.position = vec4(currPositionCommon + offset, 1.0);
+      clipPosition = project_common_position_to_clipspace(geometry.position);
+      // Hooks can read gl_Position, so set it before the hook
+      gl_Position = clipPosition;
+    }
+    DECKGL_FILTER_GL_POSITION(clipPosition, geometry);
+    gl_Position = path.billboard
+      ? vec4(clipPosition.xyz + offset * clipPosition.w, clipPosition.w)
+      : clipPosition;
   }
   DECKGL_FILTER_COLOR(vColor, geometry);
 }
