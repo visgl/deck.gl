@@ -127,7 +127,7 @@ Remarks:
 
 Add additional functionalities to this layer. See the [list of available extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md).
 
-Do not add, remove or change extensions after the layer is created. See [Using extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md#using-extensions).
+Do not add, remove or change extensions after the layer is created. To turn an extension on or off, use the props that it adds. See [Using extensions](https://deck.gl/next/docs/api-reference/extensions/overview.md#using-extensions).
 
 #### `onError` (Function, optional)
 
