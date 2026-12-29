@@ -134,9 +134,13 @@ void main(void) {
         // that blend state and write alpha=0 into the FBO, making the composite
         // shader output (0,0,0,0) everywhere. Reset to standard premultiplied-alpha
         // blend so the FBO stores correct RGBA for the composite pass.
+        // ArcGIS also calls render nodes with depth writes off. WebGL's clear respects the
+        // depth write mask, so the FBO's depth would never be cleared and each frame would be
+        // depth-tested against the last one. Enable depth writes for the clear and the layers.
         withDeviceParameters(
           device,
           {
+            depthWriteEnabled: true,
             blendColorOperation: 'add',
             blendColorSrcFactor: 'one',
             blendColorDstFactor: 'one-minus-src-alpha',
