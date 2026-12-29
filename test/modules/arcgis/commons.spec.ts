@@ -77,3 +77,35 @@ test('finalizeResources gives the ArcGIS canvas back its size style', async () =
   expect(canvas.style.height).toBe('100%');
   expect(canvas.style.position).toBe('');
 });
+
+test.each([
+  {order: 'first Deck first', firstFinalized: 0},
+  {order: 'second Deck first', firstFinalized: 1}
+])(
+  'finalizeResources gives back the canvas size style when two Decks share it, $order',
+  async ({firstFinalized}) => {
+    const canvas = document.createElement('canvas');
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    document.body.appendChild(canvas);
+    const gl = canvas.getContext('webgl2')!;
+
+    // Two DeckLayers in one MapView draw into the same ArcGIS canvas.
+    const first = await initializeResources.call({redraw: () => {}}, gl);
+    render(first, VIEWPORT);
+    const second = await initializeResources.call({redraw: () => {}}, gl);
+    render(second, VIEWPORT);
+
+    const decks = [first, second];
+    finalizeResources(decks[firstFinalized]);
+    // The other Deck still draws, so the canvas keeps its size.
+    expect(canvas.style.width).toBe(`${VIEWPORT.width}px`);
+
+    finalizeResources(decks[1 - firstFinalized]);
+    canvas.remove();
+
+    expect(canvas.style.width).toBe('100%');
+    expect(canvas.style.height).toBe('100%');
+    expect(canvas.style.position).toBe('');
+  }
+);

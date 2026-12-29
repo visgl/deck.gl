@@ -13,25 +13,54 @@ interface Renderer {
   redraw: () => void;
 }
 
-/** The style of the ArcGIS canvas that the Deck overwrites, saved to put back on teardown. */
-type CanvasStyle = {
-  /** The canvas that ArcGIS draws into. */
-  canvas: HTMLCanvasElement;
-  /** The canvas's `style.width` before the Deck was made. */
+/** The style of an ArcGIS canvas that Decks overwrite, saved by its first Deck and put back by its last. */
+type SavedCanvasStyle = {
+  /** The canvas's `style.width` before its first Deck was made. */
   width: string;
-  /** The canvas's `style.height` before the Deck was made. */
+  /** The canvas's `style.height` before its first Deck was made. */
   height: string;
-  /** The canvas's `style.position` before the Deck was made. */
+  /** The canvas's `style.position` before its first Deck was made. */
   position: string;
+  /** How many Decks draw into the canvas, such as one per `DeckLayer` in a `MapView`. */
+  deckCount: number;
 };
+
+/** The saved style of each ArcGIS canvas that a Deck draws into. */
+const SAVED_CANVAS_STYLES = new WeakMap<HTMLCanvasElement, SavedCanvasStyle>();
+
+/** Saves the canvas style before its first Deck writes to it, and counts the Decks that share it. */
+function saveCanvasStyle(canvas: HTMLCanvasElement): void {
+  const savedStyle = SAVED_CANVAS_STYLES.get(canvas);
+  if (savedStyle) {
+    savedStyle.deckCount++;
+    return;
+  }
+  const {width, height, position} = canvas.style;
+  SAVED_CANVAS_STYLES.set(canvas, {width, height, position, deckCount: 1});
+}
+
+/** Puts back the saved canvas style once the last Deck that draws into the canvas is finalized. */
+function restoreCanvasStyle(canvas: HTMLCanvasElement): void {
+  const savedStyle = SAVED_CANVAS_STYLES.get(canvas);
+  if (!savedStyle) {
+    return;
+  }
+  savedStyle.deckCount--;
+  if (savedStyle.deckCount === 0) {
+    canvas.style.width = savedStyle.width;
+    canvas.style.height = savedStyle.height;
+    canvas.style.position = savedStyle.position;
+    SAVED_CANVAS_STYLES.delete(canvas);
+  }
+}
 
 export type RenderResources = {
   deck: Deck;
   texture: Texture;
   model: Model;
   fbo: Framebuffer;
-  /** The ArcGIS canvas style to put back on teardown, or `null` for a canvas without a style. */
-  canvasStyle: CanvasStyle | null;
+  /** The ArcGIS canvas whose style is put back on teardown, or `null` for a canvas without a style. */
+  canvas: HTMLCanvasElement | null;
 };
 
 async function createDeckInstance(gl: WebGL2RenderingContext): Promise<{
@@ -66,19 +95,13 @@ export async function initializeResources(
   this: Renderer,
   gl: WebGL2RenderingContext
 ): Promise<RenderResources> {
+  const {deckInstance, device} = await createDeckInstance(gl);
   // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
   // canvas. Save the style first, so teardown can give ArcGIS back a canvas that follows its container.
-  const canvas = gl.canvas;
-  const canvasStyle =
-    'style' in canvas
-      ? {
-          canvas,
-          width: canvas.style.width,
-          height: canvas.style.height,
-          position: canvas.style.position
-        }
-      : null;
-  const {deckInstance, device} = await createDeckInstance(gl);
+  const canvas = 'style' in gl.canvas ? gl.canvas : null;
+  if (canvas) {
+    saveCanvasStyle(canvas);
+  }
 
   const texture = device.createTexture({
     format: 'rgba8unorm',
@@ -182,7 +205,7 @@ void main(void) {
     }
   });
 
-  return {deck: deckInstance, texture, fbo, model, canvasStyle};
+  return {deck: deckInstance, texture, fbo, model, canvas};
 }
 
 export function render(
@@ -277,10 +300,7 @@ export function finalizeResources(resources: RenderResources) {
   resources.model.destroy();
   resources.fbo.destroy();
   resources.texture.destroy();
-  if (resources.canvasStyle) {
-    const {canvas, width, height, position} = resources.canvasStyle;
-    canvas.style.width = width;
-    canvas.style.height = height;
-    canvas.style.position = position;
+  if (resources.canvas) {
+    restoreCanvasStyle(resources.canvas);
   }
 }
