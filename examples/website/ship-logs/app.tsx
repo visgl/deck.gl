@@ -132,6 +132,8 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
     [logs]
   );
   const status = useMemo(() => logs && getStatus(logs), [logs]);
+  /** Number of places in the result on the map, which the legend describes. */
+  const placeCount = (logs?.selection.places ?? places).length;
 
   /** Adds the place under the pointer. After two places, starts again with one. */
   const pickPlace = ({coordinate, layer}: PickingInfo) => {
@@ -226,7 +228,12 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
               aria-pressed={places === item.places}
               onClick={() => {
                 setPlaces(item.places);
-                setViewState({...viewState, ...item.center, transitionDuration: 600});
+                setViewState({
+                  ...viewState,
+                  ...item.center,
+                  zoom: INITIAL_VIEW_STATE.zoom,
+                  transitionDuration: 600
+                });
               }}
             >
               {item.name}
@@ -245,13 +252,13 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
           </span>
           <span className="ship-logs-legend">
             <span style={{'--color': BLUE} as React.CSSProperties}>
-              {places.length ? 'Before' : 'Sailing west'}
+              {placeCount ? 'Before' : 'Sailing west'}
             </span>
-            {places.length > 1 && (
+            {placeCount > 1 && (
               <span style={{'--color': WHITE} as React.CSSProperties}>Between</span>
             )}
             <span style={{'--color': ORANGE} as React.CSSProperties}>
-              {places.length ? 'After' : 'Sailing east'}
+              {placeCount ? 'After' : 'Sailing east'}
             </span>
           </span>
         </header>
