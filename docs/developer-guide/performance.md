@@ -1105,9 +1105,9 @@ new PolygonLayer({
 });
 ```
 
-The gain is largest when many objects overlap on screen and the fragment shader does a lot of work, for example with [shadows](./shadows.md). Apple GPUs tend to benefit the most because, with blending off, they skip hidden surfaces before they run the fragment shader.
+The gain is largest when many objects overlap on screen and the fragment shader does a lot of work, for example with [shadows](./shadows.md). Apple GPUs tend to benefit the most because, with blending off, their [hidden surface removal](https://developer.apple.com/videos/play/wwdc2020/10632/?time=1025) skips covered surfaces before the fragment shader runs.
 
-Keep blending on for layers with an `opacity` below 1, transparent colors, or antialiased edges, such as `ScatterplotLayer` and `TextLayer`. Without blending, their transparent pixels cover the layers behind them.
+Layers with an `opacity` below 1, transparent colors, or antialiased edges need blending to show the layers behind them. For example, keep blending on for `ScatterplotLayer` and `TextLayer`.
 
 ### Shadows
 
