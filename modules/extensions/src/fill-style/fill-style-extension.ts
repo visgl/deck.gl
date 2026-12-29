@@ -184,18 +184,21 @@ export default class FillStyleExtension extends LayerExtension<FillStyleExtensio
           accessor: 'getFillPattern',
           transform: extension.opts.proceduralPattern
             ? extension.getProceduralPatternIndex.bind(this)
-            : extension.getPatternFrame.bind(this)
+            : extension.getPatternFrame.bind(this),
+          bufferGroup: 'fill-pattern-data'
         },
         fillPatternScales: {
           size: 1,
           stepMode: 'dynamic',
           accessor: 'getFillPatternScale',
-          defaultValue: 1
+          defaultValue: 1,
+          bufferGroup: 'fill-pattern-data'
         },
         fillPatternOffsets: {
           size: 2,
           stepMode: 'dynamic',
-          accessor: 'getFillPatternOffset'
+          accessor: 'getFillPatternOffset',
+          bufferGroup: 'fill-pattern-data'
         },
         fillPatternBackgroundColors: {
           size: 4,
@@ -203,7 +206,8 @@ export default class FillStyleExtension extends LayerExtension<FillStyleExtensio
           semanticType: 'color',
           stepMode: 'dynamic',
           accessor: 'getFillPatternBackgroundColor',
-          defaultValue: [0, 0, 0, 255]
+          defaultValue: [0, 0, 0, 255],
+          bufferGroup: 'fill-pattern-data'
         }
       });
     }

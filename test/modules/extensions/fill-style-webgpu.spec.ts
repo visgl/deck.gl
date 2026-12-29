@@ -101,7 +101,7 @@ test.each([
   }
 });
 
-test('FillStyleExtension#WebGPU draws a procedural hatch pattern', async () => {
+test.each([false, true])('FillStyleExtension#WebGPU draws hatch, extruded=%s', async extruded => {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const device = await luma.createDevice({
@@ -146,6 +146,9 @@ test('FillStyleExtension#WebGPU draws a procedural hatch pattern', async () => {
         data: [{polygon: SQUARE}],
         getPolygon: d => d.polygon,
         getFillColor: [255, 0, 0, 255],
+        extruded,
+        getElevation: 0,
+        material: false,
         fillPatternMapping: {pattern: {type: 'hatch', angle: 0, strokeWidth: 4, gap: 4}},
         fillPatternSizeUnits: 'pixels',
         getFillPattern: () => 'pattern',
@@ -168,6 +171,10 @@ test('FillStyleExtension#WebGPU draws a procedural hatch pattern', async () => {
       if (red < 50) emptyRows++;
     }
     expect(errors).toEqual([]);
+    for (const model of deck['layerManager']!.getLayers()[0].getModels()) {
+      // The number that every WebGPU device supports. The pipeline also counts geometry buffers.
+      expect(model.pipeline.props.bufferLayout!.length, model.id).toBeLessThanOrEqual(8);
+    }
     expect(filledRows, 'hatch lines are drawn').toBeGreaterThan(15);
     expect(emptyRows, 'gaps between hatch lines stay empty').toBeGreaterThan(15);
   } finally {

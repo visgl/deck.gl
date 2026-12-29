@@ -2,13 +2,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {expect, test, vi} from 'vitest';
+import {afterAll, beforeAll, expect, test, vi} from 'vitest';
 import {ColumnLayer, GridCellLayer} from '@deck.gl/layers';
 import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {GPUVectorModel} from '@luma.gl/engine';
 import {Texture} from '@luma.gl/core';
+import {GPUDataEvaluator} from '@luma.gl/graph/gpgpu';
 import {Field, FixedSizeList, Float64, vectorFromArray} from 'apache-arrow';
+
+// Match the Arrow lifecycle tests: pooled buffers must not outlive each test layer.
+const bufferPoolSize = GPUDataEvaluator.bufferPoolSize;
+beforeAll(() => {
+  GPUDataEvaluator.bufferPoolSize = 0;
+});
+afterAll(() => {
+  GPUDataEvaluator.bufferPoolSize = bufferPoolSize;
+});
 
 function positions(rows: number[][]) {
   return vectorFromArray(rows, new FixedSizeList(3, new Field('value', new Float64(), false)));
