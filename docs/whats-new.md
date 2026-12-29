@@ -2,6 +2,14 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+### Layers and extensions
+
+- `PathStyleExtension` uses source distances to preserve the dash phase across projection cuts
+  (experimental). See
+  [`_getDashSourceDistances`](./api-reference/extensions/path-style-extension.md#_getdashsourcedistances).
+
 ## deck.gl v10
 
 Release date: December 2026

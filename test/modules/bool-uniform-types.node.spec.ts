@@ -70,7 +70,10 @@ const ENTRIES: Record<string, Entry> = {
   brushing: moduleEntry(brushing as any),
   mask: moduleEntry(mask as any),
   pathStyle: pluginEntry(
-    getPathStylePlugin(true, true, true, {...pathStylePipelineInjections, ...dashInjections}) as any
+    getPathStylePlugin(
+      {DASH_ENABLED: true, PATH_STYLE_OFFSET: true, DASH_MODE_PATH: true},
+      {...pathStylePipelineInjections, ...dashInjections}
+    ) as any
   ),
   scatterplotDash: pluginEntry(getSDFDashPlugin(false, scatterplotDashInjections) as any),
   textBackgroundDash: pluginEntry(getSDFDashPlugin(true, textBackgroundDashInjections) as any),

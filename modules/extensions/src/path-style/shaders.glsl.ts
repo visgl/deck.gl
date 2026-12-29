@@ -8,7 +8,8 @@
  * PathLayer dash math crosses three coordinate spaces:
  *
  * 1. **Common space** — the private metric updater accumulates distance over normalized
- *    PathTessellator geometry, and `instanceDashOffsets` carries it to the shader. The public
+ *    PathTessellator geometry, and `instanceDashOffsets` carries it to the shader. In source
+ *    distance mode the attribute can also carry source distances in meters. The public
  *    scalar `getDashOffsets` helper remains available for compatibility but does not back the
  *    managed attribute.
  * 2. **Screen pixels** — the common basis for reconciling flat and billboard extrusion.
@@ -27,6 +28,8 @@ export type Defines = {
    * Continue dash phase across the complete path.
    */
   DASH_MODE_PATH?: boolean;
+  /** Use source distances in meters for whole-path dash phase and segment length. */
+  DASH_SOURCE_DISTANCE?: boolean;
   /**
    * Set whenever the dash shaders are injected. It guards PathLayer's additional arclength
    * varyings and the dash stage of the shared PathStyle pipeline.
@@ -90,9 +93,50 @@ if (pathStyle.dashUnits == 1) {
 pathStyle_dashArray = instanceDashArrays * (dashUnitPixels / dashWidthPixels);
 
 #ifdef DASH_MODE_PATH
+#ifdef DASH_SOURCE_DISTANCE
+vec2 dashOffsetAndLength;
+bool isPhaseReduced = false;
+if (instanceDashOffsets.z == -2.0) {
+  // GPU-only fallback uses each segment's rendered length.
+  dashOffsetAndLength = vec2(0.0, vDashSegment.y);
+} else if (instanceDashOffsets.z < 0.0) {
+  // Use the row's rendered distances in common space.
+  dashOffsetAndLength = (instanceDashOffsets.xy * project.scale) / dashWidthPixels;
+} else {
+  float unitsPerMeter = project_size_to_pixel(1.0) / dashWidthPixels;
+  vec2 sourceDashArray = pathStyle.dashUnits == 2
+    ? instanceDashArrays
+    : pathStyle_dashArray / unitsPerMeter;
+  // Reduce the phase in source meters. Both ends of a segment then have the same phase. After a
+  // conversion, rounding can put one end at the start of a period and the other one at its end.
+  float sourcePeriod = sourceDashArray.x + sourceDashArray.y;
+  if (pathStyle.dashAlignMode != 0.0 && sourceDashArray.y > 0.0) {
+    sourcePeriod = instanceDashOffsets.y / max(round(instanceDashOffsets.y / sourcePeriod), 1.0);
+    sourceDashArray.x = min(sourceDashArray.x, sourcePeriod);
+    sourceDashArray.y = sourcePeriod - sourceDashArray.x;
+  }
+  // The fragment shader fits the pattern again. One fitted period as the length keeps this period.
+  dashOffsetAndLength = vec2(
+    sourcePeriod > 0.0 ? mod(instanceDashOffsets.x, sourcePeriod) : 0.0,
+    sourcePeriod
+  );
+  // Keep vDashSegment in rendered half-widths so it matches vPathPosition.x at rounded caps.
+  float renderedPerMeter = vDashSegment.y > 0.0 && instanceDashOffsets.z > 0.0
+    ? vDashSegment.y / instanceDashOffsets.z
+    : unitsPerMeter;
+  pathStyle_dashArray = sourceDashArray * renderedPerMeter;
+  dashOffsetAndLength *= renderedPerMeter;
+  isPhaseReduced = true;
+  if (vDashSegment.y > 0.0 && instanceDashOffsets.z <= 0.0) {
+    // A segment with no source length keeps the dash phase of its start.
+    dashOffsetAndLength.x -= vDashSegment.x;
+  }
+}
+#else
 // instanceDashOffsets accumulates common-space distance on the CPU. Convert it to pixels, then
 // divide by the pixel half-width so both extrusion branches use the same dash coordinate.
 vec2 dashOffsetAndLength = (instanceDashOffsets * project.scale) / dashWidthPixels;
+#endif
 pathStyle_dashPathLength = dashOffsetAndLength.y;
 
 // Reduce the phase into the first period here rather than in the fragment shader. On a long
@@ -105,6 +149,11 @@ float dashPeriod = pathStyle.dashAlignMode == 0.0
   ? dashUnitLength
   : pathStyle_dashPathLength / max(round(pathStyle_dashPathLength / max(dashUnitLength, 0.0001)), 1.0);
 pathStyle_dashOffset = dashPeriod > 0.0 ? mod(dashOffsetAndLength.x, dashPeriod) : 0.0;
+#ifdef DASH_SOURCE_DISTANCE
+if (isPhaseReduced) {
+  pathStyle_dashOffset = dashOffsetAndLength.x;
+}
+#endif
 #else
 pathStyle_dashOffset = 0.0;
 pathStyle_dashPathLength = 0.0;
