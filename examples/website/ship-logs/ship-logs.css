@@ -9,7 +9,7 @@
   left: 12px;
   bottom: 12px;
   box-sizing: border-box;
-  width: 520px;
+  width: 680px;
   max-width: calc(100% - 24px);
   padding: 12px 16px;
   color: #e8ecf6;
@@ -29,6 +29,7 @@
 
 .ship-logs-places {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -47,6 +48,11 @@
   border-color: #00ade6;
   color: #0c0f20;
   background: #00ade6;
+}
+
+.ship-logs-places button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .ship-logs-legend {

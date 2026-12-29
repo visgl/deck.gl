@@ -24,13 +24,14 @@ class ShipLogsDemo extends Component {
     return (
       <div>
         <p>
-          Where did these ships come from, and where did they go? Click the map or drag the circle
-          to pick a place. Voyages are blue before they passed it and orange after.
+          Which ships passed one place and later another? Drag the circles, or click the map to
+          pick one place and then a second. Voyages are blue before the first place, white between
+          the two and orange after the second. Swap the places to see the opposite direction.
         </p>
         <p>
           The data is 1.5 million positions from the logbooks of sailing ships, 1750 to 1859. DuckDB
-          runs in the browser, finds the voyages that passed the place and joins them to the rest of
-          their positions. Drag across the chart to select years.
+          runs in the browser, joins the positions near the two places to find the voyages, then joins
+          those voyages to the rest of their positions. Drag across the chart to select years.
         </p>
         <p>
           The map shows the logbooks that survived and were digitized, which are a small part of all

@@ -6,7 +6,7 @@ import React, {useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
 import {MapView, WebMercatorViewport} from '@deck.gl/core';
-import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 import {CELL_PIXELS, PLACE_RADIUS, useShipLogs} from './ship-logs';
 import YearChart from './year-chart';
 import './ship-logs.css';
@@ -18,36 +18,49 @@ import type {Place, Selection, ShipLogs, YearRange} from './ship-logs';
 /** Natural Earth land polygons. */
 const LAND_URL = 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson'; // eslint-disable-line
 
-/** Opens on the Atlantic and the Indian Ocean. */
+/** Opens on the first passage. */
 const INITIAL_VIEW_STATE: MapViewState = {
-  longitude: 10,
-  latitude: 5,
+  longitude: 35,
+  latitude: -12,
   zoom: 1.4,
   minZoom: 0.5,
   maxZoom: 7
 };
 
-/** Places to start from, each with a center of the map that shows most of its voyages. */
-const PLACES: {name: string; place: Place; center: Place}[] = [
+/** Passages to start from, each with a center of the map that shows most of its voyages. */
+const PASSAGES: {name: string; places: Place[]; center: Place}[] = [
   {
-    name: 'St Helena',
-    place: {longitude: -5.7, latitude: -15.9},
-    center: {longitude: 10, latitude: 5}
+    name: 'Java to St Helena',
+    places: [
+      {longitude: 105, latitude: -6.5},
+      {longitude: -5.7, latitude: -15.9}
+    ],
+    center: {longitude: 35, latitude: -12}
   },
   {
-    name: 'Cape Horn',
-    place: {longitude: -67.3, latitude: -57},
-    center: {longitude: -65, latitude: -15}
+    name: 'Nantucket to Cape Horn',
+    places: [
+      {longitude: -70, latitude: 41},
+      {longitude: -67.3, latitude: -57}
+    ],
+    center: {longitude: -90, latitude: -5}
   },
   {
-    name: 'Hawaii',
-    place: {longitude: -157.5, latitude: 21},
-    center: {longitude: -130, latitude: 5}
+    name: 'Cape Horn to Hawaii',
+    places: [
+      {longitude: -67.3, latitude: -57},
+      {longitude: -157.5, latitude: 21}
+    ],
+    center: {longitude: -120, latitude: -5}
   }
 ];
 
+/** A row of the query for the circles. */
+type Cell = {total: number; before: number; after: number; direction: number};
+
 /** Colors in the legend. The query mixes the circles from the same colors. */
 const BLUE = '#26a6ff';
+const WHITE = '#d9ccd9';
 const ORANGE = '#ff8c26';
 
 /** Repeats the world, so that the map can pan across the Pacific. */
@@ -66,41 +79,51 @@ function getCircles({cells}: ShipLogs) {
   };
 }
 
-/** Describes the ships in a cell, from the average direction in the query. */
-function describeDirection(direction: number, place: Place | null): string {
-  if (Math.abs(direction) < 0.2) {
-    return place ? 'Before and after passing the place' : 'No main direction east or west';
+/** Describes the ships in a cell: how many are at each stage, or their average direction. */
+function describeCell(cell: Cell, places: Place[]): string {
+  const {total, before, after, direction} = cell;
+  const count = `${total.toLocaleString()} ${total === 1 ? 'position' : 'positions'}`;
+  if (places.length) {
+    const middle = places.length > 1 ? 'between the places' : 'on the day of passing';
+    const stages: [number, string][] = [
+      [before, 'before'],
+      [total - before - after, middle],
+      [after, 'after']
+    ];
+    const lines = stages.filter(([n]) => n > 0).map(([n, name]) => `${n.toLocaleString()} ${name}`);
+    return [count, ...lines].join('\n');
   }
-  if (place) return `Mostly ${direction > 0 ? 'after' : 'before'} passing the place`;
-  return `Mostly sailing ${direction > 0 ? 'east' : 'west'}`;
+  if (Math.abs(direction) < 0.2) return `${count}\nNo main direction east or west`;
+  return `${count}\nMostly sailing ${direction > 0 ? 'east' : 'west'}`;
 }
 
 /** Summarizes the result above the chart. */
 function getStatus({selection, cells, voyageCount, queryTime}: ShipLogs): string {
-  const {place, years} = selection;
+  const {places, years} = selection;
   const period = years ? [...new Set(years)].join(' to ') : '1750 to 1859';
   const time = `${Math.round(queryTime)} ms`;
-  if (place) {
+  if (places.length) {
     const voyages = voyageCount === 1 ? 'voyage' : 'voyages';
-    return `${voyageCount.toLocaleString()} ${voyages} passed here, ${period} (${time})`;
+    const action = places.length > 1 ? 'passed 1, then 2' : 'passed here';
+    return `${voyageCount.toLocaleString()} ${voyages} ${action}, ${period} (${time})`;
   }
   const total = cells.toArray().reduce((sum: number, row) => sum + row.total, 0);
   return `${total.toLocaleString()} positions, ${period} (${time})`;
 }
 
-/** A map of voyages from logbooks. Pick a place to see where its ships came from and went. */
+/** A map of voyages from logbooks. Pick two places to see the ships that passed one, then the other. */
 export default function App({device, deviceProps}: {device?: Device; deviceProps?: DeviceProps}) {
   const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
   const [size, setSize] = useState<{width: number; height: number} | null>(null);
-  const [place, setPlace] = useState<Place | null>(PLACES[0].place);
+  const [places, setPlaces] = useState<Place[]>(PASSAGES[0].places);
   const [years, setYears] = useState<YearRange | null>(null);
   const [isDragging, setDragging] = useState(false);
 
   const selection = useMemo<Selection | null>(() => {
     if (!size) return null;
     const [west, south, east, north] = new WebMercatorViewport({...viewState, ...size}).getBounds();
-    return {area: {west, south, east, north, zoom: viewState.zoom}, place, years};
-  }, [viewState, size, place, years]);
+    return {area: {west, south, east, north, zoom: viewState.zoom}, places, years};
+  }, [viewState, size, places, years]);
   const {logs, error} = useShipLogs(selection);
 
   const circles = useMemo(() => logs && getCircles(logs), [logs]);
@@ -110,9 +133,11 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
   );
   const status = useMemo(() => logs && getStatus(logs), [logs]);
 
-  /** Selects the place under the pointer. */
-  const pickPlace = ({coordinate}: PickingInfo) => {
-    if (coordinate) setPlace({longitude: coordinate[0], latitude: coordinate[1]});
+  /** Adds the place under the pointer. After two places, starts again with one. */
+  const pickPlace = ({coordinate, layer}: PickingInfo) => {
+    if (!coordinate || layer?.id === 'places') return;
+    const place = {longitude: coordinate[0], latitude: coordinate[1]};
+    setPlaces(places.length === 1 ? [...places, place] : [place]);
   };
 
   const layers = [
@@ -126,47 +151,56 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
         radiusUnits: 'pixels',
         pickable: true
       }),
-    place &&
-      new ScatterplotLayer<Place>({
-        id: 'place',
-        data: [place],
-        getPosition: d => [d.longitude, d.latitude],
-        // The map is 512 common units wide
-        getRadius: (PLACE_RADIUS * 512) / 360,
-        radiusUnits: 'common',
-        radiusMinPixels: 10,
-        stroked: true,
-        getFillColor: [255, 255, 255, 40],
-        getLineColor: [255, 255, 255],
-        getLineWidth: 2,
-        lineWidthUnits: 'pixels',
-        pickable: true,
-        onDragStart: () => {
-          setDragging(true);
-          return true;
-        },
-        onDrag: ({viewport}, event) => {
-          // On WebGPU, the `coordinate` of a drag stays where the drag started
-          if (viewport && 'offsetCenter' in event) {
-            const {x, y} = event.offsetCenter;
-            const [longitude, latitude] = viewport.unproject([x, y]);
-            setPlace({longitude, latitude});
-          }
-          return true;
-        },
-        onDragEnd: () => {
-          setDragging(false);
-          return true;
+    new ScatterplotLayer<Place>({
+      id: 'places',
+      data: places,
+      getPosition: d => [d.longitude, d.latitude],
+      // The map is 512 common units wide
+      getRadius: (PLACE_RADIUS * 512) / 360,
+      radiusUnits: 'common',
+      radiusMinPixels: 12,
+      stroked: true,
+      getFillColor: [12, 15, 32, 160],
+      getLineColor: [255, 255, 255],
+      getLineWidth: 2,
+      lineWidthUnits: 'pixels',
+      pickable: true,
+      onDragStart: () => {
+        setDragging(true);
+        return true;
+      },
+      onDrag: ({viewport, index}, event) => {
+        // On WebGPU, the `coordinate` of a drag stays where the drag started
+        if (viewport && 'offsetCenter' in event) {
+          const {x, y} = event.offsetCenter;
+          const [longitude, latitude] = viewport.unproject([x, y]);
+          setPlaces(current => current.map((d, i) => (i === index ? {longitude, latitude} : d)));
         }
-      })
+        return true;
+      },
+      onDragEnd: () => {
+        setDragging(false);
+        return true;
+      }
+    }),
+    new TextLayer<Place>({
+      id: 'place-numbers',
+      // One place needs no number
+      data: places.length > 1 ? places : [],
+      getPosition: d => [d.longitude, d.latitude],
+      getText: (_, {index}) => String(index + 1),
+      getSize: 14,
+      getColor: [255, 255, 255],
+      fontFamily: 'sans-serif',
+      fontWeight: 'bold'
+    })
   ];
 
   /** Binary data has no row objects, so read the row from the table. */
   const getTooltip = ({index, layer}: PickingInfo) => {
     const cell = layer?.id === 'cells' && index >= 0 ? logs?.cells.get(index) : null;
     if (!logs || !cell) return null;
-    const count = `${cell.total.toLocaleString()} ${cell.total === 1 ? 'position' : 'positions'}`;
-    return `${count}\n${describeDirection(cell.direction, logs.selection.place)}`;
+    return describeCell(cell.toJSON() as Cell, logs.selection.places);
   };
 
   return (
@@ -186,20 +220,23 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
       />
       <div className="ship-logs-panel">
         <div className="ship-logs-places">
-          {PLACES.map(item => (
+          {PASSAGES.map(item => (
             <button
               key={item.name}
-              aria-pressed={place === item.place}
+              aria-pressed={places === item.places}
               onClick={() => {
-                setPlace(item.place);
+                setPlaces(item.places);
                 setViewState({...viewState, ...item.center, transitionDuration: 600});
               }}
             >
               {item.name}
             </button>
           ))}
-          <button aria-pressed={!place} onClick={() => setPlace(null)}>
+          <button aria-pressed={!places.length} onClick={() => setPlaces([])}>
             All ships
+          </button>
+          <button disabled={places.length < 2} onClick={() => setPlaces([...places].reverse())}>
+            Swap
           </button>
         </div>
         <header>
@@ -208,10 +245,13 @@ export default function App({device, deviceProps}: {device?: Device; deviceProps
           </span>
           <span className="ship-logs-legend">
             <span style={{'--color': BLUE} as React.CSSProperties}>
-              {place ? 'Before' : 'Sailing west'}
+              {places.length ? 'Before' : 'Sailing west'}
             </span>
+            {places.length > 1 && (
+              <span style={{'--color': WHITE} as React.CSSProperties}>Between</span>
+            )}
             <span style={{'--color': ORANGE} as React.CSSProperties}>
-              {place ? 'After' : 'Sailing east'}
+              {places.length ? 'After' : 'Sailing east'}
             </span>
           </span>
         </header>

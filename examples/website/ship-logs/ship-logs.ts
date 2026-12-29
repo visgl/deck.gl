@@ -25,8 +25,11 @@ export type Place = {longitude: number; latitude: number};
 /** The part of the map on screen, in degrees. `west` and `east` can pass the 180th meridian. */
 export type MapArea = {west: number; south: number; east: number; north: number; zoom: number};
 
-/** What the queries select. Without a place they select every ship. */
-export type Selection = {area: MapArea; place: Place | null; years: YearRange | null};
+/**
+ * What the queries select: every ship without a place, the voyages that passed one place, or the
+ * voyages that passed the first place and later the second.
+ */
+export type Selection = {area: MapArea; places: Place[]; years: YearRange | null};
 
 /** Result of a DuckDB query, as an Arrow table. */
 export type Table = Awaited<ReturnType<AsyncDuckDBConnection['query']>>;
@@ -36,7 +39,7 @@ export type ShipLogs = {
   selection: Selection;
   cells: Table;
   years: Table;
-  /** Voyages that passed the place. */
+  /** Voyages that passed the places. */
   voyageCount: number;
   queryTime: number;
 };
@@ -74,12 +77,11 @@ function getAreaSQL({west, south, east, north}: MapArea): string {
   return `${latitudes} AND (longitude - (${west % 360}) + 720) % 360 <= ${east - west}`;
 }
 
-/** Finds the positions inside the circle around a place. The next queries use this small table. */
-function getPlaceSQL({longitude, latitude}: Place): string {
+/** Selects the positions inside the circle around a place. */
+function getNearbySQL({longitude, latitude}: Place): string {
   const mercator = toMercator(latitude);
   return `
-    CREATE OR REPLACE TEMP TABLE nearby AS
-    SELECT voyage, date, year
+    SELECT voyage, date
     FROM (
       SELECT *,
         (longitude - (${longitude % 360}) + 900) % 360 - 180 AS x,
@@ -91,25 +93,45 @@ function getPlaceSQL({longitude, latitude}: Place): string {
   `;
 }
 
+/**
+ * Finds the voyages that passed the first place and later the second, by joining the positions
+ * near each of them. The next queries use this small table, with one row for each voyage. With
+ * only one place, a voyage arrives on the day that it departs.
+ */
+function getPassagesSQL([first, second]: Place[]): string {
+  const departures = `
+    SELECT voyage, min(date) AS departure FROM (${getNearbySQL(first)}) GROUP BY voyage
+  `;
+  const passages = second
+    ? `
+      SELECT voyage, departure, min(date) AS arrival
+      FROM (${departures}) JOIN (${getNearbySQL(second)}) USING (voyage)
+      WHERE date > departure
+      GROUP BY voyage, departure`
+    : `SELECT voyage, departure, departure AS arrival FROM (${departures})`;
+  return `
+    CREATE OR REPLACE TEMP TABLE passages AS
+    SELECT *, year(departure)::SMALLINT AS year FROM (${passages})
+  `;
+}
+
 /** Selects the positions in a range of years. */
 function getYearFilterSQL(years: YearRange | null): string {
   return years ? `year BETWEEN ${years[0]} AND ${years[1]}` : 'true';
 }
 
 /**
- * Finds the voyages that passed a place, then all of their positions, by joining the table to
- * itself. `direction` is -1 before a ship first passes the place and 1 after it.
+ * Selects all positions of the voyages that passed the places. `direction` is -1 before a ship
+ * passes the first place, 1 after it passes the last one, and 0 between them.
  */
 function getVoyagesSQL({area, years}: Selection): string {
   return `
-    WITH passing AS (
-      SELECT voyage, min(date) AS passing_date
-      FROM nearby
-      WHERE ${getYearFilterSQL(years)}
-      GROUP BY voyage
-    ), positions AS (
-      SELECT longitude, latitude, mercator, sign(date - passing_date) AS direction
-      FROM logs JOIN passing USING (voyage)
+    WITH positions AS (
+      SELECT longitude, latitude, mercator,
+        CASE WHEN date < departure THEN -1 WHEN date > arrival THEN 1 ELSE 0 END AS direction
+      FROM logs JOIN (
+        SELECT voyage, departure, arrival FROM passages WHERE ${getYearFilterSQL(years)}
+      ) USING (voyage)
       WHERE ${getAreaSQL(area)}
     )`;
 }
@@ -126,15 +148,18 @@ function getAllShipsSQL({area, years}: Selection): string {
 
 /** Groups the selected positions into cells, and computes the color of each circle. */
 function getCellsSQL(selection: Selection): string {
-  const {place, area} = selection;
+  const {places, area} = selection;
+  const hasPlace = places.length > 0;
   // Whole zoom levels keep the cells in place while the camera moves
   const cellSize = (CELL_PIXELS * 360) / (512 * 2 ** Math.floor(area.zoom));
   return `
-    ${place ? getVoyagesSQL(selection) : getAllShipsSQL(selection)}, cells AS (
+    ${hasPlace ? getVoyagesSQL(selection) : getAllShipsSQL(selection)}, cells AS (
       SELECT
         avg(longitude) AS longitude,
         avg(latitude) AS latitude,
         count(*)::INTEGER AS total,
+        count(*) FILTER (WHERE direction < 0)::INTEGER AS before,
+        count(*) FILTER (WHERE direction > 0)::INTEGER AS after,
         coalesce(avg(direction), 0) AS direction
       FROM positions
       GROUP BY floor(longitude / ${cellSize}), floor(mercator / ${cellSize})
@@ -152,26 +177,26 @@ function getCellsSQL(selection: Selection): string {
         CASE WHEN direction > 0 THEN 217 + 38 * strength ELSE 217 - 179 * strength END,
         CASE WHEN direction > 0 THEN 204 - 64 * strength ELSE 204 - 38 * strength END,
         CASE WHEN direction > 0 THEN 217 - 179 * strength ELSE 217 + 38 * strength END,
-        ${place ? 70 : 30} + ${place ? 185 : 225} * density
+        ${hasPlace ? 70 : 30} + ${hasPlace ? 185 : 225} * density
       ]::UTINYINT[4] AS color,
       total,
+      before,
+      after,
       direction
     FROM shades
   `;
 }
 
-/** Counts the voyages that passed the place in each year, or the positions on screen. */
-function getYearsSQL({area, place}: Selection): string {
-  return place
-    ? 'SELECT year, count(DISTINCT voyage)::INTEGER AS total FROM nearby GROUP BY year'
+/** Counts the voyages by the year they passed the first place, or the positions on screen. */
+function getYearsSQL({area, places}: Selection): string {
+  return places.length
+    ? 'SELECT year, count(*)::INTEGER AS total FROM passages GROUP BY year'
     : `SELECT year, count(*)::INTEGER AS total FROM logs WHERE ${getAreaSQL(area)} GROUP BY year`;
 }
 
-/** Counts the voyages that passed the place in the selected years. */
+/** Counts the voyages that passed the first place in the selected years. */
 function getVoyageCountSQL(years: YearRange | null): string {
-  return `
-    SELECT count(DISTINCT voyage)::INTEGER AS total FROM nearby WHERE ${getYearFilterSQL(years)}
-  `;
+  return `SELECT count(*)::INTEGER AS total FROM passages WHERE ${getYearFilterSQL(years)}`;
 }
 
 /** Downloads a file. */
@@ -247,11 +272,11 @@ export function useShipLogs(selection: Selection | null): {
     if (!connection || !selection) return;
     nextRequest.current = async () => {
       const startTime = performance.now();
-      const {place, years} = selection;
-      if (place) await connection.query(getPlaceSQL(place));
+      const {places, years} = selection;
+      if (places.length) await connection.query(getPassagesSQL(places));
       const cells = await connection.query(getCellsSQL(selection));
       const totals = await connection.query(getYearsSQL(selection));
-      const count = place && (await connection.query(getVoyageCountSQL(years)));
+      const count = places.length ? await connection.query(getVoyageCountSQL(years)) : null;
       setLogs({
         selection,
         cells,

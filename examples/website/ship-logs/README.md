@@ -16,9 +16,14 @@ npm start
 
 ### How it works
 
-[DuckDB-Wasm](https://duckdb.org/docs/stable/clients/wasm/overview) holds 1.5 million positions in a worker. When you pick a place, SQL finds the voyages that passed within 2.5 degrees of it, then joins them to the table again to get the rest of their positions. A GPU filter such as [DataFilterExtension](../../../docs/api-reference/extensions/data-filter-extension.md) tests each position on its own, so it cannot select a position because of another one from the same voyage.
+[DuckDB-Wasm](https://duckdb.org/docs/stable/clients/wasm/overview) holds 1.5 million positions in a worker. When you pick two places, SQL answers a question about whole voyages: which ones passed the first place and later the second?
 
-The same query groups the positions into cells and computes the location and color of each circle. [ScatterplotLayer](../../../docs/api-reference/layers/scatterplot-layer.md) draws those columns as [binary data](../../../docs/developer-guide/performance.md#use-binary-data).
+1. It finds the positions within 2.5 degrees of each place, and joins them by voyage where the second date is later.
+2. It joins those voyages to the table again, to get the rest of their positions and to tell which are before, between and after the two places.
+
+Swap the places to ask about the opposite direction. GPU filters such as [DataFilterExtension](../../../docs/api-reference/extensions/data-filter-extension.md) and [BrushingExtension](../../../docs/api-reference/extensions/brushing-extension.md) test each position on its own, so they cannot select a position because of others from the same voyage.
+
+The second query also groups the positions into cells and computes the location and color of each circle. [ScatterplotLayer](../../../docs/api-reference/layers/scatterplot-layer.md) draws those columns as [binary data](../../../docs/developer-guide/performance.md#use-binary-data).
 
 - `app.tsx` draws the map.
 - `ship-logs.ts` loads the data and holds the SQL.
