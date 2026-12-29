@@ -92,7 +92,7 @@ lightingEffect.shadowQuality = 'low';
 | `'balanced'` (default) | 4 | 1536 × 1536 | 40 |
 | `'cinematic'` | 4 | 2048 × 2048 | 72 |
 
-Start with `'low'` for phones and for large scenes. Fine shadow edges are grainier at lower quality. Change it later the same way as [`shadowColor`](#shadow-color).
+Start with `'low'` for phones and for large scenes. At lower quality, soft shadow edges look grainier. To change `shadowQuality` later, follow the steps for [`shadowColor`](#shadow-color).
 
 ## Several lights
 
@@ -120,7 +120,7 @@ Each frame, every layer that casts shadows is drawn again from the point of view
 To reduce it:
 
 * Set `shadowEnabled: false` on layers whose shadows do not matter, such as ground polygons, flat layers, icons and text.
-* Set [`shadowQuality`](#shadow-quality) to `'low'`. Every pixel that receives a shadow takes fewer samples.
+* Set [`shadowQuality`](#shadow-quality) to `'low'`. deck.gl then takes fewer samples for each pixel that receives a shadow.
 * Cast shadows from one light, and light the rest of the scene with lights that do not cast.
 
 ## ShadowMapEffect
