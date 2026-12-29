@@ -45,6 +45,13 @@ describe('loadArcGISModules', () => {
     expect(result.DeckRenderer).toBeTypeOf('function');
   });
 
+  test('the default version is 4.29 or later, which has RenderNode', async () => {
+    const {DEFAULT_ARCGIS_VERSION} = await importLoadModules();
+    const [major, minor] = DEFAULT_ARCGIS_VERSION.split('.').map(Number);
+
+    expect(major > 4 || (major === 4 && minor >= 29)).toBe(true);
+  });
+
   test('keeps other options next to the default version', async () => {
     const {loadArcGISModules, DEFAULT_ARCGIS_VERSION} = await importLoadModules();
     await loadArcGISModules(['esri/Map'], {css: true});
