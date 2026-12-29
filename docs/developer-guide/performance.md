@@ -1092,6 +1092,25 @@ point is small.
 
 It is good to be aware that excessive overdraw (drawing many objects/pixels on top of each other) can generate very high fragment counts and thus hurt performance. As an example, a `Scatterplot` radius of 5 pixels generates ~ 100 pixels per point. If you have a `Scatterplot` layer with 10 million points, this can result in up to 1 billion fragment shader invocations per frame. While dependent on zoom levels (clipping will improve performance to some extent) this many fragments will certainly strain even a recent MacBook Pro GPU.
 
+### Turn off blending for solid 3D layers
+
+deck.gl blends every layer with what is behind it, so that layers can be transparent. In a scene of solid 3D objects, such as extruded buildings, the GPU then colors walls that other walls hide. Turn blending off for those layers with [`parameters`](../api-reference/core/layer.md#parameters):
+
+```js
+new PolygonLayer({
+  data: buildings,
+  extruded: true,
+  // ...
+  parameters: {blend: false}
+});
+```
+
+This helps most when many objects overlap on screen and each pixel is expensive to color, for example with [shadows](./shadows.md). Apple GPUs gain the most, because they find the visible surfaces before they color any.
+
+Keep blending on for layers with an `opacity` below 1, transparent colors, or smooth edges, such as `ScatterplotLayer` and `TextLayer`. Without blending, they cover what is behind them.
+
+### Shadows
+
 Shadows draw every casting layer again for each light with `castShadows: true`. Set `shadowEnabled: false` on layers that do not need to cast. See [Shadows](./shadows.md#performance).
 
 

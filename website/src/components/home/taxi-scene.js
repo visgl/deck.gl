@@ -145,7 +145,9 @@ export function createTaxiScene({
     getFillColor: theme.building,
     material: theme.material,
     extruded: true,
-    stroked: false
+    stroked: false,
+    // Solid, so the GPU can skip the walls behind other buildings
+    parameters: {blend: false}
   });
   const tripsLayer = new TripsLayer({
     id: 'city-trips',
