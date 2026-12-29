@@ -106,32 +106,46 @@ for (const [name, MapClass, OverlayClass] of [
   ['MapboxOverlay', mapboxgl.Map, MapboxOverlay],
   ['MapLibreOverlay', MapLibreMap, MapLibreOverlay]
 ] as any[]) {
-  test(`${name} keeps drawing over a map that moved but does not draw`, async () => {
-    const container = document.createElement('div');
-    Object.assign(container.style, {width: '400px', height: '300px'});
-    document.body.append(container);
-    // Without a style, a map moves its camera but never renders
-    const map = new MapClass({container, center: [0, 0], zoom: 3, testMode: true});
-    const overlay = new OverlayClass({layers: []});
-    try {
-      map.addControl(overlay);
-      await expect.poll(() => overlay._deck.isInitialized).toBe(true);
-      await nextFrame();
-      let drawCount = 0;
-      const drawLayers = overlay._deck._drawLayers;
-      overlay._deck._drawLayers = (...args: unknown[]) => {
-        drawCount++;
-        return drawLayers.apply(overlay._deck, args);
-      };
-      map.jumpTo({bearing: 20});
-      for (let frame = 0; frame < FRAME_COUNT; frame++) {
-        overlay.setProps({layers: [createAnimatedLayer(frame)]});
+  // Without a style, a map moves its camera but never renders
+  for (const [change, updateCount, moves] of [
+    ['one layer update', 1, false],
+    ['an update in each frame', FRAME_COUNT, false],
+    ['an update and a camera move in each frame', FRAME_COUNT, true]
+  ] as const) {
+    test(`${name} draws ${change} over a map that moved but does not draw`, async () => {
+      const container = document.createElement('div');
+      Object.assign(container.style, {width: '400px', height: '300px'});
+      document.body.append(container);
+      const map = new MapClass({container, center: [0, 0], zoom: 3, testMode: true});
+      const overlay = new OverlayClass({layers: []});
+      try {
+        map.addControl(overlay);
+        await expect.poll(() => overlay._deck.isInitialized).toBe(true);
         await nextFrame();
+        let drawCount = 0;
+        let drawnOpacity = 0;
+        const drawLayers = overlay._deck._drawLayers;
+        overlay._deck._drawLayers = (...args: unknown[]) => {
+          drawCount++;
+          drawnOpacity = overlay._deck.layerManager.getLayers()[0].props.opacity;
+          return drawLayers.apply(overlay._deck, args);
+        };
+        map.jumpTo({bearing: 20});
+        for (let frame = 1; frame <= updateCount; frame++) {
+          if (moves) map.jumpTo({bearing: 20 + frame});
+          overlay.setProps({layers: [createAnimatedLayer(frame)]});
+          await nextFrame();
+        }
+        for (let i = 0; i < 5; i++) await nextFrame();
+
+        expect(drawnOpacity, 'draws the last update').toBe(
+          createAnimatedLayer(updateCount).props.opacity
+        );
+        expect(Math.abs(drawCount - updateCount)).toBeLessThanOrEqual(TOLERANCE);
+      } finally {
+        map.remove();
+        container.remove();
       }
-      expect(drawCount).toBeGreaterThanOrEqual(FRAME_COUNT - TOLERANCE - 1);
-    } finally {
-      map.remove();
-      container.remove();
-    }
-  });
+    });
+  }
 }

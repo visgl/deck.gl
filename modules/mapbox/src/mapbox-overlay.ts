@@ -108,9 +108,7 @@ export default class MapboxOverlay implements IControl {
   private _mapKeepsMoving = false;
   /** Whether the map is drawing now, in overlaid mode. */
   private _isMapRendering = false;
-  /** Why deck.gl needs to draw with the map's next frame, in overlaid mode. */
-  private _deferredRedrawReason?: string;
-  /** How many deck.gl frames have waited for the map's next frame, in overlaid mode. */
+  /** How many frames deck.gl has waited since the map last drew, in overlaid mode. */
   private _deferredFrameCount = 0;
 
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
@@ -533,21 +531,21 @@ export default class MapboxOverlay implements IControl {
    * Draws the overlaid Deck. While the map moves, both draw in the map's frame. A separate deck.gl
    * frame would use the last camera, and be drawn over before it is shown.
    */
-  private _drawOverlaid = (redrawReason: string) => {
+  private _drawOverlaid = (redrawReason: string): void | false => {
     const map = this._map;
-    if (map && !this._isMapRendering && (this._mapMoved || this._mapKeepsMoving)) {
-      if (this._deferredFrameCount < MAX_DEFERRED_FRAMES) {
-        this._deferredFrameCount++;
-        this._deferredRedrawReason = redrawReason;
-        map.triggerRepaint();
-        return;
-      }
-      // The map is not drawing, for example because it has no style
-      this._mapMoved = false;
-      this._mapKeepsMoving = false;
+    if (
+      map &&
+      !this._isMapRendering &&
+      (this._mapMoved || this._mapKeepsMoving) &&
+      // A map that skips these frames is not drawing, for example because it has no style
+      this._deferredFrameCount < MAX_DEFERRED_FRAMES
+    ) {
+      this._deferredFrameCount++;
+      map.triggerRepaint();
+      return false;
     }
-    this._deferredFrameCount = 0;
     this._deck?._drawLayers(redrawReason);
+    return undefined;
   };
 
   /** Draws the overlaid Deck with the camera the map just drew, so the two stay aligned. */
@@ -558,17 +556,15 @@ export default class MapboxOverlay implements IControl {
       // A map in a drag that is held still is moving, but draws no frames
       this._mapKeepsMoving = this._mapMoved && map.isMoving();
       this._mapMoved = false;
+      this._deferredFrameCount = 0;
       deck.setProps({
         views: this._getViews(map),
         viewState: getViewState(map)
       });
       if (deck.isInitialized) {
-        const redrawReason = this._deferredRedrawReason;
-        this._deferredRedrawReason = undefined;
-        this._deferredFrameCount = 0;
         this._isMapRendering = true;
         try {
-          deck.redraw(redrawReason);
+          deck.redraw();
         } finally {
           this._isMapRendering = false;
         }
