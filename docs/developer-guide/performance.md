@@ -1094,7 +1094,7 @@ It is good to be aware that excessive overdraw (drawing many objects/pixels on t
 
 ### Turn off blending for solid 3D layers
 
-deck.gl blends every layer with the layers behind it, so that layers can be transparent. In a scene of solid 3D objects, such as extruded buildings, blending causes overdraw: the GPU runs the fragment shader for walls that other walls hide. If a layer is solid, turn off blending in its [`parameters`](../api-reference/core/layer.md#parameters):
+deck.gl blends every layer with the layers behind it to support transparency. In a scene of solid 3D objects, such as extruded buildings, blending causes overdraw: the GPU runs the fragment shader for walls that other walls hide. If a layer is solid, turn off blending in its [`parameters`](../api-reference/core/layer.md#parameters):
 
 ```js
 new PolygonLayer({
