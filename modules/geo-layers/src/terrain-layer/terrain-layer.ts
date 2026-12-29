@@ -72,12 +72,9 @@ const defaultProps: DefaultProps<TerrainLayerProps> = {
   loaders: [TerrainWorkerLoader]
 };
 
-// Turns array of templates into a single string to work around shallow change
+// Preserve the difference between a single image and an array of tile URLs in shallow comparisons.
 function urlTemplateToUpdateTrigger(template: URLTemplate): string {
-  if (Array.isArray(template)) {
-    return template.join(';');
-  }
-  return template || '';
+  return JSON.stringify(template);
 }
 
 function getOverlappedBounds(bounds: Bounds, tileSize: number, clampLngLat: boolean): Bounds {
@@ -271,13 +268,14 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
 
   /** Reloads a single mesh when its inputs or CRS change. */
   updateState({props, oldProps}: UpdateParameters<this>): void {
-    const elevationDataChanged = props.elevationData !== oldProps.elevationData;
+    const elevationDataChanged = !urlType.equal(props.elevationData, oldProps.elevationData);
     if (elevationDataChanged) {
       const {elevationData} = props;
       const isTiled =
         elevationData && (Array.isArray(elevationData) || isTileSetURL(elevationData));
       this.setState({
         isTiled,
+        zRange: null,
         ...(isTiled && {projectedTerrain: null, projectedTerrainRequest: null})
       });
     }
@@ -467,7 +465,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     });
   }
 
-  // Update zRange of viewport
+  /** Updates the elevation range used for tile selection. */
   onViewportLoad(tiles?: Tile2DHeader<MeshAndTexture>[]): void {
     if (!tiles) {
       return;
@@ -476,7 +474,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const {zRange} = this.state;
     // TileLayer takes zRange in meters. The meshes of a custom projection are in its CRS, whose
     // height unit can differ: see convertMeshToCRS
-    const {viewport} = this.context;
+    const viewport = this.internalState?.viewport || this.context.viewport;
     const metersPerUnit =
       viewport instanceof CustomProjectionViewport ? (viewport.crs.zUnit.metersPerUnit ?? 1) : 1;
     const ranges = tiles
@@ -494,7 +492,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const maxZ = Math.max(...ranges.map(x => x[1]));
 
     if (!zRange || minZ < zRange[0] || maxZ > zRange[1]) {
-      this.setState({zRange: [minZ, maxZ]});
+      this.setState({
+        zRange: zRange ? [Math.min(minZ, zRange[0]), Math.max(maxZ, zRange[1])] : [minZ, maxZ]
+      });
     }
   }
 
@@ -556,14 +556,18 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
               zoomOffset
             }
           },
-          onViewportLoad: this.onViewportLoad.bind(this),
           zRange: this.state.zRange || null,
           tileSize,
           maxZoom,
           minZoom,
           extent,
           maxRequests,
-          onTileLoad,
+          onTileLoad: tile => {
+            // Update the parent when a tile finishes, before TileLayer selects tiles again.
+            // Waiting for onViewportLoad would change the range during the sublayer update.
+            if (tile.content?.[0]) this.onViewportLoad([tile]);
+            onTileLoad(tile);
+          },
           onTileUnload,
           onTileError,
           maxCacheSize,
