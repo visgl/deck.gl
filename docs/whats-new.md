@@ -217,8 +217,8 @@ requires React 19. To move from the previous API, see
 - The Mapbox, MapLibre and Google Maps overlays add
   [`getViewports()`](./api-reference/mapbox/mapbox-overlay.md#getviewports), which returns the
   viewports of the last render.
-- The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for
-  JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
+- The [ArcGIS integration](./api-reference/arcgis/overview.md#supported-arcgis-versions) supports
+  ArcGIS Maps SDK for JavaScript 4.29 and later, including 5.x.
 - `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors. On raster maps
   the overlay stays aligned with the base map. Hover and click find the object under the pointer on
   raster and vector maps. See
