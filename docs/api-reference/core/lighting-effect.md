@@ -58,6 +58,7 @@ new LightingEffect({
 
 * Up to 4 lights can cast shadows at once. Further casting lights are ignored with a warning.
 * Shadows tint the final color toward `shadowColor`, a normalized RGBA color with default `[0, 0, 0, 200 / 255]`. Inside a shadow, the tint also darkens the other lights and the ambient light.
+* `shadowQuality` is `'low'`, `'balanced'` (default) or `'cinematic'`, for all lights. Lower quality draws faster. See [Shadow quality](../../developer-guide/shadows.md#shadow-quality).
 * A layer with `shadowEnabled: false` receives shadows but does not cast them.
 * Shadows are fitted to the first viewport. Other views and repeated world copies use the same shadow maps, and are lit outside them.
 * In interleaved mode with a base map, each layer group renders its own shadow maps, so a layer only receives shadows cast by layers in its own group.

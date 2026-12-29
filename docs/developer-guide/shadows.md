@@ -78,6 +78,22 @@ When it receives a new `LightingEffect` with the same `id`, a `Deck` keeps the e
 
 [`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) takes its `shadowColor` as a constructor option instead, with a default of `[0, 0, 0, 0.6]`.
 
+## Shadow quality
+
+`shadowQuality` is a field that sets the resolution and softness of the shadows of all lights:
+
+```js
+lightingEffect.shadowQuality = 'low';
+```
+
+| Value | Shadow maps per light | Map size | Samples per pixel |
+| --- | --- | --- | --- |
+| `'low'` | 3 | 1024 × 1024 | 20 |
+| `'balanced'` (default) | 4 | 1536 × 1536 | 40 |
+| `'cinematic'` | 4 | 2048 × 2048 | 72 |
+
+Start with `'low'` for phones and for large scenes. Fine shadow edges are grainier at lower quality. Change it later the same way as [`shadowColor`](#shadow-color).
+
 ## Several lights
 
 Up to 4 lights can cast shadows at once. Further casting lights still light the scene but cast no shadows, and deck.gl logs a warning.
@@ -104,8 +120,9 @@ Each frame, every layer that casts shadows is drawn again from the point of view
 To reduce it:
 
 * Set `shadowEnabled: false` on layers whose shadows do not matter, such as ground polygons, flat layers, icons and text.
+* Set [`shadowQuality`](#shadow-quality) to `'low'`. Every pixel that receives a shadow takes fewer samples.
 * Cast shadows from one light, and light the rest of the scene with lights that do not cast.
 
 ## ShadowMapEffect
 
-[`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) is a separate effect that also renders cascaded shadows. Use `castShadows` unless you need what only `ShadowMapEffect` offers: a [`quality`](../api-reference/core/shadow-map-effect.md#options) preset that trades shadow resolution for cost. `ShadowMapEffect` runs only on WebGPU, for one light and one viewport, and does not follow a `SunLight`. Do not combine it with `castShadows`.
+[`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) is a separate effect that also renders cascaded shadows. Use `castShadows` instead. `ShadowMapEffect` runs only on WebGPU, for one light and one viewport, and does not follow a `SunLight`. Do not combine it with `castShadows`.

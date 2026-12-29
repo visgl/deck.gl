@@ -367,6 +367,40 @@ test('LightingEffect#preRender follows castShadows changes made after setProps',
   layerManager.finalize();
 });
 
+test('LightingEffect#shadowQuality sets the shadow map size and samples', () => {
+  const lightingEffect = new LightingEffect({light: makeDirectionalLight(true)});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([makePolygonLayer()]);
+  const effectContext = makeMockContext(device, layerManager);
+  lightingEffect.setup(effectContext);
+  layerManager.updateLayers();
+  const render = () => {
+    lightingEffect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      viewports: [testViewport],
+      pixelRatio: 1
+    });
+    return lightingEffect.shadowFrame.shadow;
+  };
+
+  const balanced = render();
+  expect(balanced.quality, 'default').toBe('balanced');
+  const {width: balancedSize} = balanced.directionalShadowTexture;
+
+  lightingEffect.shadowQuality = 'low';
+  const low = render();
+  expect(low.quality, 'changes without setProps').toBe('low');
+  expect(low.directionalShadowTexture.width).toBeLessThan(balancedSize);
+  expect(render().directionalShadowTexture, 'keeps its maps').toBe(low.directionalShadowTexture);
+
+  lightingEffect.shadowQuality = 'cinematic';
+  expect(render().directionalShadowTexture.width).toBeGreaterThan(balancedSize);
+
+  lightingEffect.cleanup(effectContext);
+  layerManager.finalize();
+});
+
 test('LightingEffect#preRender sets up shadows when the first light starts casting', () => {
   const light = makeDirectionalLight(false);
   const lightingEffect = new LightingEffect({light});

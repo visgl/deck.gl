@@ -154,7 +154,7 @@ export type {LayersPassRenderOptions} from './passes/layers-pass';
 export {Widget} from './lib/widget';
 export type {WidgetProps} from './lib/widget';
 export type {WidgetPlacement} from './lib/widget-manager';
-export type {LightingEffectProps} from './effects/lighting/lighting-effect';
+export type {LightingEffectProps, ShadowQuality} from './effects/lighting/lighting-effect';
 export type {AmbientLightOptions} from './effects/lighting/ambient-light';
 export type {DirectionalLightOptions} from './effects/lighting/directional-light';
 export type {PointLightOptions} from './effects/lighting/point-light';

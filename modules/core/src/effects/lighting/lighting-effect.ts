@@ -46,6 +46,9 @@ const DEFAULT_SHADOW_COLOR = [0, 0, 0, 200 / 255] as [number, number, number, nu
 /** Most directional lights `ShadowMapRenderer` can render shadow maps for. */
 const MAX_SHADOW_CASTING_LIGHTS = 4;
 
+/** Shadow quality presets, from cheapest to most detailed. */
+export type ShadowQuality = 'low' | 'balanced' | 'cinematic';
+
 /** Lights of a `LightingEffect`, keyed by any name. */
 export type LightingEffectProps = Record<string, PointLight | DirectionalLight | AmbientLight>;
 
@@ -76,6 +79,8 @@ export default class LightingEffect implements Effect {
   props!: LightingEffectProps;
   /** Shadow tint supplied as normalized RGBA in either Deck color mode. */
   shadowColor: [number, number, number, number] = DEFAULT_SHADOW_COLOR;
+  /** Resolution and softness of the shadows of all lights. Lower quality draws faster. */
+  shadowQuality: ShadowQuality = 'balanced';
   /** Effect context, set while the effect is attached to a Deck. */
   context?: EffectContext;
 
@@ -109,8 +114,8 @@ export default class LightingEffect implements Effect {
     const {device, deck} = context;
 
     if (this.shadow && !this.shadowRenderer) {
-      // TODO: expose shadow quality once the RFC settles where it goes. Uses the renderer default.
       this.shadowRenderer = new ShadowMapRenderer(device, {
+        quality: this.shadowQuality,
         directionalLightCapacity: this._getCastingLights().length,
         spotLightCapacity: 0,
         pointLightCapacity: 0,
@@ -193,10 +198,13 @@ export default class LightingEffect implements Effect {
 
     const {device} = this.shadowRenderer;
     const castingLights = this._getCastingLights();
-    // Lights can start or stop casting without `setProps`. The renderer rebuilds its maps only
-    // when the count changes. Shadow resources stay after the last light stops, since this
-    // frame's layers still bind them; `setProps` releases them.
-    this.shadowRenderer.setProps({directionalLightCapacity: castingLights.length});
+    // Lights can start or stop casting, and quality can change, without `setProps`. The renderer
+    // rebuilds its maps only when the count or map size changes. Shadow resources stay after the
+    // last light stops, since this frame's layers still bind them; `setProps` releases them.
+    this.shadowRenderer.setProps({
+      directionalLightCapacity: castingLights.length,
+      quality: this.shadowQuality
+    });
     const normalBias = getShadowNormalBias(viewport);
     const directionalLights = castingLights.map(light => {
       // Shadow lights point from the light toward the scene.
