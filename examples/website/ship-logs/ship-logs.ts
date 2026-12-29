@@ -8,33 +8,62 @@ import type {AsyncDuckDB, AsyncDuckDBConnection} from '@duckdb/duckdb-wasm';
 
 /** One position for each ship and day. See the README for the columns and the source. */
 const DATA_URL =
-  'https://media.githubusercontent.com/media/visgl/deck.gl-data/5ada5fce168eeace58907034e9ec5f93ba22ff2e/examples/ship-logs/ship-logs.parquet';
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/97350d5c0584522e466be4dfdbe9f815567396fb/examples/ship-logs/ship-logs.parquet';
 
 /** Width of a grid cell on the map, in pixels at a whole zoom level. */
 export const CELL_PIXELS = 3;
 
+/** Size of a selected place, as a radius in degrees of longitude. Ships often sail 2 degrees a day. */
+export const PLACE_RADIUS = 2.5;
+
 /** First and last year of a selection. */
 export type YearRange = [first: number, last: number];
+
+/** A place on the map, in degrees. */
+export type Place = {longitude: number; latitude: number};
 
 /** The part of the map on screen, in degrees. `west` and `east` can pass the 180th meridian. */
 export type MapArea = {west: number; south: number; east: number; north: number; zoom: number};
 
+/** What the queries select. Without a place they select every ship. */
+export type Selection = {area: MapArea; place: Place | null; years: YearRange | null};
+
 /** Result of a DuckDB query, as an Arrow table. */
 export type Table = Awaited<ReturnType<AsyncDuckDBConnection['query']>>;
 
-/** What the map and the chart draw. */
-export type ShipLogs = {cells: Table; years: Table; queryTime: number};
+/** What the map and the chart draw, and the selection that it answers. */
+export type ShipLogs = {
+  selection: Selection;
+  cells: Table;
+  years: Table;
+  /** Voyages that passed the place. */
+  voyageCount: number;
+  queryTime: number;
+};
+
+/** Converts a latitude to the map's scale, where a degree is as long as a degree of longitude. */
+function toMercator(latitude: number): number {
+  return (Math.asinh(Math.tan((latitude * Math.PI) / 180)) * 180) / Math.PI;
+}
 
 /**
- * Loads the file into memory. `eastward` is 1 for a ship that sails due east and -1 for due west.
- * `mercator` is the latitude on the map's scale, so that the grid cells are square on screen.
+ * Loads the file into memory. The window finds the next position of the same voyage, and
+ * `eastward` is 1 for a ship that sails due east to it and -1 for due west.
  */
 const LOAD_SQL = `
   CREATE TABLE logs AS
-  SELECT year, longitude, latitude, ship,
-    sin(radians(heading))::FLOAT AS eastward,
-    degrees(asinh(tan(radians(latitude))))::FLOAT AS mercator
-  FROM 'ship-logs.parquet'
+  WITH moves AS (
+    SELECT *,
+      degrees(asinh(tan(radians(latitude)))) AS mercator,
+      (lead(longitude) OVER voyages - longitude + 540) % 360 - 180 AS east,
+      lead(mercator) OVER voyages - mercator AS north
+    FROM 'ship-logs.parquet'
+    WINDOW voyages AS (PARTITION BY voyage ORDER BY date)
+  )
+  SELECT voyage, date, year(date)::SMALLINT AS year, longitude, latitude,
+    mercator::FLOAT AS mercator,
+    (east / nullif(sqrt(east ** 2 + north ** 2), 0))::FLOAT AS eastward
+  FROM moves
 `;
 
 /** Selects the positions on screen. The remainders keep an area across the 180th meridian whole. */
@@ -45,25 +74,74 @@ function getAreaSQL({west, south, east, north}: MapArea): string {
   return `${latitudes} AND (longitude - (${west % 360}) + 720) % 360 <= ${east - west}`;
 }
 
-/** Groups the positions into cells, and computes the color of each circle. */
-function getCellsSQL(area: MapArea, years: YearRange | null): string {
+/** Finds the positions inside the circle around a place. The next queries use this small table. */
+function getPlaceSQL({longitude, latitude}: Place): string {
+  const mercator = toMercator(latitude);
+  return `
+    CREATE OR REPLACE TEMP TABLE nearby AS
+    SELECT voyage, date, year
+    FROM (
+      SELECT *,
+        (longitude - (${longitude % 360}) + 900) % 360 - 180 AS x,
+        mercator - (${mercator}) AS y
+      FROM logs
+      WHERE mercator BETWEEN ${mercator - PLACE_RADIUS} AND ${mercator + PLACE_RADIUS}
+    )
+    WHERE x * x + y * y <= ${PLACE_RADIUS ** 2}
+  `;
+}
+
+/** Selects the positions in a range of years. */
+function getYearFilterSQL(years: YearRange | null): string {
+  return years ? `year BETWEEN ${years[0]} AND ${years[1]}` : 'true';
+}
+
+/**
+ * Finds the voyages that passed a place, then all of their positions, by joining the table to
+ * itself. `direction` is -1 before a ship first passes the place and 1 after it.
+ */
+function getVoyagesSQL({area, years}: Selection): string {
+  return `
+    WITH passing AS (
+      SELECT voyage, min(date) AS passing_date
+      FROM nearby
+      WHERE ${getYearFilterSQL(years)}
+      GROUP BY voyage
+    ), positions AS (
+      SELECT longitude, latitude, mercator, sign(date - passing_date) AS direction
+      FROM logs JOIN passing USING (voyage)
+      WHERE ${getAreaSQL(area)}
+    )`;
+}
+
+/** Selects the positions of every ship. `direction` is -1 for due west and 1 for due east. */
+function getAllShipsSQL({area, years}: Selection): string {
+  return `
+    WITH positions AS (
+      SELECT longitude, latitude, mercator, eastward AS direction
+      FROM logs
+      WHERE ${getAreaSQL(area)} AND ${getYearFilterSQL(years)}
+    )`;
+}
+
+/** Groups the selected positions into cells, and computes the color of each circle. */
+function getCellsSQL(selection: Selection): string {
+  const {place, area} = selection;
   // Whole zoom levels keep the cells in place while the camera moves
   const cellSize = (CELL_PIXELS * 360) / (512 * 2 ** Math.floor(area.zoom));
-  const yearFilter = years ? `AND year BETWEEN ${years[0]} AND ${years[1]}` : '';
   return `
-    WITH cells AS (
+    ${place ? getVoyagesSQL(selection) : getAllShipsSQL(selection)}, cells AS (
       SELECT
         avg(longitude) AS longitude,
         avg(latitude) AS latitude,
         count(*)::INTEGER AS total,
-        coalesce(avg(eastward), 0) AS eastward
-      FROM logs
-      WHERE ${getAreaSQL(area)} ${yearFilter}
+        coalesce(avg(direction), 0) AS direction
+      FROM positions
       GROUP BY floor(longitude / ${cellSize}), floor(mercator / ${cellSize})
     ), shades AS (
       SELECT *,
-        -- From white to orange for east, and to blue for west
-        least(abs(eastward) * 1.2, 1) AS strength,
+        -- From white to orange for 1, and to blue for -1
+        least(abs(direction) * 1.2, 1) AS strength,
         -- The window function compares each cell with the busiest 1% on screen
         least(ln(1 + total) / ln(1 + quantile_cont(total, 0.99) OVER ()), 1) AS density
       FROM cells
@@ -71,22 +149,28 @@ function getCellsSQL(area: MapArea, years: YearRange | null): string {
     SELECT
       [longitude, latitude]::DOUBLE[2] AS position,
       [
-        CASE WHEN eastward > 0 THEN 217 + 38 * strength ELSE 217 - 179 * strength END,
-        CASE WHEN eastward > 0 THEN 204 - 64 * strength ELSE 204 - 38 * strength END,
-        CASE WHEN eastward > 0 THEN 217 - 179 * strength ELSE 217 + 38 * strength END,
-        30 + 225 * density
+        CASE WHEN direction > 0 THEN 217 + 38 * strength ELSE 217 - 179 * strength END,
+        CASE WHEN direction > 0 THEN 204 - 64 * strength ELSE 204 - 38 * strength END,
+        CASE WHEN direction > 0 THEN 217 - 179 * strength ELSE 217 + 38 * strength END,
+        ${place ? 70 : 30} + ${place ? 185 : 225} * density
       ]::UTINYINT[4] AS color,
       total,
-      eastward
+      direction
     FROM shades
   `;
 }
 
-/** Counts the positions on screen in each year. */
-function getYearsSQL(area: MapArea): string {
+/** Counts the voyages that passed the place in each year, or the positions on screen. */
+function getYearsSQL({area, place}: Selection): string {
+  return place
+    ? 'SELECT year, count(DISTINCT voyage)::INTEGER AS total FROM nearby GROUP BY year'
+    : `SELECT year, count(*)::INTEGER AS total FROM logs WHERE ${getAreaSQL(area)} GROUP BY year`;
+}
+
+/** Counts the voyages that passed the place in the selected years. */
+function getVoyageCountSQL(years: YearRange | null): string {
   return `
-    SELECT year::INTEGER AS year, count(*)::INTEGER AS total
-    FROM logs WHERE ${getAreaSQL(area)} GROUP BY year
+    SELECT count(DISTINCT voyage)::INTEGER AS total FROM nearby WHERE ${getYearFilterSQL(years)}
   `;
 }
 
@@ -127,11 +211,11 @@ async function createTable(db: AsyncDuckDB, file: Blob): Promise<AsyncDuckDBConn
   return connection;
 }
 
-/** Queries the ship logs whenever the area on screen or the selected years change. */
-export function useShipLogs(
-  area: MapArea | null,
-  years: YearRange | null
-): {logs: ShipLogs | null; error: Error | null} {
+/** Queries the ship logs whenever the selection changes. */
+export function useShipLogs(selection: Selection | null): {
+  logs: ShipLogs | null;
+  error: Error | null;
+} {
   const [connection, setConnection] = useState<AsyncDuckDBConnection | null>(null);
   const [logs, setLogs] = useState<ShipLogs | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -160,12 +244,21 @@ export function useShipLogs(
   }, []);
 
   useEffect(() => {
-    if (!connection || !area) return;
+    if (!connection || !selection) return;
     nextRequest.current = async () => {
       const startTime = performance.now();
-      const cells = await connection.query(getCellsSQL(area, years));
-      const totals = await connection.query(getYearsSQL(area));
-      setLogs({cells, years: totals, queryTime: performance.now() - startTime});
+      const {place, years} = selection;
+      if (place) await connection.query(getPlaceSQL(place));
+      const cells = await connection.query(getCellsSQL(selection));
+      const totals = await connection.query(getYearsSQL(selection));
+      const count = place && (await connection.query(getVoyageCountSQL(years)));
+      setLogs({
+        selection,
+        cells,
+        years: totals,
+        voyageCount: count ? count.get(0)!.total : 0,
+        queryTime: performance.now() - startTime
+      });
       setError(null);
     };
     if (isRunning.current) return;
@@ -180,7 +273,7 @@ export function useShipLogs(
       isRunning.current = false;
     };
     run();
-  }, [connection, area, years]);
+  }, [connection, selection]);
 
   return {logs, error};
 }

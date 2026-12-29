@@ -27,6 +27,28 @@
   margin-bottom: 8px;
 }
 
+.ship-logs-places {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ship-logs-places button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #66739a;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ship-logs-places button[aria-pressed='true'] {
+  border-color: #00ade6;
+  color: #0c0f20;
+  background: #00ade6;
+}
+
 .ship-logs-legend {
   display: flex;
   gap: 12px;

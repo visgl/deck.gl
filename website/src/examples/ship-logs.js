@@ -24,12 +24,13 @@ class ShipLogsDemo extends Component {
     return (
       <div>
         <p>
-          1.5 million positions from the logbooks of sailing ships, 1750 to 1859. DuckDB runs in the
-          browser and groups the positions on screen each time the map or the years change.
+          Where did these ships come from, and where did they go? Click the map or drag the circle
+          to pick a place. Voyages are blue before they passed it and orange after.
         </p>
         <p>
-          Press play, or drag across the chart to select years. Orange ships sail east and blue
-          ships sail west, so the loops that follow the winds stand out.
+          The data is 1.5 million positions from the logbooks of sailing ships, 1750 to 1859. DuckDB
+          runs in the browser, finds the voyages that passed the place and joins them to the rest of
+          their positions. Drag across the chart to select years.
         </p>
         <p>
           The map shows the logbooks that survived and were digitized, which are a small part of all
@@ -39,7 +40,7 @@ class ShipLogsDemo extends Component {
         <p>
           Data: <a href="https://doi.org/10.5065/D6ZS2TR3">ICOADS Release 3.0</a>,{' '}
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, reduced to one
-          position for each ship and day. Land:{' '}
+          position for each ship and day and split into voyages. Land:{' '}
           <a href="https://www.naturalearthdata.com">Natural Earth</a>.
         </p>
       </div>
