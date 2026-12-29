@@ -56,3 +56,24 @@ test('render clears the deck framebuffer depth when ArcGIS turns depth writes of
   expect(depthWriteMasks.every(Boolean)).toBe(true);
   expect(gl.getParameter(gl.DEPTH_WRITEMASK)).toBe(false);
 });
+
+test('finalizeResources gives the ArcGIS canvas back its size style', async () => {
+  const canvas = document.createElement('canvas');
+  // ArcGIS sizes its canvas to its container.
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  document.body.appendChild(canvas);
+  const gl = canvas.getContext('webgl2')!;
+  const canvasResources = await initializeResources.call({redraw: () => {}}, gl);
+
+  render(canvasResources, VIEWPORT);
+  // The Deck writes its own size into the canvas style.
+  expect(canvas.style.width).toBe(`${VIEWPORT.width}px`);
+
+  finalizeResources(canvasResources);
+  canvas.remove();
+
+  expect(canvas.style.width).toBe('100%');
+  expect(canvas.style.height).toBe('100%');
+  expect(canvas.style.position).toBe('');
+});

@@ -13,11 +13,25 @@ interface Renderer {
   redraw: () => void;
 }
 
+/** The style of the ArcGIS canvas that the Deck overwrites, saved to put back on teardown. */
+type CanvasStyle = {
+  /** The canvas that ArcGIS draws into. */
+  canvas: HTMLCanvasElement;
+  /** The canvas's `style.width` before the Deck was made. */
+  width: string;
+  /** The canvas's `style.height` before the Deck was made. */
+  height: string;
+  /** The canvas's `style.position` before the Deck was made. */
+  position: string;
+};
+
 export type RenderResources = {
   deck: Deck;
   texture: Texture;
   model: Model;
   fbo: Framebuffer;
+  /** The ArcGIS canvas style to put back on teardown, or `null` for a canvas without a style. */
+  canvasStyle: CanvasStyle | null;
 };
 
 async function createDeckInstance(gl: WebGL2RenderingContext): Promise<{
@@ -52,6 +66,18 @@ export async function initializeResources(
   this: Renderer,
   gl: WebGL2RenderingContext
 ): Promise<RenderResources> {
+  // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
+  // canvas. Save the style first, so teardown can give ArcGIS back a canvas that follows its container.
+  const canvas = gl.canvas;
+  const canvasStyle =
+    'style' in canvas
+      ? {
+          canvas,
+          width: canvas.style.width,
+          height: canvas.style.height,
+          position: canvas.style.position
+        }
+      : null;
   const {deckInstance, device} = await createDeckInstance(gl);
 
   const texture = device.createTexture({
@@ -156,7 +182,7 @@ void main(void) {
     }
   });
 
-  return {deck: deckInstance, texture, fbo, model};
+  return {deck: deckInstance, texture, fbo, model, canvasStyle};
 }
 
 export function render(
@@ -251,4 +277,10 @@ export function finalizeResources(resources: RenderResources) {
   resources.model.destroy();
   resources.fbo.destroy();
   resources.texture.destroy();
+  if (resources.canvasStyle) {
+    const {canvas, width, height, position} = resources.canvasStyle;
+    canvas.style.width = width;
+    canvas.style.height = height;
+    canvas.style.position = position;
+  }
 }
