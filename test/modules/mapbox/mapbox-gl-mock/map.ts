@@ -146,6 +146,9 @@ export default class Map extends Evented {
     return this.style.getLayer(layerId);
   }
 
+  isMoving() {
+    return false;
+  }
   triggerRepaint() {
     setTimeout(() => this._render(), 0);
   }

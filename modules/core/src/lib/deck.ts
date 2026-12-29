@@ -740,6 +740,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       }
       this._ownedCanvasNeedsSize = false;
     }
+    // Draw what the app last set. Otherwise the next animation frame applies it and draws again.
+    this._applyPendingUpdates();
+
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
     // User-supplied should take precedent, however the redraw flags get cleared regardless
@@ -1953,6 +1956,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   // Callbacks
 
+  /** Updates viewports and layers that changed since the last frame. Can request a redraw. */
+  private _applyPendingUpdates(): void {
+    // Resolve newly initialized views before layers consume their projection context.
+    if (this.viewManager!.updateViewports()) {
+      this.layerManager!.setViewports(this.getViewports(), this.viewManager!.views);
+    }
+
+    // Update layers if needed (e.g. some async prop has loaded)
+    this.layerManager!.updateLayers();
+  }
+
   private _onRenderFrame() {
     this._getFrameStats();
 
@@ -1970,14 +1984,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this._updateCursor();
 
-    // Resolve newly initialized views before layers consume their projection context.
-    if (this.viewManager!.updateViewports()) {
-      this.layerManager!.setViewports(this.getViewports(), this.viewManager!.views);
-    }
-
-    // Update layers if needed (e.g. some async prop has loaded)
-    // Note: This can trigger a redraw
-    this.layerManager!.updateLayers();
+    this._applyPendingUpdates();
 
     // Perform picking request if any
     this._pickAndCallback();

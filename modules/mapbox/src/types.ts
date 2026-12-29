@@ -102,6 +102,8 @@ export interface Map extends Evented {
 
   resize(): this;
 
+  isMoving(): boolean;
+
   isStyleLoaded(): boolean | void;
 
   addSource(id: string, source: any);

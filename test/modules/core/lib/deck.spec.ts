@@ -2021,6 +2021,41 @@ test('Deck#props omitted are unchanged', async () => {
   });
 });
 
+test('Deck#redraw draws the last props set, once', async () => {
+  const drawnRadii: number[] = [];
+  /** Records the prop value it draws with. */
+  class RecordingLayer extends ScatterplotLayer {
+    static layerName = 'RecordingLayer';
+    draw(options: Parameters<ScatterplotLayer['draw']>[0]) {
+      drawnRadii.push(this.props.radiusScale);
+      super.draw(options);
+    }
+  }
+  const createLayer = (radiusScale: number) =>
+    new RecordingLayer({id: 'recording', data: [0], getPosition: [0, 0], radiusScale});
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [createLayer(1)]
+  });
+  try {
+    await waitForRender(deck);
+    drawnRadii.length = 0;
+
+    deck.setProps({layers: [createLayer(2)], viewState: {longitude: 1, latitude: 0, zoom: 0}});
+    deck.redraw();
+    expect(drawnRadii, 'draws the new layer and camera').toEqual([2]);
+
+    // The next animation frame has nothing left to draw
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(drawnRadii, 'does not draw again').toEqual([2]);
+  } finally {
+    deck.finalize();
+  }
+});
+
 test('Deck#props explicitly undefined use defaults', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({
