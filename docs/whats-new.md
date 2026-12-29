@@ -2,6 +2,15 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+### Layers and extensions
+
+- [`TextLayer`](./api-reference/layers/text-layer.md) adds
+  [`getLetterSpacing`](./api-reference/layers/text-layer.md#getletterspacing), which spaces the
+  characters of each row, and [`getTextAlign`](./api-reference/layers/text-layer.md#gettextalign),
+  which aligns the rows of a multi-line text block independently of its anchor.
+
 ## deck.gl v10
 
 Release date: December 2026
