@@ -268,6 +268,7 @@ export function getViewPropsFromCoordinateTransformer(
 
   // Match Google projection matrix
   const fovy = 25;
+  // Google Maps can briefly report a width or height of 0 (#10596)
   const aspect = width > 0 && height > 0 ? width / height : 1;
 
   // Match depth range (crucial for correct z-sorting)
