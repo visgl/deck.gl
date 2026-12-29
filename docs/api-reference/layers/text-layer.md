@@ -711,7 +711,7 @@ const layer = new TextLayer({
 });
 ```
 
-This example assumes that labels are not wrapped with `maxWidth`. Wrapping text that is already in visual order puts the last words on the first line. To break a label into lines, pass the break positions as the second argument of `processBidirectionalText`.
+To wrap a label, pass the line break positions as the second argument to `processBidirectionalText`. Leave `maxWidth` at its default of `-1`.
 
 ### Font Atlas Cache Limit
 
