@@ -110,9 +110,11 @@ function normalizeGeometryAttributes(input: MeshAttributes | MeshArrays): MeshAt
  */
 function getGeometry(data: Exclude<Mesh, GPUVectorGeometry>): Geometry {
   if (data instanceof Geometry) {
-    // @ts-expect-error data.attributes is readonly
-    data.attributes = normalizeGeometryAttributes(data.attributes);
-    return data;
+    // Do not change the mesh of the user: the attributes show if it has normals
+    return new Geometry({
+      ...data,
+      attributes: normalizeGeometryAttributes(data.attributes as MeshAttributes)
+    });
   } else if ((data as any).attributes) {
     const {indices} = data as {indices?: MeshAttribute};
     // loaders.gl's Arrow mesh format uses signed indices; GPU index buffers require unsigned.
@@ -336,11 +338,12 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
     if (!result) {
       // Otherwise, calculate bounding box from positions
-      const {attributes} = getGeometry(mesh as Exclude<Mesh, GPUVectorGeometry>);
-      attributes.POSITION = attributes.POSITION || attributes.positions;
+      const {attributes} =
+        mesh instanceof Geometry ? mesh : getGeometry(mesh as Exclude<Mesh, GPUVectorGeometry>);
+      const POSITION = attributes.POSITION || attributes.positions;
 
       //@ts-expect-error
-      result = getMeshBoundingBox(attributes);
+      result = getMeshBoundingBox({POSITION});
     }
 
     const matrixAttribute = this.getAttributeManager()?.getAttributes().instanceModelMatrix;
