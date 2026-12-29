@@ -466,29 +466,52 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
+  // The depth test compares depths along the view axis, not distances from the camera. The z row
+  // of the matrix gives this axis also for an orthographic projection
+  let viewAxis = normalize(vec3<f32>(
+    project.viewProjectionMatrix[0].z,
+    project.viewProjectionMatrix[1].z,
+    project.viewProjectionMatrix[2].z
+  ));
   let eye = project.cameraPosition;
   let ray = commonPosition - eye;
-  let anchorDistance = length(ray);
-  if (anchorDistance == 0.0) {
+  let anchorDepth = dot(ray, viewAxis);
+  if (anchorDepth <= 0.0) {
     return clipPosition;
   }
+  let anchorDistance = length(ray);
   let direction = ray / anchorDistance;
-  // On screen, the surface is nearest toward the point of the globe below the camera
-  let inward = -eye - dot(-eye, direction) * direction;
+  let surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
+  // In the plane of the billboard, the surface comes nearer in the direction of its slope
+  let surface = eye + direction * surfaceDistance;
+  let inward = dot(surface, viewAxis) * viewAxis - surface;
   let inwardLength = length(inward);
   if (inwardLength == 0.0) {
     return clipPosition;
   }
-  // Ray through the inward edge of the footprint
-  let footprint = project_pixel_size_float(GLOBE_BILLBOARD_FOOTPRINT_PIXELS);
+  // Ray through the inward edge of the footprint. The edge stops at the nearest point of the globe,
+  // because the surface is lower past it. When that point is behind the camera, there is no limit
+  var footprint = project_pixel_size_float(GLOBE_BILLBOARD_FOOTPRINT_PIXELS);
+  let nearest = -GLOBE_RADIUS * viewAxis - eye;
+  let nearestDepth = dot(nearest, viewAxis);
+  if (nearestDepth > 0.0) {
+    footprint = min(footprint, distance(nearest * (anchorDepth / nearestDepth), ray));
+  }
   let edgeDirection = normalize(ray + inward / inwardLength * footprint);
-  let surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
-  let edgeDistance = project_globe_ray_distance_(eye, edgeDirection, surfaceDistance);
-  let shift = surfaceDistance - edgeDistance;
-  if (shift <= 0.0) {
+  let edgeDistance = project_globe_ray_distance_(eye, edgeDirection, 0.0);
+  let surfaceDepth = surfaceDistance * dot(direction, viewAxis);
+  let shift = surfaceDepth - edgeDistance * dot(edgeDirection, viewAxis);
+  if (edgeDistance == 0.0 || shift <= 0.0) {
     return clipPosition;
   }
-  let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - direction * shift, 1.0));
-  return vec4<f32>(clipPosition.xy, shiftedClip.z / shiftedClip.w * clipPosition.w, clipPosition.w);
+  let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - ray * (shift / anchorDepth), 1.0));
+  // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
+  // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
+  // is linear along the ray
+  let nearGap = clipPosition.z;
+  let shiftedGap = shiftedClip.z;
+  let fraction = clamp(0.99 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  let limitedClip = mix(clipPosition.zw, shiftedClip.zw, fraction);
+  return vec4<f32>(clipPosition.xy, limitedClip.x / limitedClip.y * clipPosition.w, clipPosition.w);
 }
 `;

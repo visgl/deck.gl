@@ -442,39 +442,63 @@ float project_globe_ray_distance_(vec3 eye, vec3 direction, float fallback) {
 // Clip-space position for a billboard anchored at commonPosition. Under GLOBE the billboard is
 // moved toward the camera by the amount the globe surface rises within its footprint, so the
 // curve of the globe does not clip a sprite whose anchor is visible. The shift is the same at
-// every altitude for a given anchor direction, so sprites keep their order against each other,
-// and it is zero where the surface faces the camera. It is not zero where the surface is
-// foreshortened: it grows with the grazing angle, about 1.8 km at zoom 12 with pitch 60, so other
-// 3D geometry that is in front of the anchor by less than the shift no longer hides the sprite.
+// every altitude for a given anchor direction, except near the near plane, so sprites keep their
+// order against each other. It is zero where the surface faces the camera. It is not zero where
+// the surface is foreshortened: it grows with the grazing angle, about 1.8 km at zoom 12 with
+// pitch 60, so other 3D geometry that is in front of the anchor by less than the shift no longer
+// hides the sprite.
 // Pair with project_globe_is_occluded, which hides the sprite once the anchor itself is behind
 // the globe. Identity for flat projections.
 vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
+  // The depth test compares depths along the view axis, not distances from the camera. The z row
+  // of the matrix gives this axis also for an orthographic projection
+  vec3 viewAxis = normalize(vec3(
+    project.viewProjectionMatrix[0].z,
+    project.viewProjectionMatrix[1].z,
+    project.viewProjectionMatrix[2].z
+  ));
   vec3 eye = project.cameraPosition;
   vec3 ray = commonPosition - eye;
-  float anchorDistance = length(ray);
-  if (anchorDistance == 0.0) {
+  float anchorDepth = dot(ray, viewAxis);
+  if (anchorDepth <= 0.0) {
     return clipPosition;
   }
+  float anchorDistance = length(ray);
   vec3 direction = ray / anchorDistance;
-  // On screen, the surface is nearest toward the point of the globe below the camera
-  vec3 inward = -eye - dot(-eye, direction) * direction;
+  float surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
+  // In the plane of the billboard, the surface comes nearer in the direction of its slope
+  vec3 surface = eye + direction * surfaceDistance;
+  vec3 inward = dot(surface, viewAxis) * viewAxis - surface;
   float inwardLength = length(inward);
   if (inwardLength == 0.0) {
     return clipPosition;
   }
-  // Ray through the inward edge of the footprint
+  // Ray through the inward edge of the footprint. The edge stops at the nearest point of the globe,
+  // because the surface is lower past it. When that point is behind the camera, there is no limit
   float footprint = project_pixel_size(GLOBE_BILLBOARD_FOOTPRINT_PIXELS);
+  vec3 nearest = -GLOBE_RADIUS * viewAxis - eye;
+  float nearestDepth = dot(nearest, viewAxis);
+  if (nearestDepth > 0.0) {
+    footprint = min(footprint, distance(nearest * (anchorDepth / nearestDepth), ray));
+  }
   vec3 edgeDirection = normalize(ray + inward / inwardLength * footprint);
-  float surfaceDistance = project_globe_ray_distance_(eye, direction, anchorDistance);
-  float edgeDistance = project_globe_ray_distance_(eye, edgeDirection, surfaceDistance);
-  float shift = surfaceDistance - edgeDistance;
-  if (shift <= 0.0) {
+  float edgeDistance = project_globe_ray_distance_(eye, edgeDirection, 0.0);
+  float surfaceDepth = surfaceDistance * dot(direction, viewAxis);
+  float shift = surfaceDepth - edgeDistance * dot(edgeDirection, viewAxis);
+  if (edgeDistance == 0.0 || shift <= 0.0) {
     return clipPosition;
   }
-  vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - direction * shift, 1.0));
+  vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - ray * (shift / anchorDepth), 1.0));
+  // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
+  // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
+  // is linear along the ray
+  float nearGap = clipPosition.z + clipPosition.w;
+  float shiftedGap = shiftedClip.z + shiftedClip.w;
+  float fraction = clamp(0.99 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  shiftedClip = mix(clipPosition, shiftedClip, fraction);
   clipPosition.z = shiftedClip.z / shiftedClip.w * clipPosition.w;
   return clipPosition;
 }
