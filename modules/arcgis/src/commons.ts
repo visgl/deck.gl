@@ -96,21 +96,23 @@ export async function initializeResources(
   gl: WebGL2RenderingContext
 ): Promise<RenderResources> {
   const {deckInstance, device} = await createDeckInstance(gl);
+  let texture: Texture | null = null;
+  let model: Model | null = null;
+  try {
+    texture = device.createTexture({
+      format: 'rgba8unorm',
+      width: 1,
+      height: 1,
+      sampler: {
+        minFilter: 'linear',
+        magFilter: 'linear',
+        addressModeU: 'clamp-to-edge',
+        addressModeV: 'clamp-to-edge'
+      }
+    });
 
-  const texture = device.createTexture({
-    format: 'rgba8unorm',
-    width: 1,
-    height: 1,
-    sampler: {
-      minFilter: 'linear',
-      magFilter: 'linear',
-      addressModeU: 'clamp-to-edge',
-      addressModeV: 'clamp-to-edge'
-    }
-  });
-
-  const model = new Model(device, {
-    vs: `\
+    model = new Model(device, {
+      vs: `\
 #version 300 es
 in vec2 pos;
 out vec2 v_texcoord;
@@ -119,7 +121,7 @@ void main(void) {
     v_texcoord = (pos + 1.0) / 2.0;
 }
     `,
-    fs: `\
+      fs: `\
 #version 300 es
 precision mediump float;
 uniform sampler2D deckglTexture;
@@ -134,80 +136,87 @@ void main(void) {
     fragColor = imageColor;
 }
     `,
-    bindings: {
-      deckglTexture: texture
-    },
-    parameters: {
-      depthWriteEnabled: false,
-      depthCompare: 'always',
-      blend: true,
-      blendColorSrcFactor: 'one',
-      blendColorDstFactor: 'one-minus-src-alpha',
-      blendAlphaSrcFactor: 'one',
-      blendAlphaDstFactor: 'one-minus-src-alpha',
-      blendColorOperation: 'add',
-      blendAlphaOperation: 'add'
-    },
-    geometry: new Geometry({
-      topology: 'triangle-strip',
-      attributes: {
-        pos: {size: 2, value: new Int8Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, 1, 1, -1])}
+      bindings: {
+        deckglTexture: texture
+      },
+      parameters: {
+        depthWriteEnabled: false,
+        depthCompare: 'always',
+        blend: true,
+        blendColorSrcFactor: 'one',
+        blendColorDstFactor: 'one-minus-src-alpha',
+        blendAlphaSrcFactor: 'one',
+        blendAlphaDstFactor: 'one-minus-src-alpha',
+        blendColorOperation: 'add',
+        blendAlphaOperation: 'add'
+      },
+      geometry: new Geometry({
+        topology: 'triangle-strip',
+        attributes: {
+          pos: {size: 2, value: new Int8Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, 1, 1, -1])}
+        }
+      }),
+      vertexCount: 6,
+      disableWarnings: true
+    });
+
+    const fbo = device.createFramebuffer({
+      id: 'deckfbo',
+      width: 1,
+      height: 1,
+      colorAttachments: [texture],
+      depthStencilAttachment: 'depth16unorm'
+    });
+
+    deckInstance.setProps({
+      // This deck renders into an auxiliary framebuffer.
+      _framebuffer: fbo,
+
+      _customRender: redrawReason => {
+        if (redrawReason === 'arcgis') {
+          // ArcGIS renders with alphaSrc=ZERO (preserves destination alpha for its
+          // own compositing pipeline). Without resetting this, deck layers inherit
+          // that blend state and write alpha=0 into the FBO, making the composite
+          // shader output (0,0,0,0) everywhere. Reset to standard premultiplied-alpha
+          // blend so the FBO stores correct RGBA for the composite pass.
+          // ArcGIS also calls render nodes with depth writes off. WebGL's clear respects the
+          // depth write mask, so the FBO's depth would never be cleared and each frame would be
+          // depth-tested against the last one. Enable depth writes for the clear and the layers.
+          withDeviceParameters(
+            device,
+            {
+              depthWriteEnabled: true,
+              blendColorOperation: 'add',
+              blendColorSrcFactor: 'one',
+              blendColorDstFactor: 'one-minus-src-alpha',
+              blendAlphaOperation: 'add',
+              blendAlphaSrcFactor: 'one',
+              blendAlphaDstFactor: 'one-minus-src-alpha'
+            },
+            () => deckInstance._drawLayers(redrawReason)
+          );
+        } else {
+          this.redraw();
+        }
       }
-    }),
-    vertexCount: 6,
-    disableWarnings: true
-  });
+    });
 
-  const fbo = device.createFramebuffer({
-    id: 'deckfbo',
-    width: 1,
-    height: 1,
-    colorAttachments: [texture],
-    depthStencilAttachment: 'depth16unorm'
-  });
-
-  deckInstance.setProps({
-    // This deck renders into an auxiliary framebuffer.
-    _framebuffer: fbo,
-
-    _customRender: redrawReason => {
-      if (redrawReason === 'arcgis') {
-        // ArcGIS renders with alphaSrc=ZERO (preserves destination alpha for its
-        // own compositing pipeline). Without resetting this, deck layers inherit
-        // that blend state and write alpha=0 into the FBO, making the composite
-        // shader output (0,0,0,0) everywhere. Reset to standard premultiplied-alpha
-        // blend so the FBO stores correct RGBA for the composite pass.
-        // ArcGIS also calls render nodes with depth writes off. WebGL's clear respects the
-        // depth write mask, so the FBO's depth would never be cleared and each frame would be
-        // depth-tested against the last one. Enable depth writes for the clear and the layers.
-        withDeviceParameters(
-          device,
-          {
-            depthWriteEnabled: true,
-            blendColorOperation: 'add',
-            blendColorSrcFactor: 'one',
-            blendColorDstFactor: 'one-minus-src-alpha',
-            blendAlphaOperation: 'add',
-            blendAlphaSrcFactor: 'one',
-            blendAlphaDstFactor: 'one-minus-src-alpha'
-          },
-          () => deckInstance._drawLayers(redrawReason)
-        );
-      } else {
-        this.redraw();
-      }
+    // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
+    // canvas. Save the style before the Deck's first frame, so teardown can give ArcGIS back a canvas
+    // that follows its container. Save it last, so a failure above leaves no Deck counted.
+    const canvas = 'style' in gl.canvas ? gl.canvas : null;
+    if (canvas) {
+      saveCanvasStyle(canvas);
     }
-  });
 
-  // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
-  // canvas. Save the style before the Deck's first frame, so teardown can give ArcGIS back a canvas
-  // that follows its container. Save it last, so a failure above leaves no Deck counted.
-  const canvas = 'style' in gl.canvas ? gl.canvas : null;
-  if (canvas) {
-    saveCanvasStyle(canvas);
+    return {deck: deckInstance, texture, fbo, model, canvas};
+  } catch (error) {
+    // Free what this call made, so a failed setup leaves no Deck running.
+    model?.destroy();
+    texture?.destroy();
+    deckInstance.finalize();
+    throw error;
   }
-
-  return {deck: deckInstance, texture, fbo, model, canvas};
 }
 
 export function render(

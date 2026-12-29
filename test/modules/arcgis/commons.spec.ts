@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {afterEach, expect, test, vi} from 'vitest';
+import {Deck} from '@deck.gl/core';
 import {
   finalizeResources,
   initializeResources,
@@ -127,10 +128,14 @@ test('finalizeResources gives back the canvas size style after a Deck fails to i
     .mockImplementationOnce(() => {
       throw new Error('Framebuffer creation failed');
     });
+  const finalizeDeck = vi.spyOn(Deck.prototype, 'finalize');
   await expect(initializeResources.call({redraw: () => {}}, gl)).rejects.toThrow(
     'Framebuffer creation failed'
   );
   createFramebuffer.mockRestore();
+  // The failed setup finalizes its own Deck.
+  expect(finalizeDeck).toHaveBeenCalledTimes(1);
+  finalizeDeck.mockRestore();
 
   finalizeResources(resources);
   canvas.remove();
