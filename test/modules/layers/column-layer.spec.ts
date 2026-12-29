@@ -4,8 +4,18 @@
 
 import {test, expect} from 'vitest';
 
+import {
+  Deck,
+  DirectionalLight,
+  GlobeView,
+  LightingEffect,
+  MapView,
+  OrthographicView
+} from '@deck.gl/core';
 import {ColumnLayer, GridCellLayer} from '@deck.gl/layers';
-import {testLayer} from '@deck.gl/test-utils/vitest';
+import {device, testLayer} from '@deck.gl/test-utils/vitest';
+import {Buffer, Texture} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 function expectUniqueGeometryLayout(layer: ColumnLayer): void {
   const model = layer.state.fillModel!;
@@ -151,6 +161,168 @@ test('GridCellLayer - packed geometry matches the model buffer layout', () => {
     onError: err => expect(err).toBeFalsy()
   });
 });
+
+test('ColumnLayer - cap regenerates extruded geometry and is ignored for flat columns', () => {
+  // diskResolution 8 => 9 vertices around the edge
+  const FLAT_VERTEX_COUNT = 9 * 3 + 1;
+  // capSegs: dome = max(2, round(8 / 4)) = 2, cone = 1
+  const DOME_VERTEX_COUNT = 9 * 2 * (1 + 2) + 2 * 2;
+  const CONE_VERTEX_COUNT = 9 * 2 * (1 + 1) + 1 * 2;
+
+  testLayer({
+    Layer: ColumnLayer,
+    testCases: [
+      {
+        title: 'extruded dome',
+        props: {
+          data: [{position: [0, 0]}],
+          diskResolution: 8,
+          extruded: true,
+          cap: 'dome'
+        },
+        onAfterUpdate: ({layer}) => {
+          expect(layer.state.fillModel!.vertexCount, 'dome fill vertex count').toBe(
+            DOME_VERTEX_COUNT
+          );
+          expectUniqueGeometryLayout(layer);
+        }
+      },
+      {
+        title: 'update cap',
+        updateProps: {cap: 'cone'},
+        onAfterUpdate: ({layer}) => {
+          expect(layer.state.fillModel!.vertexCount, 'cone fill vertex count').toBe(
+            CONE_VERTEX_COUNT
+          );
+        }
+      },
+      {
+        title: 'flat stroked column ignores cap',
+        updateProps: {extruded: false, stroked: true},
+        onAfterUpdate: ({layer}) => {
+          expect(layer.state.fillModel!.vertexCount, 'flat fill vertex count').toBe(
+            FLAT_VERTEX_COUNT
+          );
+          // The stroke drops the flat top: diskResolution + 1 vertices
+          expect(layer.state.strokeModel!.vertexCount, 'stroke vertex count').toBe(
+            FLAT_VERTEX_COUNT - 9
+          );
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+});
+
+test('ColumnLayer - cap picking with back-face culling on WebGL', async () => {
+  // Look down inside the dome's apex band, away from the apex vertex.
+  const datum = {position: [0, 0]};
+  const deck = new Deck({
+    device,
+    width: 64,
+    height: 64,
+    useDevicePixels: false,
+    viewState: {longitude: 0.13, latitude: 0, zoom: 3}
+  });
+  try {
+    for (const view of [new GlobeView(), new MapView({parameters: {cullMode: 'back'}})]) {
+      for (const cap of ['flat', 'dome', 'cone'] as const) {
+        const layer = new ColumnLayer({
+          id: `column-${cap}`,
+          data: [datum],
+          getElevation: 5000,
+          radius: 50000,
+          // Three dome bands, so the apex band is the third strip.
+          diskResolution: 12,
+          cap,
+          pickable: true
+        });
+        deck.setProps({views: view, layers: [layer]});
+        await expect.poll(() => layer.isLoaded).toBe(true);
+        const picked = await deck.pickObjectAsync({x: 32, y: 32});
+        expect(picked?.object, `${view.id} ${cap} is visible from above`).toBe(datum);
+      }
+    }
+  } finally {
+    deck.finalize();
+  }
+});
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`ColumnLayer - smooth cap lighting follows each column's slope on ${backend}`, async ({
+    skip
+  }) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice('core') : device;
+    if (!testDevice) return skip();
+
+    const size = 64;
+    const target = testDevice.createTexture({
+      format: 'rgba8unorm',
+      width: size,
+      height: size,
+      usage: Texture.RENDER | Texture.COPY_SRC
+    });
+    const framebuffer = testDevice.createFramebuffer({
+      width: size,
+      height: size,
+      colorAttachments: [target],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const row = {x: 0, y: size / 2, width: size, height: 1};
+    const readback = testDevice.createBuffer({
+      byteLength: target.computeMemoryLayout(row).byteLength,
+      usage: Buffer.COPY_DST | Buffer.MAP_READ
+    });
+    // At zoom 1, a 12-pixel radius spans 6 common units. The cap heights are 3 and 12.
+    const layer = new ColumnLayer({
+      data: [
+        {position: [-8, 0], height: 4.5},
+        {position: [8, 0], height: 18}
+      ],
+      cap: 'cone',
+      radiusUnits: 'pixels',
+      radius: 24,
+      coverage: 0.5,
+      getElevation: d => d.height,
+      elevationScale: 2,
+      getFillColor: [200, 200, 200],
+      material: {ambient: 0, diffuse: 1, specularColor: [0, 0, 0]}
+    });
+    const deck = new Deck({
+      device: testDevice,
+      width: size,
+      height: size,
+      useDevicePixels: false,
+      views: new OrthographicView(),
+      initialViewState: {target: [0, 0, 50], zoom: 1},
+      effects: [new LightingEffect({overhead: new DirectionalLight()})],
+      layers: [layer],
+      _framebuffer: framebuffer
+    });
+    try {
+      await expect.poll(() => deck.isInitialized && layer.isLoaded).toBe(true);
+      await expect
+        .poll(() => layer.getModels().every(model => model.pipeline.linkStatus === 'success'))
+        .toBe(true);
+      deck.redraw('read cone lighting');
+      target.readBuffer(row, readback);
+      const pixels = new Uint8Array(await readback.readAsync());
+      // A vertical light scales the diffuse color by the normal's z component.
+      for (const [x, slope] of [
+        [16, 0.5],
+        [48, 2]
+      ]) {
+        const expected = 200 / Math.hypot(1, slope);
+        expect(Math.abs(pixels[x * 4] - expected)).toBeLessThanOrEqual(1);
+      }
+    } finally {
+      deck.finalize();
+      readback.destroy();
+      framebuffer.destroy();
+      target.destroy();
+    }
+  });
+}
 
 test('ColumnLayer updates normalized fill and line colors through Deck context', () => {
   const getLineColor = () => [1, 0.5, 0, 0] as const;

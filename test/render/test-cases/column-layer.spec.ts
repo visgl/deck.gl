@@ -53,6 +53,24 @@ function genColumnLayerTestCase(settings, props = {}, visState = {}): SnapshotTe
 }
 
 const testCases = [
+  // Golden: flat, domed and conical columns from left to right, all with the same elevation.
+  {
+    name: 'column-caps',
+    viewState: {longitude: 0, latitude: 0.018, zoom: 12.5, pitch: 60, orthographic: true},
+    layers: (['flat', 'dome', 'cone'] as const).map(
+      (cap, index) =>
+        new ColumnLayer({
+          id: `column-${cap}`,
+          data: [{position: [(index - 1) * 0.025, 0]}],
+          getElevation: 3000,
+          radius: 1000,
+          getFillColor: [38, 138, 205],
+          cap,
+          parameters: cullBackParameters
+        })
+    ),
+    goldenImage: './test/render/golden-images/column-caps.png'
+  },
   {
     name: 'gridcell-lnglat',
     viewState: {
