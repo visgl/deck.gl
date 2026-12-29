@@ -95,3 +95,5 @@ export {
   type ColorScaleWidgetProps,
   type ColorScaleWidgetProps as LegendWidgetProps
 } from './color-scale-widget';
+
+export {SelectionWidget, type SelectionWidgetProps} from './selection-widget';

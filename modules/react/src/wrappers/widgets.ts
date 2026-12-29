@@ -19,6 +19,7 @@ import {
   _ScaleWidget as DeckScaleWidget,
   ScreenshotWidget as DeckScreenshotWidget,
   ScrollbarWidget as DeckScrollbarWidget,
+  SelectionWidget as DeckSelectionWidget,
   SelectorWidget as DeckSelectorWidget,
   _SplitterWidget as DeckSplitterWidget,
   _StatsWidget as DeckStatsWidget,
@@ -42,6 +43,7 @@ import type {
   ScaleWidgetProps,
   ScreenshotWidgetProps,
   ScrollbarWidgetProps,
+  SelectionWidgetProps,
   SelectorWidgetProps,
   SplitterWidgetProps,
   StatsWidgetProps,
@@ -202,6 +204,11 @@ export function ScreenshotWidget(
 /** Renders `ScrollbarWidget` from `@deck.gl/widgets`. */
 export function ScrollbarWidget(props: ScrollbarWidgetProps): ReactElement {
   return renderWidget(new DeckScrollbarWidget(props));
+}
+
+/** Renders `SelectionWidget` from `@deck.gl/widgets`. */
+export function SelectionWidget(props: SelectionWidgetProps): ReactElement {
+  return renderWidget(new DeckSelectionWidget(props));
 }
 
 /** Renders `SelectorWidget` from `@deck.gl/widgets`. */
