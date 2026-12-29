@@ -128,8 +128,8 @@ export class Map {
     const firstChild = document.createElement('div');
     firstChild.style.width = `${opts.width}px`;
     firstChild.style.height = `${opts.height}px`;
-    Object.defineProperty(firstChild, 'offsetWidth', {value: opts.width});
-    Object.defineProperty(firstChild, 'offsetHeight', {value: opts.height});
+    Object.defineProperty(firstChild, 'offsetWidth', {get: () => opts.width});
+    Object.defineProperty(firstChild, 'offsetHeight', {get: () => opts.height});
     const cssScale = getCssScale(opts);
     firstChild.getBoundingClientRect = () =>
       new DOMRect(0, 0, opts.width * cssScale.x, opts.height * cssScale.y);
