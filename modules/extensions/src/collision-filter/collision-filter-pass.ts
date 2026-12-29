@@ -18,7 +18,14 @@ export default class CollisionFilterPass extends LayersPass {
       framebuffer.height - 2 * padding
     ];
 
-    this.render({...options, clearColor, scissorRect, framebuffer, pass: 'collision'});
+    this.render({
+      ...options,
+      clearColor,
+      clearViews: false,
+      scissorRect,
+      framebuffer,
+      pass: 'collision'
+    });
   }
 
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {

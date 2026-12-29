@@ -78,7 +78,8 @@ export class TerrainPickingPass extends PickLayersPass {
       cullRect: undefined,
       deviceRect: viewport,
       pickZ: false,
-      clearColor: [0, 0, 0, terrainAlpha]
+      clearColor: [0, 0, 0, terrainAlpha],
+      clearViews: false
     });
   }
 

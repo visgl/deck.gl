@@ -8,7 +8,7 @@ import {luma, Buffer, Texture, type Device, type Framebuffer} from '@luma.gl/cor
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 import {webglDevice as sharedWebGLDevice} from '@luma.gl/core/test-utils-legacy';
 import {webgpuAdapter, type WebGPUDevice} from '@luma.gl/core/webgpu';
-import {Deck, OrbitView, OrbitViewport, type Layer} from '@deck.gl/core';
+import {Deck, MapView, OrbitView, OrbitViewport, type Layer} from '@deck.gl/core';
 import {
   _TerrainExtension as TerrainExtension,
   ClipExtension,
@@ -46,7 +46,7 @@ const DATA = [
   }
 ];
 // Keep slow software GPUs from accumulating frames while an async pixel read is pending.
-class TestDeck extends Deck {
+class TestDeck extends Deck<MapView | OrbitView> {
   pause() {
     this.animationLoop?.stop();
   }
@@ -126,7 +126,8 @@ function renderFrame(
   terrain?: Layer | Layer[],
   timelineTime: number | null = 1000,
   overrideLayer?: Layer,
-  orthographic = true
+  orthographic = true,
+  view: MapView | OrbitView = new OrbitView({orbitAxis: 'Z', orthographic})
 ): Promise<Uint8Array> {
   const layer =
     overrideLayer ||
@@ -175,7 +176,13 @@ function renderFrame(
       }, reject);
     };
     if (deck) {
-      deck.setProps({layers: [terrain, layer], onBeforeRender, onAfterRender, onError: reject});
+      deck.setProps({
+        views: view,
+        layers: [terrain, layer],
+        onBeforeRender,
+        onAfterRender,
+        onError: reject
+      });
       deck.resume();
     } else {
       deck = new TestDeck({
@@ -186,7 +193,7 @@ function renderFrame(
         height: SIZE,
         useDevicePixels: false,
         _animate: true,
-        views: new OrbitView({orbitAxis: 'Z', orthographic}),
+        views: view,
         initialViewState: {
           target: [0, 0, 0],
           zoom: 0,
@@ -206,7 +213,11 @@ function totalBrightness(pixels: Uint8Array): number {
   return pixels.reduce((sum, value, index) => sum + (index % 4 === 3 ? 0 : value), 0);
 }
 
-function createTerrain(height: (x: number, y: number) => number, draw = false, operation?: 'draw') {
+function createTerrain(
+  height: (x: number, y: number) => number,
+  draw = false,
+  operation?: 'draw'
+): Layer {
   const positions: number[] = [];
   const indices: number[] = [];
   const segments = 20;
@@ -377,6 +388,69 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
       expect(totalBrightness(faded) / brightness).toBeCloseTo(Math.pow(0.5, 1 / 2.2), 2);
     });
 
+  const clearProps = {clear: true, clearColor: [255, 200, 150] as [number, number, number]};
+
+  it('does not clear the terrain cover with the view', async () => {
+    const viewProps = {orbitAxis: 'Z', orthographic: true} as const;
+    const terrain = createTerrain(() => 40, true);
+    const render = (id: string, view: OrbitView) =>
+      renderFrame(
+        {id, extensions: [new TerrainExtension()], terrainDrawMode: 'drape'},
+        false,
+        0,
+        terrain.clone({id: `terrain-${id}`}),
+        1000,
+        undefined,
+        true,
+        view
+      );
+    const reference = await render('reference', new OrbitView(viewProps));
+    expect(totalBrightness(reference)).toBeGreaterThan(1000);
+    const cleared = await render('cleared', new OrbitView({...viewProps, ...clearProps}));
+    expect(pixelDifference(reference, cleared)).toBe(0);
+  });
+
+  it('does not clear the height map with the view', async () => {
+    const viewState = {longitude: 0, latitude: 0, zoom: 14};
+    // The terrain fills the view.
+    const ring = [
+      [-0.02, -0.02],
+      [0.02, -0.02],
+      [0.02, 0.02],
+      [-0.02, 0.02]
+    ];
+    const render = (id: string, view: MapView) =>
+      renderFrame(
+        {},
+        false,
+        0,
+        new SolidPolygonLayer({
+          id: `terrain-${id}`,
+          data: [ring],
+          getPolygon: d => d,
+          getFillColor: [0, 0, 0],
+          operation: 'terrain+draw'
+        }),
+        1000,
+        new ScatterplotLayer({
+          id,
+          data: [[0, 0]],
+          getPosition: d => d,
+          getRadius: 20,
+          radiusUnits: 'pixels',
+          getFillColor: [255, 255, 255],
+          extensions: [new TerrainExtension()],
+          terrainDrawMode: 'offset'
+        }),
+        true,
+        view
+      );
+    const reference = await render('reference', new MapView({viewState}));
+    expect(totalBrightness(reference)).toBeGreaterThan(1000);
+    const cleared = await render('cleared', new MapView({viewState, ...clearProps}));
+    expect(pixelDifference(reference, cleared)).toBe(0);
+  });
+
   it('encodes terrain picking only when the terrain is pickable', async () => {
     const terrain = createTerrain(() => 25, true);
     const props = {extensions: [new TerrainExtension()], terrainDrawMode: 'offset' as const};
@@ -386,7 +460,17 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
       // Away from the fitted path, the visible mesh must not decode as layer 255.
       expect(await deck!.pickObjectAsync({x: SIZE / 2, y: SIZE / 4})).toBeNull();
       expect(errors).not.toHaveBeenCalled();
-      await renderFrame(props, false, 0, terrain.clone({pickable: true}));
+      // View clearing must not overwrite the terrain alpha used for picking mesh gaps.
+      await renderFrame(
+        props,
+        false,
+        0,
+        terrain.clone({pickable: true}),
+        1000,
+        undefined,
+        true,
+        new OrbitView({orbitAxis: 'Z', orthographic: true, ...clearProps})
+      );
       const picked = await deck!.pickObjectAsync({x: SIZE / 2, y: SIZE / 4});
       expect(picked?.layer?.id).toBe(terrain.id);
       expect(errors).not.toHaveBeenCalled();

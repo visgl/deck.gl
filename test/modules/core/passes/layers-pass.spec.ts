@@ -14,6 +14,7 @@ import {
 } from '@deck.gl/core';
 import {layerIndexResolver} from '@deck.gl/core/passes/layers-pass';
 import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
+import ViewportClear from '@deck.gl/core/passes/viewport-clear';
 import PickLayersPass from '@deck.gl/core/passes/pick-layers-pass';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -365,7 +366,13 @@ test('LayersPass#shouldDrawLayer', () => {
   expect(renderStats.visibleCount, '# of rendered layers').toBe(1); // test-primitive-visible
 });
 
-test('LayersPass#viewParameters', () => {
+test.for(['webgl', 'webgpu'] as const)('LayersPass#viewParameters %s', async (backend, {skip}) => {
+  const renderDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+  if (!renderDevice || renderDevice.type !== backend) {
+    skip();
+    return;
+  }
+
   const drawCalls = [];
   const layers = [
     new RecordingLayer({
@@ -378,7 +385,7 @@ test('LayersPass#viewParameters', () => {
     })
   ];
 
-  const layerManager = new LayerManager(device, {
+  const layerManager = new LayerManager(renderDevice, {
     viewport: new Viewport(),
     deck: {
       props: {
@@ -391,7 +398,7 @@ test('LayersPass#viewParameters', () => {
       }
     } as any
   });
-  const layersPass = new DrawLayersPass(device);
+  const layersPass = new DrawLayersPass(renderDevice);
   layerManager.setLayers(layers);
 
   const views = {
@@ -411,8 +418,10 @@ test('LayersPass#viewParameters', () => {
     })
   };
 
-  const beginRenderPass = vi.spyOn(device, 'beginRenderPass');
-  const submit = vi.spyOn(device, 'submit');
+  const beginRenderPass = vi.spyOn(renderDevice, 'beginRenderPass');
+  const submit = vi.spyOn(renderDevice, 'submit');
+  const viewportClearDraw =
+    backend === 'webgpu' ? vi.spyOn(ViewportClear.prototype, 'draw') : undefined;
   layersPass.render({
     viewports: [new Viewport({id: 'A'}), new Viewport({id: 'B'})],
     views,
@@ -421,10 +430,10 @@ test('LayersPass#viewParameters', () => {
     onError: err => expect(err).toBeFalsy()
   });
 
-  expect(beginRenderPass, 'each logical WebGL viewport owns a render pass').toHaveBeenCalledTimes(
-    2
+  expect(beginRenderPass, 'each logical viewport owns a render pass').toHaveBeenCalledTimes(2);
+  expect(submit, 'all viewport render passes are submitted').toHaveBeenCalledTimes(
+    backend === 'webgl' ? 1 : 2
   );
-  expect(submit, 'all WebGL viewports are submitted together').toHaveBeenCalledOnce();
   expect(drawCalls, 'layer drawn once in each view').toHaveLength(2);
   expect(drawCalls[0].viewport, 'first viewport id').toBe('A');
   expect(drawCalls[0].parameters, 'view parameters are merged for view A').toMatchObject({
@@ -442,8 +451,36 @@ test('LayersPass#viewParameters', () => {
     blendColorSrcFactor: 'src-alpha',
     cullMode: 'none'
   });
+
+  beginRenderPass.mockClear();
+  viewportClearDraw?.mockClear();
+  drawCalls.length = 0;
+  layersPass.render({
+    viewports: [new Viewport({id: 'A'})],
+    views: {
+      A: new MapView({
+        id: 'A',
+        clear: true,
+        clearColor: [255, 0, 0],
+        parameters: {cullMode: 'back'}
+      })
+    },
+    clearViews: false,
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    onError: err => expect(err).toBeFalsy()
+  });
+  expect(beginRenderPass, 'clearViews: false ignores the view clear').toHaveBeenCalledTimes(1);
+  if (backend === 'webgpu') {
+    expect(viewportClearDraw, 'clearViews: false skips inline WebGPU clears').toHaveBeenCalledTimes(
+      0
+    );
+  }
+  expect(drawCalls, 'view parameters still apply').toHaveLength(1);
+  expect(drawCalls[0].parameters).toMatchObject({cullMode: 'back'});
   beginRenderPass.mockRestore();
   submit.mockRestore();
+  viewportClearDraw?.mockRestore();
 });
 
 test('PickLayersPass scopes the encoded WebGL blend constant to each layer', ({skip}) => {

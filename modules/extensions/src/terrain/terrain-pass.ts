@@ -52,7 +52,8 @@ export class TerrainPass extends LayersPass {
       layers: opts.layers!,
       viewports: [viewport],
       effects: [],
-      clearColor: [0, 0, 0, 0]
+      clearColor: [0, 0, 0, 0],
+      clearViews: false
     });
   }
 
@@ -74,7 +75,8 @@ export class TerrainPass extends LayersPass {
       pass: `terrain-cover-${terrainCover.id}`,
       layers,
       viewports: [viewport],
-      clearColor: [0, 0, 0, 0]
+      clearColor: [0, 0, 0, 0],
+      clearViews: false
     });
   }
 

@@ -149,6 +149,116 @@ describe.each(['webgl', 'webgpu'] as const)('MaskExtension %s', type => {
     // Four mask channels and repeated asynchronous picks are expensive on software GPUs.
     120000
   );
+
+  test('ignores the view clear in the mask pass', async () => {
+    const width = 128;
+    const height = 128;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const device = await luma.createDevice({
+      type,
+      adapters: type === 'webgl' ? [webgl2Adapter] : [webgpuAdapter],
+      createCanvasContext: {container, width, height, useDevicePixels: false}
+    });
+    const texture = device.createTexture({
+      width,
+      height,
+      format: 'rgba8unorm',
+      usage: Texture.RENDER | Texture.COPY_SRC
+    });
+    const framebuffer = device.createFramebuffer({
+      width,
+      height,
+      colorAttachments: [texture],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const readback = device.createBuffer({
+      byteLength: texture.computeMemoryLayout().byteLength,
+      usage: Buffer.COPY_DST | Buffer.MAP_READ
+    });
+    const errors: Error[] = [];
+    const clearColor = [255, 200, 150] as [number, number, number];
+    const mask = new SolidPolygonLayer({
+      id: 'triangle-mask',
+      operation: 'mask',
+      data: [
+        [
+          [-40, -40],
+          [40, -40],
+          [0, 40]
+        ]
+      ],
+      getPolygon: polygon => polygon
+    });
+    const masked = new SolidPolygonLayer({
+      id: 'masked-square',
+      data: [
+        [
+          [-60, -60],
+          [60, -60],
+          [60, 60],
+          [-60, 60]
+        ]
+      ],
+      getPolygon: polygon => polygon,
+      getFillColor: [255, 0, 0],
+      maskId: mask.id,
+      extensions: [new MaskExtension()]
+    });
+    const deck = new Deck({
+      device,
+      parent: container,
+      width,
+      height,
+      useDevicePixels: false,
+      views: new OrthographicView({clear: true, clearColor}),
+      initialViewState: {target: [0, 0, 0], zoom: 0},
+      layers: [mask, masked],
+      _framebuffer: framebuffer,
+      onError: error => errors.push(error)
+    });
+    try {
+      await new Promise<void>((resolve, reject) =>
+        deck.setProps({
+          layers: [mask.clone({}), masked.clone({})],
+          onAfterRender: () => resolve(),
+          onError: reject
+        })
+      );
+      texture.readBuffer({}, readback);
+      const pixels = await readback.readAsync();
+      const viewport = deck.getViewports()[0];
+      const getPixel = ([worldX, worldY]: number[]) => {
+        const [x, y] = viewport.project([worldX, worldY]).map(Math.floor);
+        const row = type === 'webgl' ? height - 1 - y : y;
+        const offset = (row * width + x) * 4;
+        return Array.from(pixels.slice(offset, offset + 4));
+      };
+      expect(getPixel([0, -25]), 'the mask keeps the square inside the triangle').toEqual([
+        255, 0, 0, 255
+      ]);
+      expect(getPixel([-50, -50]), 'the mask does not cover the corner').toEqual([
+        ...clearColor,
+        255
+      ]);
+      expect(getPixel([50, -50]), 'the mask does not cover the other corner').toEqual([
+        ...clearColor,
+        255
+      ]);
+      expect(errors).toEqual([]);
+    } finally {
+      deck.finalize();
+      readback.destroy();
+      framebuffer.destroy();
+      texture.destroy();
+      device.destroy();
+      if (type === 'webgl') {
+        (device as WebGLDevice).gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      container.remove();
+      expect(sharedWebGLDevice?.isLost).toBe(false);
+    }
+  }, 120000);
 });
 
 describe.each(['cartesian', 'globe', 'globe-outside'] as const)(
