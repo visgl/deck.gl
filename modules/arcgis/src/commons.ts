@@ -98,6 +98,7 @@ export async function initializeResources(
   const {deckInstance, device} = await createDeckInstance(gl);
   let texture: Texture | null = null;
   let model: Model | null = null;
+  let fbo: Framebuffer | null = null;
   try {
     texture = device.createTexture({
       format: 'rgba8unorm',
@@ -160,7 +161,7 @@ void main(void) {
       disableWarnings: true
     });
 
-    const fbo = device.createFramebuffer({
+    fbo = device.createFramebuffer({
       id: 'deckfbo',
       width: 1,
       height: 1,
@@ -213,6 +214,7 @@ void main(void) {
   } catch (error) {
     // Free what this call made, so a failed setup leaves no Deck running.
     model?.destroy();
+    fbo?.destroy();
     texture?.destroy();
     deckInstance.finalize();
     throw error;
