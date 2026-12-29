@@ -54,6 +54,7 @@ export default function YearChart({
     return () => clearTimeout(timer);
   }, [isPlaying, range, onChange]);
 
+  /** Whether the selection includes a year. */
   const isSelected = (year: number) => range !== null && year >= range[0] && year <= range[1];
 
   /** Finds the year under the pointer, or the nearest one when the pointer leaves the chart. */
@@ -63,6 +64,7 @@ export default function YearChart({
     return YEARS[Math.max(0, Math.min(index, YEARS.length - 1))];
   };
 
+  /** Starts a drag, and pauses the animation. */
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0) return;
     setPlaying(false);
@@ -71,6 +73,7 @@ export default function YearChart({
     const start = getYear(event);
     drag.current = {start, selection: isSelected(start) ? range : null, hasMoved: false};
   };
+  /** Moves the selection, or selects the years from the start of the drag to the pointer. */
   const onPointerMove = (event: React.PointerEvent) => {
     if (!drag.current) return;
     const {start, selection, hasMoved} = drag.current;
@@ -83,6 +86,7 @@ export default function YearChart({
         : [Math.min(start, year), Math.max(start, year)]
     );
   };
+  /** Ends a drag. A click without a drag selects one year, or clears the selection. */
   const onPointerUp = () => {
     if (drag.current && !drag.current.hasMoved) {
       const {start, selection} = drag.current;
@@ -90,6 +94,7 @@ export default function YearChart({
     }
     drag.current = null;
   };
+  /** Moves the selection with the arrow keys, and clears it with Escape. */
   const onKeyDown = (event: React.KeyboardEvent) => {
     const offset = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1}[event.key];
     if (offset) {

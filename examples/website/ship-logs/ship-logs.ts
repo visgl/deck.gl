@@ -8,7 +8,7 @@ import type {AsyncDuckDB, AsyncDuckDBConnection} from '@duckdb/duckdb-wasm';
 
 /** One position for each ship and day. See the README for the columns and the source. */
 const DATA_URL =
-  'https://media.githubusercontent.com/media/visgl/deck.gl-data/a361bb5b8d8a8482fa02a7c50b3bc21a94a4e522/examples/ship-logs/ship-logs.parquet';
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/5ada5fce168eeace58907034e9ec5f93ba22ff2e/examples/ship-logs/ship-logs.parquet';
 
 /** Width of a grid cell on the map, in pixels at a whole zoom level. */
 export const CELL_PIXELS = 3;
@@ -37,12 +37,12 @@ const LOAD_SQL = `
   FROM 'ship-logs.parquet'
 `;
 
-/** Selects the positions on screen. The remainder keeps an area across the 180th meridian whole. */
+/** Selects the positions on screen. The remainders keep an area across the 180th meridian whole. */
 function getAreaSQL({west, south, east, north}: MapArea): string {
   const latitudes = `latitude BETWEEN ${south} AND ${north}`;
-  return east - west >= 360
-    ? latitudes
-    : `${latitudes} AND (longitude - (${west}) + 720) % 360 <= ${east - west}`;
+  if (east - west >= 360) return latitudes;
+  // The map repeats, so `west` can be any number of turns away. Bring it between -360 and 360
+  return `${latitudes} AND (longitude - (${west % 360}) + 720) % 360 <= ${east - west}`;
 }
 
 /** Groups the positions into cells, and computes the color of each circle. */
@@ -90,30 +90,37 @@ function getYearsSQL(area: MapArea): string {
   `;
 }
 
+/** Downloads a file. */
+async function fetchFile(url: string): Promise<Blob> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} did not load (${response.status})`);
+  return response.blob();
+}
+
 /** Starts DuckDB in a worker. */
 async function startDuckDB(): Promise<AsyncDuckDB> {
   const duckdb = await import('@duckdb/duckdb-wasm');
-  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
-  // Browsers only start workers from the same origin, so wrap the CDN script in a local one
-  const workerUrl = URL.createObjectURL(
-    new Blob([`importScripts("${bundle.mainWorker}");`], {type: 'text/javascript'})
-  );
+  const {mainWorker, mainModule} = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  // Browsers only start workers from the same origin, so download the files and use local URLs.
+  // DuckDB does not report a failed download of its own.
+  const files = await Promise.all([fetchFile(mainWorker!), fetchFile(mainModule)]);
+  const [workerUrl, moduleUrl] = files.map(file => URL.createObjectURL(file));
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
-  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
-  URL.revokeObjectURL(workerUrl);
+  try {
+    await db.instantiate(moduleUrl);
+  } catch (error) {
+    await db.terminate();
+    throw error;
+  } finally {
+    URL.revokeObjectURL(workerUrl);
+    URL.revokeObjectURL(moduleUrl);
+  }
   return db;
 }
 
-/** Downloads the ship logs. */
-async function fetchShipLogs(): Promise<Uint8Array> {
-  const response = await fetch(DATA_URL);
-  if (!response.ok) throw new Error(`The ship logs did not load (${response.status})`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
 /** Loads the file into a DuckDB table and opens a connection to query it. */
-async function createTable(db: AsyncDuckDB, file: Uint8Array): Promise<AsyncDuckDBConnection> {
-  await db.registerFileBuffer('ship-logs.parquet', file);
+async function createTable(db: AsyncDuckDB, file: Blob): Promise<AsyncDuckDBConnection> {
+  await db.registerFileBuffer('ship-logs.parquet', new Uint8Array(await file.arrayBuffer()));
   const connection = await db.connect();
   await connection.query(LOAD_SQL);
   await db.dropFile('ship-logs.parquet');
@@ -141,7 +148,7 @@ export function useShipLogs(
       return result;
     });
     // Download the file while DuckDB starts
-    Promise.all([starting, fetchShipLogs()])
+    Promise.all([starting, fetchFile(DATA_URL)])
       .then(([database, file]) => (isMounted ? createTable(database, file) : null))
       .then(result => isMounted && setConnection(result))
       .catch(reason => isMounted && setError(reason));
@@ -163,6 +170,7 @@ export function useShipLogs(
     };
     if (isRunning.current) return;
     isRunning.current = true;
+    /** Runs the newest request until there are none left. */
     const run = async () => {
       while (nextRequest.current) {
         const request = nextRequest.current;

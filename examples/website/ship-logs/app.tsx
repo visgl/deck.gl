@@ -32,6 +32,7 @@ const VIEW = new MapView({repeat: true});
 
 /** Binary attributes for the circles. deck.gl reads the columns without a call for each row. */
 function getCircles({cells}: ShipLogs) {
+  /** The values of a list column, in one typed array. */
   const getListValues = (name: string) => cells.getChild(name)!.getChildAt(0)!.toArray();
   return {
     length: cells.numRows,
