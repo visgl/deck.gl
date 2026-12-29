@@ -273,22 +273,23 @@ for (const type of ['webgl', 'webgpu'] as const) {
   }
 }
 
-// WebGL is not tested: there the picked depth is still interpolated between the corners (#11281)
-test('depthPicking#BitmapLayer in a tilted view on webgpu', async ({skip}) => {
-  if (!(await getWebGPUTestDevice())) return skip();
-  // The corners have different depths, and the depth is not linear between them
-  const halfSize = 10 * HALF_SIZE;
-  const bounds: BitmapLayerProps['bounds'] = [
-    [LONGITUDE - halfSize, LATITUDE - halfSize, ALTITUDE],
-    [LONGITUDE - halfSize, LATITUDE + halfSize, ALTITUDE],
-    [LONGITUDE + halfSize, LATITUDE + halfSize, ALTITUDE],
-    [LONGITUDE + halfSize, LATITUDE - halfSize, ALTITUDE]
-  ];
-  const layer = new BitmapLayer({id: 'depth', pickable: true, image: IMAGE, bounds});
-  const info = await pickCenter('webgpu', layer, 50);
-  expect(info.index, 'picked object').toBe(0);
-  expect(
-    Math.abs(info.coordinate![2] - ALTITUDE),
-    `picked height ${info.coordinate![2]} is within 2 m of the surface`
-  ).toBeLessThan(2);
-});
+for (const type of ['webgl', 'webgpu'] as const) {
+  test(`depthPicking#BitmapLayer in a tilted view on ${type}`, async ({skip}) => {
+    if (type === 'webgpu' && !(await getWebGPUTestDevice())) return skip();
+    // The corners have different depths, and the depth is not linear between them
+    const halfSize = 10 * HALF_SIZE;
+    const bounds: BitmapLayerProps['bounds'] = [
+      [LONGITUDE - halfSize, LATITUDE - halfSize, ALTITUDE],
+      [LONGITUDE - halfSize, LATITUDE + halfSize, ALTITUDE],
+      [LONGITUDE + halfSize, LATITUDE + halfSize, ALTITUDE],
+      [LONGITUDE + halfSize, LATITUDE - halfSize, ALTITUDE]
+    ];
+    const layer = new BitmapLayer({id: 'depth', pickable: true, image: IMAGE, bounds});
+    const info = await pickCenter(type, layer, 50);
+    expect(info.index, 'picked object').toBe(0);
+    expect(
+      Math.abs(info.coordinate![2] - ALTITUDE),
+      `picked height ${info.coordinate![2]} is within 2 m of the surface`
+    ).toBeLessThan(2);
+  });
+}
