@@ -1,0 +1,127 @@
+.ship-logs {
+  position: absolute;
+  inset: 0;
+  background: #0c0f20;
+}
+
+.ship-logs-panel {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  box-sizing: border-box;
+  width: 520px;
+  max-width: calc(100% - 24px);
+  padding: 12px 16px;
+  color: #e8ecf6;
+  background: rgba(12, 15, 32, 0.94);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ship-logs-panel header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 8px;
+}
+
+.ship-logs-legend {
+  display: flex;
+  gap: 12px;
+  color: #a9b4cf;
+}
+
+.ship-logs-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+.year-chart {
+  display: flex;
+  gap: 12px;
+}
+
+.year-chart button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: #0c0f20;
+  background: #00ade6;
+  cursor: pointer;
+}
+
+.year-chart button svg {
+  vertical-align: middle;
+}
+
+.year-chart-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.year-bars {
+  display: flex;
+  height: 64px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.year-bars > div {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.year-bars > div > div {
+  width: calc(100% - 1px);
+  min-height: 1px;
+  background: #d9ccd9;
+}
+
+.year-bars > .selected {
+  background: rgba(232, 236, 246, 0.14);
+  cursor: grab;
+}
+
+.year-bars > .dimmed {
+  opacity: 0.4;
+}
+
+.year-labels {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  color: #a9b4cf;
+  font-size: 12px;
+}
+
+/* 1800 is 50 of 110 years from the left */
+.year-labels span:nth-child(2) {
+  position: absolute;
+  left: 45.5%;
+}
+
+.ship-logs-panel :focus-visible {
+  outline: 2px solid #46ded6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .ship-logs-panel {
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+  }
+}

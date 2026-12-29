@@ -16,6 +16,7 @@
     "build-v10-examples": "node scripts/build-v10-examples.mjs"
   },
   "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@googlemaps/js-api-loader": "^1.16.0",

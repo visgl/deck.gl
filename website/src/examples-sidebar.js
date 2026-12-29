@@ -67,7 +67,7 @@ const sidebars = {
     {
       type: 'category',
       label: 'Data',
-      items: ['sql-earthquakes']
+      items: ['sql-earthquakes', 'ship-logs']
     },
     {
       type: 'category',
