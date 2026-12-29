@@ -780,6 +780,26 @@ Parameters:
 * `force` (boolean) - if `false`, only redraw if necessary (e.g. changes have been made to views or layers). If `true`, skip the check. Default `false`.
 
 
+#### `hasActiveTransitions` {#hasactivetransitions}
+
+Returns `true` while any view state transition, layer prop transition or attribute transition is in progress.
+
+To capture a frame only when the scene has settled, also check that every layer has loaded and that no redraw is pending. Do this in `onAfterRender`, so that the check applies to the frame that was just drawn:
+
+```ts
+const deck = new Deck({
+  onAfterRender: () => {
+    const isLoaded = deck.props.layers.every(layer => layer.isLoaded);
+    if (isLoaded && !deck.hasActiveTransitions() && !deck.needsRedraw()) {
+      captureFrame();
+    }
+  }
+});
+```
+
+With `_animate: true`, `needsRedraw` always returns a reason to redraw, so leave out that check.
+
+
 #### `pickObjectAsync` {#pickobjectasync}
 
 Get the closest pickable and visible object at the given screen coordinate.

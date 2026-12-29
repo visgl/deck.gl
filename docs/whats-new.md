@@ -2,6 +2,12 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+Release date: TBD
+
+- New [`Deck.hasActiveTransitions`](./api-reference/core/deck.md#hasactivetransitions) method reports whether any view state, layer prop or attribute transition is in progress.
+
 ## deck.gl v10
 
 Release date: December 2026
