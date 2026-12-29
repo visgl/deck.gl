@@ -1094,7 +1094,7 @@ It is good to be aware that excessive overdraw (drawing many objects/pixels on t
 
 ### Turn off blending for solid 3D layers
 
-deck.gl blends every layer with what is behind it, so that layers can be transparent. In a scene of solid 3D objects, such as extruded buildings, blending causes overdraw: the GPU runs the fragment shader for walls that other walls hide. If a layer is solid, turn off blending in its [`parameters`](../api-reference/core/layer.md#parameters):
+deck.gl blends every layer with the layers behind it, so that layers can be transparent. In a scene of solid 3D objects, such as extruded buildings, blending causes overdraw: the GPU runs the fragment shader for walls that other walls hide. If a layer is solid, turn off blending in its [`parameters`](../api-reference/core/layer.md#parameters):
 
 ```js
 new PolygonLayer({
@@ -1107,7 +1107,7 @@ new PolygonLayer({
 
 The gain is largest when many objects overlap on screen and the fragment shader does a lot of work, for example with [shadows](./shadows.md). Apple GPUs gain the most, because they find the visible surfaces before they run the fragment shader.
 
-Keep blending on for layers with an `opacity` below 1, transparent colors, or antialiased edges, such as `ScatterplotLayer` and `TextLayer`. Without blending, their transparent pixels cover what is behind them.
+Keep blending on for layers with an `opacity` below 1, transparent colors, or antialiased edges, such as `ScatterplotLayer` and `TextLayer`. Without blending, their transparent pixels cover the layers behind them.
 
 ### Shadows
 
