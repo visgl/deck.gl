@@ -1092,6 +1092,33 @@ point is small.
 
 It is good to be aware that excessive overdraw (drawing many objects/pixels on top of each other) can generate very high fragment counts and thus hurt performance. As an example, a `Scatterplot` radius of 5 pixels generates ~ 100 pixels per point. If you have a `Scatterplot` layer with 10 million points, this can result in up to 1 billion fragment shader invocations per frame. While dependent on zoom levels (clipping will improve performance to some extent) this many fragments will certainly strain even a recent MacBook Pro GPU.
 
+### Turn off blending for solid 3D layers
+
+deck.gl blends every layer with the layers behind it to support transparency. In a scene of solid 3D objects, such as extruded buildings, blending causes [overdraw](https://docs.imgtec.com/starter-guides/powervr-architecture/html/topics/hidden-surface-removal-efficiency.html). If a layer is solid, turn off blending in its [`parameters`](../api-reference/core/layer.md#parameters):
+
+```js
+new PolygonLayer({
+  data: buildings,
+  extruded: true,
+  // ...
+  parameters: {blend: false}
+});
+```
+
+The gain is largest when many objects overlap on screen and the fragment shader does a lot of work, for example with [shadows](./shadows.md). Apple GPUs tend to benefit the most because, with blending off, their [hidden surface removal](https://developer.apple.com/videos/play/wwdc2020/10632/?time=1025) skips covered surfaces before the fragment shader runs.
+
+Layers with an `opacity` below 1, transparent colors, or antialiased edges need blending to show the layers behind them. For example, keep blending on for `ScatterplotLayer` and `TextLayer`.
+
+Composite layers pass `parameters` to every sublayer. If a `GeoJsonLayer` draws both solid buildings and points, use [`_subLayerProps`](../api-reference/core/composite-layer.md#_sublayerprops) to turn off blending only for the buildings:
+
+```js
+_subLayerProps: {
+  'polygons-fill': {parameters: {blend: false}}
+}
+```
+
+### Shadows
+
 Shadows draw every casting layer again for each light with `castShadows: true`. Set `shadowEnabled: false` on layers that do not need to cast. See [Shadows](./shadows.md#performance).
 
 
