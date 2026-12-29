@@ -44,7 +44,7 @@ void main() {
 });
 
 webglTest('PathLayer uploads cleared neighbor padding on a finite partial update', async () => {
-  const grownPath = Array.from({length: 6}, (_, index) => [index + 1, index + 1]);
+  const grownPath = Array.from({length: 8}, (_, index) => [index + 1, index + 1]);
   let initialBuffer: Buffer;
   let paddingOffset: number;
   let paddingByteLength: number;
@@ -60,13 +60,19 @@ webglTest('PathLayer uploads cleared neighbor padding on a finite partial update
           getPath: path => path,
           positionFormat: 'XY',
           _dataDiff: () => [{startRow: 0, endRow: 1}]
-        },
+        }
+      },
+      {
+        // The first buffer holds only the packed rows. After it grows once, it has room to grow
+        // again without a new buffer.
+        updateProps: {data: [grownPath.slice(0, 6)]},
         onAfterUpdate: ({layer}) => {
           const positions = layer.getAttributeManager()!.attributes.vertexPositions;
           initialBuffer = positions.getBuffer()!;
           const componentSize = (positions.value as Float32Array | Float64Array).BYTES_PER_ELEMENT;
           paddingOffset = positions.byteOffset + grownPath.length * 3 * componentSize;
           paddingByteLength = PATH_POSITION_PADDING * componentSize;
+          expect(paddingOffset + paddingByteLength).toBeLessThanOrEqual(initialBuffer.byteLength);
           initialBuffer.write(new Uint8Array(paddingByteLength).fill(255), paddingOffset);
         }
       },
