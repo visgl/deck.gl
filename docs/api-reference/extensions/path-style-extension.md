@@ -118,6 +118,8 @@ getDashArray: isDashed ? d => d.dashArray : () => [0, 0],
 updateTriggers: {getDashArray: isDashed}
 ```
 
+In `'path'` mode, the layer still measures each path on the CPU when dashes are off.
+
 ### Coming from MapLibre or SVG
 
 | To get | MapLibre | SVG | deck.gl |

@@ -1109,6 +1109,14 @@ The gain is largest when many objects overlap on screen and the fragment shader 
 
 Layers with an `opacity` below 1, transparent colors, or antialiased edges need blending to show the layers behind them. For example, keep blending on for `ScatterplotLayer` and `TextLayer`.
 
+Composite layers pass `parameters` to every sublayer. If a `GeoJsonLayer` draws both solid buildings and points, use [`_subLayerProps`](../api-reference/core/composite-layer.md#_sublayerprops) to turn off blending only for the buildings:
+
+```js
+_subLayerProps: {
+  'polygons-fill': {parameters: {blend: false}}
+}
+```
+
 ### Shadows
 
 Shadows draw every casting layer again for each light with `castShadows: true`. Set `shadowEnabled: false` on layers that do not need to cast. See [Shadows](./shadows.md#performance).
