@@ -9,6 +9,7 @@ import {
   getViewMatrix,
   getProjectionParameters,
   altitudeToFovy,
+  fovyToAltitude,
   pixelsToWorld
 } from '@math.gl/geospatial/web-mercator';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
@@ -33,6 +34,10 @@ export default class CustomProjectionViewport extends Viewport {
   static displayName = 'CustomProjectionViewport';
   pitch: number;
   bearing: number;
+  /** Camera vertical field of view in degrees, as in `WebMercatorViewport`. */
+  fovy: number;
+  /** Use an orthographic camera, as in `WebMercatorViewport`. */
+  readonly orthographic: boolean;
   private signature: string;
   declare crs: CRSDescriptor;
   readonly sizeScaleSignature: string;
@@ -63,8 +68,11 @@ export default class CustomProjectionViewport extends Viewport {
     ];
     const height = opts.height || 1,
       width = opts.width || 1;
-    const altitude = 1.5,
-      fovy = altitudeToFovy(altitude);
+    // Use the field of view of the options, as WebMercatorViewport does. The default matches it.
+    const fovy = opts.fovyRadians
+      ? (opts.fovyRadians * 180) / Math.PI
+      : opts.fovy || altitudeToFovy(1.5);
+    const altitude = fovyToAltitude(fovy);
     const {top = 0, bottom = 0} = opts.padding || {};
     const offset: [number, number] = [
       0,
@@ -80,6 +88,8 @@ export default class CustomProjectionViewport extends Viewport {
       distanceScales: {unitsPerWorldUnit, unitsPerMeter},
       zoom,
       fovy,
+      // `fovy` carries the field of view. Viewport would prefer a stale `fovyRadians`.
+      fovyRadians: undefined,
       viewMatrix: getViewMatrix({height, pitch, bearing, scale: 2 ** zoom, altitude}),
       ...getProjectionParameters({
         width,
@@ -95,6 +105,8 @@ export default class CustomProjectionViewport extends Viewport {
     this.crs = crs;
     this.pitch = pitch;
     this.bearing = bearing;
+    this.fovy = fovy;
+    this.orthographic = opts.orthographic ?? false;
     this.isGeospatial = true;
     this.signature = JSON.stringify([crs.signature, this.resolution]);
     this.sizeScaleSignature = JSON.stringify([crs.signature, crs.renderingBounds]);
@@ -113,6 +125,41 @@ export default class CustomProjectionViewport extends Viewport {
   }
   get projectionMode(): number {
     return PROJECTION_MODE.CUSTOM_GEOSPATIAL;
+  }
+
+  /**
+   * Returns a copy of this camera with zero pitch, in the same CRS and over the same target.
+   * loaders.gl 3D tileset traversal (`Tile3DLayer`) uses it to measure projected tile size,
+   * because it cannot rebuild this viewport from longitude, latitude and zoom.
+   */
+  getTopDownViewport(): CustomProjectionViewport {
+    const {
+      id,
+      crs,
+      resolution,
+      width,
+      height,
+      padding,
+      position,
+      zoom,
+      bearing,
+      fovy,
+      orthographic
+    } = this;
+    return new CustomProjectionViewport({
+      id,
+      crs,
+      resolution,
+      width,
+      height,
+      padding,
+      center: [position[0], position[1], 0],
+      zoom,
+      bearing,
+      pitch: 0,
+      fovy,
+      orthographic
+    });
   }
 
   /** Sample the Jacobian scalar, XY slopes, and Z-unit encoding over the CRS bounds. */
