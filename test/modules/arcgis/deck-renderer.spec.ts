@@ -21,11 +21,19 @@ class RenderNodeStub {
   /** The output the node writes. */
   produces: string;
 
+  /** How many times `destroy` ran. ArcGIS removes the node from the view there. */
+  destroyCount = 0;
+
   /** Sets the defaults that ArcGIS 4.29 to 5.2 set, then applies `props`. */
   constructor(props: object) {
     this.consumes = {required: []};
     this.produces = 'composite-color';
     Object.assign(this, props);
+  }
+
+  /** Counts the call, where ArcGIS would remove the node from its view. */
+  destroy() {
+    this.destroyCount++;
   }
 }
 
@@ -37,4 +45,15 @@ test('DeckRenderer gives its render node the composite color input', () => {
   const renderer = new DeckRenderer({} as any, {});
 
   expect(renderer.renderNode.consumes).toEqual({required: ['composite-color']});
+});
+
+test('DeckRenderer.dispose removes its render node from the view', () => {
+  const DeckRenderer = createDeckRenderer(DeckPropsStub, RenderNodeStub);
+  const renderer = new DeckRenderer({} as any, {});
+  const renderNode = renderer.renderNode;
+
+  renderer.dispose();
+
+  expect(renderNode.destroyCount).toBe(1);
+  expect(renderer.renderNode).toBeNull();
 });

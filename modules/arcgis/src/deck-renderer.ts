@@ -276,6 +276,9 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
         finalizeResources(this.resources);
         this.resources = null;
       }
+      // Remove the node from the view. Otherwise ArcGIS keeps calling its `render()`, which
+      // makes a new Deck and new GPU resources on the next frame.
+      this.renderNode?.destroy();
       this.renderNode = null;
     }
 
