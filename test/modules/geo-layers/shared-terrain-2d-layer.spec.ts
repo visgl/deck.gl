@@ -148,6 +148,23 @@ it('picks a sub-unit terrain cell at a large Cartesian origin', async () => {
     });
     expect(deck.pickObject({x: 56, y: 64})?.layer.id).toBe('precise');
     expect(deck.pickObject({x: 8, y: 64})).toBeNull();
+
+    // A unit cell translated back from 2^24 + 0.25 must span [0.25, 1.25].
+    const mesh = (layer.getSubLayers()[0] as SimpleMeshLayer).props.mesh;
+    const shifted = new SimpleMeshLayer({
+      id: 'shifted',
+      mesh,
+      data: [{position: [2 ** 24 + 0.25, 0, 0]}],
+      coordinateSystem: 'cartesian',
+      _instanced: false,
+      getScale: [4, 4, 1],
+      getTranslation: [-(2 ** 24), 0, 0],
+      pickable: true
+    });
+    deck.setProps({layers: [shifted], viewState: {target: [0.75, 0.5, 0], zoom: 6}});
+    await vi.waitFor(() => expect(shifted.isLoaded).toBe(true));
+    expect(deck.pickObject({x: 88, y: 64})?.layer.id).toBe('shifted');
+    expect(deck.pickObject({x: 104, y: 64})).toBeNull();
   } finally {
     const device = deck.device;
     deck.finalize();
@@ -156,6 +173,43 @@ it('picks a sub-unit terrain cell at a large Cartesian origin', async () => {
       ?.getExtension('WEBGL_lose_context')
       ?.loseContext();
     parent.remove();
+    source.finalize();
+  }
+});
+
+it('reports a failed terrain mesh once while rendering its three neighbors', async () => {
+  const source = new TerrainSource({
+    metadata: {minZoom: 0, maxZoom: 0},
+    loadTile: async ({x, y}) => ({
+      width: 2,
+      height: 2,
+      heights: new Float32Array(4),
+      origin: [0, 0] as const,
+      columnStep: [1, 0] as const,
+      rowStep: [x === 0 && y === 0 ? 1e8 : 0, 1] as const,
+      registration: 'vertex' as const,
+      heightReference: 'ellipsoid'
+    })
+  });
+  const onError = vi.fn((_error: Error) => true);
+  const layer = new Terrain2DLayer({data: source.tileset, onError});
+  const viewport = new OrthographicViewport({width: 20, height: 20, target: [1, 1], zoom: 0});
+  const manager = new LayerManager(device, {viewport});
+  try {
+    manager.setLayers([layer]);
+    await vi.waitFor(() => {
+      manager.updateLayers();
+      expect(layer.getSubLayers()).toHaveLength(3);
+      expect(onError).toHaveBeenCalled();
+    });
+    expect(onError.mock.calls[0][0].message).toContain('terrain geometry');
+    layer.setNeedsUpdate();
+    manager.updateLayers();
+    expect(onError).toHaveBeenCalledOnce();
+    expect(layer.getSubLayers()).toHaveLength(3);
+    expect(manager.getLayers()).toContain(layer);
+  } finally {
+    manager.finalize();
     source.finalize();
   }
 });
