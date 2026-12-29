@@ -55,19 +55,24 @@ export function createTexture(
   // A browser image wrapped above gives it on `data`.
   const width = image.width ?? image.data?.width;
   const height = image.height ?? image.data?.height;
+  const samplerProps: SamplerProps = {
+    ...DEFAULT_TEXTURE_PARAMETERS,
+    ...samplerParameters,
+    ...sampler
+  };
+  // Without a mipmap filter, only the full-size image is read.
+  const usesMipmaps = image.compressed || samplerProps.mipmapFilter !== 'none';
   const texture = device.createTexture({
     ...image,
-    sampler: {
-      ...DEFAULT_TEXTURE_PARAMETERS,
-      ...samplerParameters,
-      ...sampler
-    },
-    mipLevels: device.getMipLevelCount(width, height)
+    sampler: samplerProps,
+    mipLevels: usesMipmaps ? device.getMipLevelCount(width, height) : 1
   });
-  if (device.type === 'webgl') {
-    texture.generateMipmapsWebGL();
-  } else if (device.type === 'webgpu') {
-    device.generateMipmapsWebGPU(texture);
+  if (usesMipmaps) {
+    if (device.type === 'webgl') {
+      texture.generateMipmapsWebGL();
+    } else if (device.type === 'webgpu') {
+      device.generateMipmapsWebGPU(texture);
+    }
   }
 
   // Track this texture
