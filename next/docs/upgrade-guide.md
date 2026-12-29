@@ -715,6 +715,8 @@ new Deck({
 
 `DeckRenderer` now integrates with ArcGIS `SceneView` through `RenderNode` instead of `externalRenderers`.
 
+If your app uses ArcGIS Maps SDK for JavaScript 4.28 or earlier, upgrade it to 4.29 or later. `@deck.gl/arcgis` imports `RenderNode`, which first shipped in 4.29, so this applies to `DeckLayer` apps too.
+
 If your app uses 3D ArcGIS integration, migrate as follows:
 
 * Load `esri/views/3d/webgl/RenderNode` instead of `esri/views/3d/externalRenderers`.

@@ -138,7 +138,7 @@ new SunLight({
 
 * `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets).
 * The Mapbox, MapLibre and Google Maps overlays add [`getViewports()`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#getviewports), which returns the viewports of the last render.
-* The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
+* The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md#supported-arcgis-versions) supports ArcGIS Maps SDK for JavaScript 4.29 and later, including 5.x.
 * `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors. On raster maps the overlay stays aligned with the base map. Hover and click find the object under the pointer on raster and vector maps. See [Supported Features and Limitations](https://deck.gl/next/docs/api-reference/google-maps/overview.md#supported-features-and-limitations).
 
 ### Built with v10
