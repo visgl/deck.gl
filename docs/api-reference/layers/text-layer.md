@@ -699,7 +699,7 @@ At the moment this layer doesn't render multi-color emojis.
 
 ### Right-to-left text
 
-The layer draws the characters of a string from left to right, in the order they are stored. It does not apply the [Unicode Bidirectional Algorithm](https://unicode.org/reports/tr9/) and does not join Arabic letters, so right-to-left text such as Arabic or Hebrew comes out reversed, with Arabic letters in their isolated forms. To render it correctly, convert the string to visual order before it reaches the layer, for example with [mapbox-gl-rtl-text](https://github.com/mapbox/mapbox-gl-rtl-text):
+For right-to-left labels, use [mapbox-gl-rtl-text](https://github.com/mapbox/mapbox-gl-rtl-text) in `getText` to shape Arabic letters and put the characters in visual order:
 
 ```js
 import {applyArabicShaping, processBidirectionalText} from '@mapbox/mapbox-gl-rtl-text';
