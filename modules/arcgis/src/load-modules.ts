@@ -16,10 +16,25 @@ type LoadedModules = {
 
 let arcGIS: LoadedModules;
 
+/**
+ * ArcGIS Maps SDK version to load when the options name no `version` or `url`.
+ * esri-loader defaults to 4.25, and `RenderNode` needs 4.29 or later.
+ */
+export const DEFAULT_ARCGIS_VERSION = '4.34';
+
+/** Adds the default ArcGIS version to options that name no `version` or `url`. */
+function getLoadScriptOptions(loadScriptOptions?: ILoadScriptOptions): ILoadScriptOptions {
+  if (loadScriptOptions?.version || loadScriptOptions?.url) {
+    return loadScriptOptions;
+  }
+  return {...loadScriptOptions, version: DEFAULT_ARCGIS_VERSION};
+}
+
 export async function loadArcGISModules(
   modules: string[],
-  loadScriptOptions: ILoadScriptOptions
+  options?: ILoadScriptOptions
 ): Promise<LoadedModules> {
+  const loadScriptOptions = getLoadScriptOptions(options);
   const namespace = Array.isArray(modules) ? null : modules;
   await loadArcGISModule(namespace, loadScriptOptions);
 

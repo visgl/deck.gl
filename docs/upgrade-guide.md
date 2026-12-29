@@ -867,7 +867,7 @@ If your app uses 3D ArcGIS integration, migrate as follows:
 - If you pass a custom `esri` object to `loadArcGISModules`, make sure it exposes `esri.views['3d'].webgl.RenderNode`.
 - Remove `externalRenderers.add(sceneView, renderer)`. `DeckRenderer` now self-registers as a `RenderNode`.
 - `SceneView` integration still requires `viewingMode: 'local'`.
-- If you are loading ArcGIS via `esri-loader`, consider pinning the ArcGIS JS API script with `loadScriptOptions` (for example, `{url: 'https://js.arcgis.com/4.32/'}`) to avoid unintentional version drift.
+- `loadArcGISModules` needs ArcGIS 4.29 or later, including for `MapView` apps, because it always loads `RenderNode`. When `loadScriptOptions` names no `version` or `url`, it loads ArcGIS 4.34 instead of esri-loader's default 4.25. A page that loads an older ArcGIS script itself must move to 4.29 or later.
 
 ```js
 // Before

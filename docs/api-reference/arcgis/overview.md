@@ -44,7 +44,7 @@ import {DeckLayer} from '@deck.gl/arcgis';
 
 The integration classes (`DeckLayer` and `DeckRenderer`) extend ArcGIS core classes, therefore they are only available when ArcGIS is available. To load ArcGIS, applications have [two options](https://developers.arcgis.com/javascript/latest/install-and-set-up/): from AMD modules on CDN or from locally installed ES modules. It is important that the Deck classes are imported in the same way as the ArcGIS dependency.
 
-If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), then the Deck classes should be accessed by calling `loadArcGISModules`. This is the case if you are using `@esri/react-arcgis`, which utilizes `esri-loader` under the hood.
+If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), then the Deck classes should be accessed by calling `loadArcGISModules`, which needs ArcGIS 4.29 or later. This is the case if you are using `@esri/react-arcgis`, which utilizes `esri-loader` under the hood.
 
 If the application is importing the ArcGIS Map from locally installed ES modules (`@arcgis/core`), then the Deck classes should be imported directly from `@deck.gl/arcgis`.
 

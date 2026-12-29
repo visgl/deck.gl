@@ -7,7 +7,7 @@ This utility function initializes the classes in this module by loading ArcGIS d
 ```js
 import {loadArcGISModules} from '@deck.gl/arcgis';
 
-loadArcGISModules(['esri/Map', 'esri/views/MapView'], {version: '4.21'})
+loadArcGISModules(['esri/Map', 'esri/views/MapView'], {version: '4.34'})
   .then(({DeckLayer, DeckRenderer, modules}) => {
     const [ArcGISMap, MapView] = modules;
 
@@ -43,7 +43,7 @@ loadArcGISModules(modules, loadScriptOptions);
 ```
 
 - `modules` (string[], optional) - Array of esri modules to load, passed to [esri-loader](https://github.com/Esri/esri-loader)'s `loadModules`
-- `loadScriptOptions` (object, optional) - [esri-loader options](https://github.com/Esri/esri-loader#configuring-esri-loader)
+- `loadScriptOptions` (object, optional) - [esri-loader options](https://github.com/Esri/esri-loader#configuring-esri-loader). The ArcGIS Maps SDK must be 4.29 or later, the first version with `RenderNode`. When the options name no `version` or `url`, ArcGIS 4.34 is loaded. If the page already loaded ArcGIS, that copy is used and these options are ignored.
 
 Returns: a promise that resolves to an object with the following fields:
 
