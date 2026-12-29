@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 import {
   finalizeResources,
   initializeResources,
@@ -109,3 +109,33 @@ test.each([
     expect(canvas.style.position).toBe('');
   }
 );
+
+test('finalizeResources gives back the canvas size style after a Deck fails to initialize', async () => {
+  const canvas = document.createElement('canvas');
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  document.body.appendChild(canvas);
+  const gl = canvas.getContext('webgl2')!;
+
+  const resources = await initializeResources.call({redraw: () => {}}, gl);
+  render(resources, VIEWPORT);
+
+  // A second Deck on the same canvas fails partway, as when `DeckRenderer` retries a failed setup.
+  const devicePrototype = Object.getPrototypeOf(resources.texture.device);
+  const createFramebuffer = vi
+    .spyOn(devicePrototype, 'createFramebuffer')
+    .mockImplementationOnce(() => {
+      throw new Error('Framebuffer creation failed');
+    });
+  await expect(initializeResources.call({redraw: () => {}}, gl)).rejects.toThrow(
+    'Framebuffer creation failed'
+  );
+  createFramebuffer.mockRestore();
+
+  finalizeResources(resources);
+  canvas.remove();
+
+  expect(canvas.style.width).toBe('100%');
+  expect(canvas.style.height).toBe('100%');
+  expect(canvas.style.position).toBe('');
+});

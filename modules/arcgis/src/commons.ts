@@ -96,12 +96,6 @@ export async function initializeResources(
   gl: WebGL2RenderingContext
 ): Promise<RenderResources> {
   const {deckInstance, device} = await createDeckInstance(gl);
-  // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
-  // canvas. Save the style first, so teardown can give ArcGIS back a canvas that follows its container.
-  const canvas = 'style' in gl.canvas ? gl.canvas : null;
-  if (canvas) {
-    saveCanvasStyle(canvas);
-  }
 
   const texture = device.createTexture({
     format: 'rgba8unorm',
@@ -204,6 +198,14 @@ void main(void) {
       }
     }
   });
+
+  // The Deck writes its size into the style of the canvas it draws into, which is the ArcGIS
+  // canvas. Save the style before the Deck's first frame, so teardown can give ArcGIS back a canvas
+  // that follows its container. Save it last, so a failure above leaves no Deck counted.
+  const canvas = 'style' in gl.canvas ? gl.canvas : null;
+  if (canvas) {
+    saveCanvasStyle(canvas);
+  }
 
   return {deck: deckInstance, texture, fbo, model, canvas};
 }
