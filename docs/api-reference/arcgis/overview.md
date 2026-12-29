@@ -49,6 +49,10 @@ If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), 
 If the application is importing the ArcGIS Map from locally installed ES modules (`@arcgis/core`), then the Deck classes should be imported directly from `@deck.gl/arcgis`.
 
 
+## Supported ArcGIS Versions
+
+`@deck.gl/arcgis` works with ArcGIS Maps SDK for JavaScript 4.29 and later, including 5.x. `DeckLayer` and `DeckRenderer` both need 4.29, the first version with [`RenderNode`](https://developers.arcgis.com/javascript/latest/api-reference/esri-views-3d-webgl-RenderNode.html).
+
 ## Supported Features and Limitations
 
 Supported deck.gl features:

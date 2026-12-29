@@ -257,7 +257,14 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
         }
       });
 
-      this.renderNode = new DeckRenderNode({view: this.view});
+      // The RenderNode constructor resets `consumes` and `produces`, so the values given to
+      // `createSubclass` above never reach the node. Pass them here too. ArcGIS 5.2 and later
+      // give a node only the inputs it consumes, and with none it has no framebuffer to draw into.
+      this.renderNode = new DeckRenderNode({
+        view: this.view,
+        consumes: {required: ['composite-color']},
+        produces: 'composite-color'
+      });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
