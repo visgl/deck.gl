@@ -5991,7 +5991,7 @@ __metadata:
     "@luma.gl/core": "npm:~10.0.7"
     "@luma.gl/engine": "npm:~10.0.7"
   peerDependencies:
-    "@arcgis/core": ^4.0.0 || ^5.2.12
+    "@arcgis/core": ^4.29.0 || ^5.0.0
     maplibre-gl: ^4.5.1 || ^5.0.0 || ^6.0.0
     react: ^19.0.0
     react-dom: ^19.0.0
