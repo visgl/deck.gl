@@ -555,6 +555,10 @@ __metadata:
     "@loaders.gl/core": ~5.0.10
     "@luma.gl/core": ~10.0.7
     "@luma.gl/engine": ~10.0.7
+    apache-arrow: ">=17.0.0"
+  peerDependenciesMeta:
+    apache-arrow:
+      optional: true
   languageName: unknown
   linkType: soft
 

@@ -744,6 +744,88 @@ test('GoogleMapsOverlay moves an interleaved vector map when a widget changes th
   }
 });
 
+test('GoogleMapsOverlay#draw tolerates a zero-width vector map', async () => {
+  const map = new mapsApi.Map({
+    width: 0,
+    height: 600,
+    longitude: -122.45,
+    latitude: 37.78,
+    zoom: 13,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  let resolveDeviceInitialized = () => {};
+  const deviceInitialized = new Promise<void>(resolve => {
+    resolveDeviceInitialized = resolve;
+  });
+  const overlay = new GoogleMapsOverlay({
+    device,
+    interleaved: false,
+    onDeviceInitialized: () => resolveDeviceInitialized(),
+    layers: [
+      new ScatterplotLayer({
+        data: [{position: [-122.45, 37.78]}],
+        getPosition: datum => datum.position,
+        radiusMinPixels: 10
+      })
+    ]
+  });
+
+  overlay.setMap(map);
+  await deviceInitialized;
+
+  try {
+    expect(() => map.draw()).not.toThrow();
+  } finally {
+    overlay.finalize();
+  }
+});
+
+test('GoogleMapsOverlay#draw recovers when an interleaved vector map is briefly zero-width', async () => {
+  const map = new mapsApi.Map({
+    width: 800,
+    height: 600,
+    longitude: -122.45,
+    latitude: 37.78,
+    zoom: 13,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const overlay = new GoogleMapsOverlay({
+    layers: [
+      new ScatterplotLayer({
+        data: [{position: [-122.45, 37.78]}],
+        getPosition: datum => datum.position,
+        radiusMinPixels: 10
+      })
+    ]
+  });
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    await expect.poll(() => deck.isInitialized).toBe(true);
+
+    /** Draws the map at a width, and returns where Deck projects a point near the center. */
+    const drawAtWidth = (width: number): number[] => {
+      map.opts.width = width;
+      overlay._overlay.onDraw({gl, transformer: map.transformer});
+      return deck.getViewports()[0].project([-122.44, 37.785]);
+    };
+
+    const visible = drawAtWidth(800);
+    expect(drawAtWidth(0).every(Number.isFinite), 'projection is valid at zero width').toBe(true);
+    expect(drawAtWidth(800), 'projection is restored').toEqual(visible);
+  } finally {
+    addOverlaySpy.mockRestore();
+    finalizeOverlay(overlay);
+  }
+});
+
 function drawPickTest(renderingType) {
   test(`GoogleMapsOverlay#draw, pick ${renderingType}`, () => {
     const map = new mapsApi.Map({
