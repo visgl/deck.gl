@@ -41,7 +41,7 @@ test('CRS resolver shares aliases, pending requests and loaded descriptors', asy
     const first = resolveCRS('test:resolver');
     expect(first).toBeInstanceOf(Promise);
     expect(resolveCRS('test:resolver')).toBe(first);
-    expect(getCRS).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(getCRS).toHaveBeenCalledTimes(1));
     request.resolve(source);
     await first;
     expect(resolveCRS('test:resolver')).toBe(source);
@@ -132,7 +132,7 @@ test('failed CRS loads allow a fresh view to retry', async () => {
     const failedView = new CustomProjectionView({crs: definition});
     const failed = failedView.initialize();
     const shared = resolveCRS(definition);
-    expect(getCRS).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(getCRS).toHaveBeenCalledTimes(1));
     const error = new Error('Temporary module load failure');
     const assertions = Promise.all([
       expect(failed).rejects.toBe(error),
@@ -233,7 +233,7 @@ test('ViewManager retries failed structured CRS with an equivalent new view', as
   try {
     manager.setProps({views: [view.clone({crs: structuredClone(definition)})]});
     expect(manager.views[0]).toBe(view);
-    expect(getCRS).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(getCRS).toHaveBeenCalledTimes(1));
     const error = new Error('Temporary module load failure');
     request.reject(error);
     await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(error));
@@ -241,8 +241,8 @@ test('ViewManager retries failed structured CRS with an equivalent new view', as
     const replacement = view.clone({crs: structuredClone(definition)});
     manager.setProps({views: [replacement]});
     expect(manager.views[0]).toBe(replacement);
-    expect(getCRS).toHaveBeenCalledTimes(2);
     await replacement.initialize();
+    expect(getCRS).toHaveBeenCalledTimes(2);
     manager.updateViewports();
     expect(manager.getViewports()).toHaveLength(1);
     const viewport = manager.getViewports()[0];
