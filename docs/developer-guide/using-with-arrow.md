@@ -3,7 +3,7 @@
 [Apache Arrow](https://arrow.apache.org/docs/js/) is a format for tables. Instead of one
 JavaScript object per row, an Arrow table stores each column, such as `longitude` or
 `population`, as one packed array. Many data tools, such as DuckDB and Parquet readers, can
-hand you an Arrow table directly.
+hand you an Arrow table directly. For DuckDB, see [Using with DuckDB](./using-with-duckdb.md).
 
 deck.gl layers can draw from these columns as they are. You don't build an array of row
 objects, and deck.gl turns each numeric column into a GPU buffer without creating an object per

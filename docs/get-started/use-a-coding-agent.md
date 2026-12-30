@@ -26,7 +26,7 @@ My data:
 https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson
 ```
 
-You get a web page that shows the past month's earthquakes. To map your own data, change the last line to a file or a URL. If you want a certain base map or framework, add it to the first line.
+You get a web page that shows the past month's earthquakes. To map your own data, change the last line to a file or a URL. If you want a certain base map or framework, add it to the first line. If your data comes from DuckDB, add a link to [Using with DuckDB](../developer-guide/using-with-duckdb.md).
 
 ## Add deck.gl to AGENTS.md
 
