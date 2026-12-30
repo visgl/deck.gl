@@ -360,6 +360,8 @@ export default class DeckPicker {
       let z;
       const depthLayers = this._getDepthLayers(pickInfo, pickableLayers, unproject3D);
       if (depthLayers.length > 0) {
+        // A pick on another canvas may have resized the shared target during color readback.
+        this.depthFBO?.resize({width, height});
         const {pickedColors: pickedColors2} = await this._drawAndSampleAsync(
           {
             layers: depthLayers,
