@@ -224,6 +224,37 @@ The layer uploads converted Arrow values to GPU buffers and releases those buffe
 replaces the data or is removed.
 `numInstances` can limit rendering to a prefix of the columns.
 
+### Combining small batches
+
+The layer makes one draw call for each chunk of its columns, every frame and every picking pass.
+Query engines can return many small record batches. For example, 1 million rows in batches of
+2,048 rows take 489 draw calls, which can lower the frame rate. deck.gl keeps the chunks as you
+supply them. If you have the whole result, combine each column into one chunk before you pass it
+to the layer:
+
+```ts
+import {makeData, Vector} from 'apache-arrow';
+
+/** Copies a numeric or fixed-size list column into a single chunk. */
+function combineChunks(column: Vector): Vector {
+  if (column.nullCount > 0) {
+    throw new Error('Remove null rows before combining chunks');
+  }
+  const {type, length} = column;
+  const values = column.getChildAt(0);
+  const data = values
+    ? makeData({type, length, child: combineChunks(values).data[0]})
+    : makeData({type, length, data: column.toArray()});
+  return new Vector([data]);
+}
+
+const getPosition = combineChunks(table.getChild('position')!);
+const getRadius = combineChunks(table.getChild('radius')!);
+```
+
+Combine every column you pass to the layer, because their chunk lengths must match. Do this once
+per query result, not on every render.
+
 ## Limitations
 
 Rendering columns must have equal lengths and matching chunk structures, and must not contain nulls.
