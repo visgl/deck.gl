@@ -123,6 +123,7 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
 
         initialize() {},
 
+        /** Disposes the renderer before calling the base node's destroy method. */
         destroy() {
           // biome-ignore lint/complexity/noThisInStatic: RenderNode destroy is an instance method
           // eslint-disable-next-line @typescript-eslint/no-this-alias, consistent-this
