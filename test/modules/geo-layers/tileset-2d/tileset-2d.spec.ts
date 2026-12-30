@@ -223,7 +223,7 @@ test('Tileset2D#lodStrategy unions coverage across views', () => {
   const globeView = new Tile2DView(tileset);
   const options = {lodStrategy: 'coverage' as const, zRange: null, modelMatrix: null};
   flatView.update(new WebMercatorViewport(testViewState), options);
-  globeView.update(new GlobeViewport(testViewState), options);
+  globeView.update(new GlobeViewport({...testViewState, latitude: 39, zoom: 11}), options);
   expect(tileset.tiles.every(tile => tile.contentState === 'loading')).toBe(true);
   const priority = (id: string) =>
     tileset.getTileRequestPriority(tileset.tiles.find(tile => tile.id === id)!);
@@ -231,7 +231,7 @@ test('Tileset2D#lodStrategy unions coverage across views', () => {
   expect(
     globeView.selectedTiles!.map(tile => tile.id),
     'globe selection'
-  ).toEqual(['585-782-11', '1171-1566-12']);
+  ).toEqual(['585-782-11']);
   expect(
     tileset.tiles.map(tile => tile.id),
     'flat and globe coverage are requested'
@@ -240,8 +240,8 @@ test('Tileset2D#lodStrategy unions coverage across views', () => {
     '4-6-4',
     '18-24-6',
     '292-391-10',
-    '585-782-11',
     '585-783-11',
+    '585-782-11',
     '1171-1566-12'
   ]);
   expect(priority('1171-1566-12'), 'selected tiles first').toBe(priority('585-782-11'));

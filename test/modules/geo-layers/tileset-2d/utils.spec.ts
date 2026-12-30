@@ -10,7 +10,7 @@ import {
   getURLFromTemplate
 } from '@deck.gl/geo-layers/tileset-2d';
 import {Matrix4} from '@math.gl/core/matrix';
-import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
+import {lngLatToWorld, MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import {getGeographicBounds} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-traversal';
 import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers';
 import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';
@@ -290,7 +290,46 @@ const TEST_CASES = [
       }
     }),
     tileSize: 512,
-    output: ['0,1,1', '0,1,2', '1,0,2', '1,1,1', '1,1,2', '2,0,2', '2,1,2', '3,1,2']
+    output: ['0,1,2', '1,0,2', '1,1,1', '1,1,2', '1,2,2', '2,0,2', '2,1,2', '3,1,2']
+  },
+  {
+    title: 'globe (tile beyond the pole)',
+    viewport: new GlobeView().makeViewport({
+      width: 512,
+      height: 512,
+      viewState: {
+        longitude: 20,
+        latitude: 80,
+        zoom: 1.4,
+        pitch: 60
+      }
+    }),
+    tileSize: 256,
+    output: ['0,0,2', '1,0,2', '1,1,2', '2,0,2', '2,1,2', '3,0,2', '3,1,2']
+  },
+  {
+    title: 'globe (view inside a curved tile)',
+    viewport: new GlobeView().makeViewport({
+      width: 512,
+      height: 512,
+      viewState: {
+        longitude: 32.47,
+        latitude: -7.37,
+        zoom: 9.75,
+        pitch: 41,
+        bearing: 6
+      }
+    }),
+    tileSize: 512,
+    output: [
+      '301,265,9',
+      '302,265,9',
+      '603,532,10',
+      '603,533,10',
+      '604,532,10',
+      '604,533,10',
+      '605,532,10'
+    ]
   }
 ];
 
@@ -351,6 +390,46 @@ test('getTileIndices', () => {
       zoomOffset
     });
     expect(getTileIds(result), testCase.title).toEqual(testCase.output);
+  }
+});
+
+test('getTileIndices#GlobeView selects the tiles on screen', () => {
+  // Longitude, latitude, zoom, pitch and bearing
+  for (const [longitude, latitude, zoom, pitch, bearing] of [
+    [0, 0, 0, 0, 0],
+    [20, 80, 1.4, 60, 0],
+    [15, 75, 2, 60, 90],
+    [30, 60, 3.5, 0, 0],
+    [20, -67, 5.4, 18, 98],
+    [-134, -67.5, 5.9, 43, 79],
+    [-32.5, -67.7, 7.4, 25, 277],
+    [96.25, 67.26, 9.1, 0, 156],
+    [32.47, -7.37, 9.75, 41, 6],
+    [-104.66, -0.42, 11.65, 46, 354]
+  ]) {
+    const viewState = {longitude, latitude, zoom, pitch, bearing};
+    const viewport = new GlobeView().makeViewport({width: 512, height: 512, viewState})!;
+    const selectedIds = getTileIds(getTileIndices({viewport, zRange: null}));
+    const missingIds = new Set<string>();
+    for (let x = 8; x < 512; x += 16) {
+      for (let y = 8; y < 512; y += 16) {
+        const [lng, lat] = viewport.unproject([x, y]);
+        const pixel = viewport.project([lng, lat]);
+        const isOnGlobe = Math.hypot(pixel[0] - x, pixel[1] - y) < 0.01;
+        if (isOnGlobe && Math.abs(lat) < MAX_LATITUDE) {
+          const [worldX, worldY] = lngLatToWorld([lng, lat]);
+          // The tiles of all levels that contain the pixel
+          const ids = Array.from({length: 14}, (_, z) => {
+            const scale = 2 ** z / 512;
+            return `${Math.floor(worldX * scale)},${Math.floor((512 - worldY) * scale)},${z}`;
+          });
+          if (!ids.some(id => selectedIds.includes(id))) {
+            missingIds.add(ids[Math.round(zoom)]);
+          }
+        }
+      }
+    }
+    expect([...missingIds], JSON.stringify(viewState)).toEqual([]);
   }
 });
 
