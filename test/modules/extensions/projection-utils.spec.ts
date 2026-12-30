@@ -11,6 +11,7 @@ import {
   project
 } from '@deck.gl/core';
 import type {ProjectUniforms} from '@deck.gl/core';
+import type {Bounds} from '@deck.gl/extensions/utils/projection-utils';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {testLayer, device} from '@deck.gl/test-utils/vitest';
 import {resolveCRS} from '@deck.gl/core/utils/crs';
@@ -216,6 +217,38 @@ function normalize(v: number[]): number[] {
 function cross(a: number[], b: number[]): number[] {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
+
+test('joinLayerBounds includes every corner of flipped and rotated tiles', () => {
+  const manager = new LayerManager(device, {viewport: orthographicViewport});
+  const flipped = new ScatterplotLayer({
+    id: 'flipped',
+    coordinateSystem: 'cartesian',
+    data: [
+      [0, 0, 0],
+      [2, 2, 0]
+    ],
+    getPosition: p => p,
+    modelMatrix: new Matrix4().scale([-1, 1, 1])
+  });
+  const rotated = flipped.clone({
+    id: 'rotated',
+    modelMatrix: new Matrix4().translate([5, 0, 0]).rotateZ(Math.PI / 4)
+  });
+  try {
+    manager.setLayers([flipped, rotated]);
+    const tiles: Bounds[] = [];
+    const union = joinLayerBounds([flipped, rotated], orthographicViewport, tiles);
+    const right = expect.closeTo(5 + Math.SQRT2);
+    const top = expect.closeTo(2 * Math.SQRT2);
+    expect(tiles).toEqual([
+      [-2, 0, 0, 2],
+      [expect.closeTo(5 - Math.SQRT2), 0, right, top]
+    ]);
+    expect(union).toEqual([-2, 0, right, top]);
+  } finally {
+    manager.finalize();
+  }
+});
 
 test('joinLayerBounds projects packed bounds without repeating source transforms', async () => {
   const source = (await resolveCRS('EPSG:3857'))!;

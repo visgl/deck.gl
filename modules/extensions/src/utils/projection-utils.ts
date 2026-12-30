@@ -227,7 +227,9 @@ export function joinLayerBounds(
   /** The layers to combine */
   layers: Layer[],
   /** A Viewport instance that is used to determine the type of the view */
-  viewport: Viewport
+  viewport: Viewport,
+  /** Optional output for callers that also need the individual projected rectangles. */
+  projectedBounds?: Bounds[]
 ): Bounds | null {
   // Join the bounds of layer data
   const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -244,13 +246,25 @@ export function joinLayerBounds(
             modelMatrix: null
           }
         : {viewport, autoOffset: false};
-      const bottomLeftCommon = layer.projectPosition(layerBounds[0], options);
-      const topRightCommon = layer.projectPosition(layerBounds[1], options);
+      // A model matrix can move any corner of the box to an extreme.
+      const transformed = !layer.state.preproject && layer.props.modelMatrix;
+      const tile: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let corner = 0; corner < (transformed ? 8 : 2); corner++) {
+        const position = transformed
+          ? [0, 1, 2].map(axis => layerBounds[(corner >> axis) & 1][axis] ?? 0)
+          : layerBounds[corner];
+        const [x, y] = layer.projectPosition(position, options);
+        tile[0] = Math.min(tile[0], x);
+        tile[1] = Math.min(tile[1], y);
+        tile[2] = Math.max(tile[2], x);
+        tile[3] = Math.max(tile[3], y);
+      }
+      projectedBounds?.push(tile);
 
-      bounds[0] = Math.min(bounds[0], bottomLeftCommon[0]);
-      bounds[1] = Math.min(bounds[1], bottomLeftCommon[1]);
-      bounds[2] = Math.max(bounds[2], topRightCommon[0]);
-      bounds[3] = Math.max(bounds[3], topRightCommon[1]);
+      bounds[0] = Math.min(bounds[0], tile[0]);
+      bounds[1] = Math.min(bounds[1], tile[1]);
+      bounds[2] = Math.max(bounds[2], tile[2]);
+      bounds[3] = Math.max(bounds[3], tile[3]);
     }
   }
 

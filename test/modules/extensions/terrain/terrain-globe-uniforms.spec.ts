@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test} from 'vitest';
-import {GlobeViewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport, project} from '@deck.gl/core';
 import {Buffer, type Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Computation} from '@luma.gl/engine';
@@ -19,7 +19,20 @@ test('terrain height-map bounds stay in absolute Mercator space for globe meter 
   });
   const texture = {} as Texture;
   const bounds: [number, number, number, number] = [250, 350, 252, 353];
+  const terrainBounds: [number, number, number, number] = [240, 340, 260, 360];
   const uniforms = terrainModule.getUniforms({
+    project: {viewport, coordinateSystem: 'meter-offsets', coordinateOrigin: [0, 60, 0]},
+    dummyHeightMap: texture,
+    heightMap: texture,
+    heightMapBounds: bounds,
+    terrainBounds,
+    drawToTerrainHeightMap: false,
+    useTerrainHeightMap: true
+  });
+  expect(uniforms.bounds).toEqual([250, 350, 2, 3]);
+  expect(uniforms.terrainBounds).toEqual([240, 340, 260, 360]);
+
+  const fallbackUniforms = terrainModule.getUniforms({
     project: {viewport, coordinateSystem: 'meter-offsets', coordinateOrigin: [0, 60, 0]},
     dummyHeightMap: texture,
     heightMap: texture,
@@ -27,7 +40,42 @@ test('terrain height-map bounds stay in absolute Mercator space for globe meter 
     drawToTerrainHeightMap: false,
     useTerrainHeightMap: true
   });
-  expect(uniforms.bounds).toEqual([250, 350, 2, 3]);
+  expect(fallbackUniforms.terrainBounds).toEqual([250, 350, 252, 353]);
+});
+
+test('terrainBounds is shifted by commonOrigin on flat viewports', () => {
+  const viewport = new WebMercatorViewport({
+    width: 256,
+    height: 256,
+    longitude: -122.4,
+    latitude: 37.8,
+    zoom: 14
+  });
+  const texture = {} as Texture;
+  const commonOrigin = project.getUniforms({viewport}).commonOrigin;
+  const bounds: [number, number, number, number] = [
+    commonOrigin[0] - 1,
+    commonOrigin[1] - 2,
+    commonOrigin[0] + 1,
+    commonOrigin[1] + 2
+  ];
+  const terrainBounds: [number, number, number, number] = [
+    commonOrigin[0] - 10,
+    commonOrigin[1] - 20,
+    commonOrigin[0] + 10,
+    commonOrigin[1] + 20
+  ];
+  const uniforms = terrainModule.getUniforms({
+    project: {viewport},
+    dummyHeightMap: texture,
+    heightMap: texture,
+    heightMapBounds: bounds,
+    terrainBounds,
+    drawToTerrainHeightMap: false,
+    useTerrainHeightMap: true
+  });
+  expect(uniforms.bounds).toEqual([-1, -2, 2, 4]);
+  expect(uniforms.terrainBounds).toEqual([-10, -20, 10, 20]);
 });
 
 test('terrain globe height scale follows the projected meter-offset anchor', async ({skip}) => {
