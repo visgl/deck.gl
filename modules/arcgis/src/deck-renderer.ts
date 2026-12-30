@@ -123,6 +123,17 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
 
         initialize() {},
 
+        destroy() {
+          // biome-ignore lint/complexity/noThisInStatic: RenderNode destroy is an instance method
+          // eslint-disable-next-line @typescript-eslint/no-this-alias, consistent-this
+          const renderNode: any = this;
+          if (self.renderNode === renderNode) {
+            self.renderNode = null;
+            self.dispose();
+          }
+          RenderNode.prototype?.destroy?.call(renderNode);
+        },
+
         render(inputs: Array<{name: string}>) {
           // biome-ignore lint/complexity/noThisInStatic: RenderNode render is an instance method
           // eslint-disable-next-line @typescript-eslint/no-this-alias, consistent-this
@@ -274,14 +285,16 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
 
     dispose() {
       this.cancelInitialization?.();
+      this.cancelInitialization = null;
       if (this.resources) {
         finalizeResources(this.resources);
         this.resources = null;
       }
       // Remove the node from the view. Otherwise ArcGIS keeps calling its `render()`, which
       // makes a new Deck and new GPU resources on the next frame.
-      this.renderNode?.destroy();
+      const renderNode = this.renderNode;
       this.renderNode = null;
+      renderNode?.destroy();
     }
 
     redraw() {
