@@ -235,13 +235,15 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
         transition: true,
         accessor: 'getColor',
         semanticType: 'color',
-        defaultValue: DEFAULT_COLOR
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'line-instance-data'
       },
       instanceWidths: {
         size: 1,
         transition: true,
         accessor: 'getWidth',
-        defaultValue: 1
+        defaultValue: 1,
+        bufferGroup: 'line-instance-data'
       }
     });
     /* eslint-enable max-len */

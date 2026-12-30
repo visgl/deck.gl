@@ -336,7 +336,8 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       instanceElevations: {
         size: 1,
         transition: true,
-        accessor: 'getElevation'
+        accessor: 'getElevation',
+        bufferGroup: 'column-instance-data'
       },
       instanceFillColors: {
         size: this.props.colorFormat.length,
@@ -344,7 +345,8 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         transition: true,
         accessor: 'getFillColor',
         semanticType: 'color',
-        defaultValue: DEFAULT_COLOR
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'column-instance-data'
       },
       instanceLineColors: {
         size: this.props.colorFormat.length,
@@ -352,12 +354,14 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         transition: true,
         accessor: 'getLineColor',
         semanticType: 'color',
-        defaultValue: DEFAULT_COLOR
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'column-instance-data'
       },
       instanceStrokeWidths: {
         size: 1,
         accessor: 'getLineWidth',
-        transition: true
+        transition: true,
+        bufferGroup: 'column-instance-data'
       }
     });
     /* eslint-enable max-len */

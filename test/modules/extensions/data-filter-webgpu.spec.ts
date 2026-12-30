@@ -6,8 +6,13 @@ import type {ShaderPlugin} from '@luma.gl/shaders';
 import {beforeEach, expect, test, vi} from 'vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
-import {ArcLayer, ScatterplotLayer} from '@deck.gl/layers';
-import {DataFilterExtension, BrushingExtension, ClipExtension} from '@deck.gl/extensions';
+import {ArcLayer, ColumnLayer, LineLayer, ScatterplotLayer, TextLayer} from '@deck.gl/layers';
+import {
+  DataFilterExtension,
+  BrushingExtension,
+  ClipExtension,
+  CollisionFilterExtension
+} from '@deck.gl/extensions';
 import {luma, Texture, Buffer} from '@luma.gl/core';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
@@ -269,6 +274,95 @@ test.each([
     }
   }
 );
+
+/** Rows for the vertex buffer tests. Only the middle row passes both filters. */
+const FILTERED_ROWS = [
+  {y: -30, red: 255, value: 0.5, category: 'drop'},
+  {y: 0, red: 200, value: 0.5, category: 'keep'},
+  {y: 30, red: 255, value: 2, category: 'keep'}
+];
+
+/** Range, category and brushing filters, which add three vertex buffers. */
+const threeFilterProps = {
+  data: FILTERED_ROWS,
+  getFilterValue: (object: any) => object.value,
+  getFilterCategory: (object: any) => object.category,
+  filterRange: [0, 1] as [number, number],
+  filterCategories: ['keep'],
+  brushingEnabled: false
+};
+
+/** The same filters with a collision filter, which adds a fourth vertex buffer. */
+const fourFilterProps = {...threeFilterProps, collisionEnabled: false, getCollisionPriority: 1};
+
+test.each([
+  {
+    name: 'ColumnLayer with three filters',
+    createLayer: () =>
+      new ColumnLayer({
+        ...threeFilterProps,
+        id: 'column-filters',
+        extensions: [new DataFilterExtension({categorySize: 1}), new BrushingExtension()],
+        getPosition: (object: any) => [0, object.y],
+        getFillColor: (object: any) => [object.red, 0, 0],
+        radius: 10,
+        extruded: false
+      })
+  },
+  {
+    name: 'LineLayer with four filters',
+    createLayer: () =>
+      new LineLayer({
+        ...fourFilterProps,
+        id: 'line-filters',
+        extensions: [
+          new DataFilterExtension({categorySize: 1}),
+          new BrushingExtension(),
+          new CollisionFilterExtension()
+        ],
+        getSourcePosition: (object: any) => [-40, object.y],
+        getTargetPosition: (object: any) => [40, object.y],
+        getColor: (object: any) => [object.red, 0, 0],
+        getWidth: 10
+      })
+  },
+  {
+    name: 'TextLayer background with four filters',
+    createLayer: () =>
+      new TextLayer({
+        ...fourFilterProps,
+        id: 'text-filters',
+        extensions: [
+          new DataFilterExtension({categorySize: 1}),
+          new BrushingExtension(),
+          new CollisionFilterExtension()
+        ],
+        getPosition: (object: any) => [0, object.y],
+        getText: () => '-',
+        getSize: 12,
+        getColor: [0, 0, 0, 0],
+        background: true,
+        backgroundPadding: [10, 0],
+        getBackgroundColor: (object: any) => [object.red, 0, 0]
+      })
+  }
+])('DataFilterExtension#WebGPU fits $name in 8 vertex buffers', async ({createLayer}) => {
+  const fixture = await createFixture();
+  try {
+    const red = await fixture.render(createLayer());
+    const models = fixture.deck['layerManager']!.getLayers().flatMap(layer => layer.getModels());
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) {
+      // The number that every WebGPU device supports. The pipeline also counts geometry buffers.
+      expect(model.pipeline.props.bufferLayout!.length, model.id).toBeLessThanOrEqual(8);
+    }
+    expect(red(64, 34)).toBe(0);
+    expect(red(64, 64)).toBe(200);
+    expect(red(64, 94)).toBe(0);
+  } finally {
+    await fixture.finalize();
+  }
+});
 
 test('DataFilterExtension#WebGPU composes with a custom layer shader plugin', async () => {
   /** Halves the red channel to make the custom hook observable. */
