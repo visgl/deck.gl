@@ -63,6 +63,8 @@ scenarios on the integrations whose canvas Deck owns.
 | fractional zoom with pitch and bearing | maps | #10173 |
 | CSS zoom on an ancestor | all | #10703 #10909 |
 
+The ArcGIS check runs `@deck.gl/arcgis`'s draw code on a canvas that is sized like the ArcGIS one, with `width: 100%; height: 100%`. It removes the renderer, resizes the container and checks that the canvas follows it (#11970). The suite does not load ArcGIS itself.
+
 **Checks** after every scenario (`checkFixture`). No scenario asks Deck to redraw, so a frame
 that is stale after a change fails.
 
