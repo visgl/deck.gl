@@ -1018,3 +1018,69 @@ for (const backend of ['webgl', 'webgpu']) {
     });
   });
 }
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`Scatterplot keeps unchanged SQL column buffers when another changes on ${backend}`, async ({
+    skip
+  }) => {
+    const testDevice = backend === 'webgl' ? device : await getWebGPUTestDevice();
+    if (!testDevice) {
+      skip();
+      return;
+    }
+    class SQLScatterplotLayer extends ScatterplotLayer {
+      static layerName = 'SQLScatterplotLayer';
+      initializeState() {
+        this.context.sqlParser = sqlParser;
+        super.initializeState();
+      }
+    }
+    const data = new Table({
+      x: vectorFromArray([1, 2], new Float32()),
+      y: vectorFromArray([3, 4], new Float32()),
+      size: vectorFromArray([4, 9], new Float32())
+    });
+    /** Reads the prepared column buffers and the uploaded radii. */
+    const readColumns = async (layer: ScatterplotLayer) => {
+      const {columns} = (layer.state.columns as any).prepared;
+      const bytes = await columns.instanceRadius.data[0].buffer.readAsync();
+      return {
+        position: columns.instancePositions.data[0].buffer,
+        color: columns.instanceFillColors.data[0].buffer,
+        radii: Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 2))
+      };
+    };
+    let first: Awaited<ReturnType<typeof readColumns>> | undefined;
+    let second: typeof first;
+    await testLayerAsync({
+      Layer: SQLScatterplotLayer,
+      device: testDevice,
+      draw: false,
+      testCases: [
+        {
+          title: 'Upload every SQL column',
+          props: {
+            data,
+            getPosition: {sql: 'FLOAT64x2(x, y)'},
+            getRadius: {sql: 'size * 1'},
+            getFillColor: {sql: "SCALE_COLOR(x, DOMAIN(x), PALETTE('#000000', '#ffffff'))"}
+          },
+          onAfterUpdate: async ({layer}) => {
+            if (layer.isLoaded) first = await readColumns(layer);
+          }
+        },
+        {
+          title: 'Change only the radius',
+          updateProps: {getRadius: {sql: 'size * 2'}},
+          onAfterUpdate: async ({layer}) => {
+            if (layer.isLoaded) second = await readColumns(layer);
+          }
+        }
+      ]
+    });
+    expect(first!.radii).toEqual([4, 9]);
+    expect(second!.radii).toEqual([8, 18]);
+    expect(second!.position === first!.position, 'position buffer is kept').toBe(true);
+    expect(second!.color === first!.color, 'color buffer is kept').toBe(true);
+  });
+}

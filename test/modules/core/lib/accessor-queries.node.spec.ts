@@ -480,3 +480,65 @@ test('SQL accessors resolve numeric, cyclic, and threshold scales', () => {
   expect(Array.from(table.getChild('getFillColor')!.get(0))).toEqual([0, 0, 0, 255]);
   expect(Array.from(table.getChild('getFillColor')!.get(2))).toEqual([255, 255, 255, 255]);
 });
+
+/** Two rows whose `x` values start at the given number. */
+function makeRows(start: number): Table {
+  return new Table({
+    x: vectorFromArray([start, start + 1], new Float64()),
+    y: vectorFromArray([3, 4], new Float64())
+  });
+}
+
+test.each([1, 3])('changing one SQL accessor keeps the others over %s batches', batchCount => {
+  const starts = [0, 5, 9].slice(0, batchCount);
+  const source = new Table(starts.flatMap(start => makeRows(start).batches));
+  const expressions = {
+    getPosition: 'FLOAT64x2(x, y)',
+    getRadius: 'x * 2',
+    getFillColor: "SCALE_COLOR(x, DOMAIN(x), PALETTE('#000000', '#ffffff'))"
+  };
+  const first = evaluateAccessorQueries(source, expressions, undefined);
+  const changed = {...expressions, getRadius: 'x * 3'};
+  const previous = {source, expressions, parseExpression: undefined, ...first};
+  const second = evaluateAccessorQueries(source, changed, undefined, previous);
+
+  for (const name of ['getPosition', 'getFillColor']) {
+    second.table.getChild(name)!.data.forEach((chunk, index) => {
+      expect(chunk, name).toBe(first.table.getChild(name)!.data[index]);
+    });
+  }
+  expect(second.scales.getFillColor).toBe(first.scales.getFillColor);
+  // The result is the same as evaluating every column again.
+  const fresh = evaluateAccessorQueries(source, changed, undefined);
+  expect(second.table.toString()).toBe(fresh.table.toString());
+});
+
+test('appended rows reuse unchanged SQL accessors but not data-driven color scales', () => {
+  const source = makeRows(0);
+  const appended = new Table([...source.batches, ...makeRows(9).batches]);
+  const expressions = {
+    getPosition: 'FLOAT64x2(x, y)',
+    getRadius: 'x * 2',
+    getFillColor: "SCALE_COLOR(x, DOMAIN(x), PALETTE('#000000', '#ffffff'))"
+  };
+  const first = evaluateAccessorQueries(source, expressions, undefined);
+  const changed = {...expressions, getRadius: 'x * 3'};
+  const previous = {source, expressions, parseExpression: undefined, ...first};
+  const second = evaluateAccessorQueries(appended, changed, undefined, previous);
+  const fresh = evaluateAccessorQueries(appended, changed, undefined);
+
+  expect(second.table.getChild('getPosition')!.data[0]).toBe(
+    first.table.getChild('getPosition')!.data[0]
+  );
+  expect(second.table.toString()).toBe(fresh.table.toString());
+  expect(second.scales.getFillColor.descriptor.domain).toEqual([0, 10]);
+});
+
+test('a different table never reuses SQL accessor columns', () => {
+  const expressions = {getPosition: 'FLOAT64x2(x, y)', getRadius: 'x * 2'};
+  const source = makeRows(0);
+  const first = evaluateAccessorQueries(source, expressions, undefined);
+  const previous = {source, expressions, parseExpression: undefined, ...first};
+  const second = evaluateAccessorQueries(makeRows(7), expressions, undefined, previous);
+  expect(Array.from(second.table.getChild('getRadius')!)).toEqual([14, 16]);
+});

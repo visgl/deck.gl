@@ -19,7 +19,6 @@ import {parseSQLScaleAST} from '@math.gl/sql/parser';
 import type {ResolvedScale} from '@math.gl/core/color';
 import type {SQLFunctions, SQLParser} from '../types/layer-props';
 import {evaluateColumnExpression} from './column-constructors';
-import {isArrowTableAppend} from './column-query-append';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isArrowTable} from './upstream-math/is-arrow-table';
 import {sqlParser} from './upstream-math/sql-parser';
@@ -41,7 +40,10 @@ const SCALE_FUNCTIONS = new Set([
   'SCALE_QUANTIZE'
 ]);
 
-/** Evaluates row-preserving expressions and returns their resolved scale metadata. */
+/**
+ * Evaluates row-preserving expressions and returns their resolved scale metadata. Columns of
+ * `previous` are kept when their expression and rows are unchanged, so their uploads are too.
+ */
 export function evaluateAccessorQueries(
   source: unknown,
   expressions: Record<string, string>,
@@ -52,6 +54,7 @@ export function evaluateAccessorQueries(
     parseExpression: SQLParser['parseExpression'];
     functions?: SQLFunctions;
     table?: Table;
+    scales?: Readonly<Record<string, ResolvedScale>>;
   },
   functions?: SQLFunctions
 ): {table: Table; scales: Readonly<Record<string, ResolvedScale>>} {
@@ -80,8 +83,26 @@ export function evaluateAccessorQueries(
       !customFunctions.has(expression.callee.name.toUpperCase());
     return {name, expression, isColorScale};
   });
+  const priorSource = unwrapLoaderArrowResult(previous?.source);
+  const priorTable = previous?.table;
+  const priorBatches =
+    priorTable &&
+    isArrowTable(priorSource) &&
+    Array.isArray(priorSource.batches) &&
+    priorTable.batches.length === priorSource.batches.length &&
+    previous.parseExpression === parseExpression &&
+    deepEqual(previous.functions, functions, 1) &&
+    priorSource.batches.every((batch, index) => data.batches[index] === batch)
+      ? priorTable.batches
+      : [];
+  const isSameData = priorBatches.length === data.batches.length;
+  /** Whether a column's prior batches still hold its values. */
+  const canReuse = (name: string) =>
+    priorBatches.length > 0 && previous!.expressions[name] === expressions[name];
+  // Appended rows can move a scale's domain, so only unchanged data keeps a scale's colors.
+  const canReuseScale = (name: string) => isSameData && canReuse(name);
   const scaleExpressions = parsed
-    .filter(({isColorScale}) => isColorScale)
+    .filter(({name, isColorScale}) => isColorScale && !canReuseScale(name))
     .map(({name, expression}) => {
       const {value, scale} = parseSQLScaleAST(expression);
       return [
@@ -135,28 +156,29 @@ export function evaluateAccessorQueries(
   const scales = Object.fromEntries(
     Object.entries(compiled).map(([name, {scale}]) => [name, scale])
   );
-  const priorSource = unwrapLoaderArrowResult(previous?.source);
-  const priorTable = previous?.table;
-  const canAppend =
-    isArrowTable(priorSource) &&
-    Array.isArray(priorSource.batches) &&
-    priorTable &&
-    previous.parseExpression === parseExpression &&
-    deepEqual(previous.functions, functions, 1) &&
-    Object.keys(previous.expressions).length === entries.length &&
-    entries.every(([name, expression]) => previous.expressions[name] === expression) &&
-    isArrowTableAppend(priorSource, data);
+  for (const {name, isColorScale} of parsed) {
+    const scale = isColorScale && canReuseScale(name) ? previous?.scales?.[name] : undefined;
+    if (scale) scales[name] = scale;
+  }
+  /** Whether prior batches hold every requested column. */
+  const isUnchanged =
+    !scaleExpressions.length &&
+    Object.keys(previous?.expressions ?? {}).length === entries.length &&
+    entries.every(([name]) => canReuse(name));
   /** Evaluates one batch and reuses ordinary accessor columns from unchanged input. */
   const evaluateBatch = (input: Table, index: number) => {
-    const previousBatch =
-      canAppend && index < priorSource.batches.length ? priorTable.batches[index] : undefined;
-    if (previousBatch && !scaleExpressions.length)
+    const previousBatch = priorBatches[index];
+    if (previousBatch && isUnchanged) {
       return new Table(priorTable!.schema, [previousBatch]);
+    }
     const columns: Record<string, Vector> = Object.create(null);
     const fields: Field[] = [];
     for (const {name, expression, isColorScale} of parsed) {
-      if (!isColorScale) {
-        const reused = previousBatch?.getChild(name);
+      const reused =
+        previousBatch && (isColorScale ? canReuseScale(name) : canReuse(name))
+          ? previousBatch.getChild(name)
+          : undefined;
+      if (reused || !isColorScale) {
         const result = reused
           ? {
               column: reused,
