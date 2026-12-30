@@ -402,7 +402,8 @@ export function Html<ViewStateT = MapViewState>({
 
   /**
    * Renders the latest children, hidden in an `Activity` while the element is hidden. Before
-   * React 19.2, which has no `Activity`, they stay rendered while it is hidden.
+   * React 19.2, which has no `Activity`, they first render once the element is placed, so a map
+   * inside is created at the element's size. They then stay rendered while it is hidden.
    */
   const renderContent = () => {
     const tree = Activity ? (
@@ -412,7 +413,7 @@ export function Html<ViewStateT = MapViewState>({
     );
     if (mounted.current) {
       mounted.current.update(tree);
-    } else if (contentElement) {
+    } else if (contentElement && (Activity || shown.current)) {
       mounted.current = mountReactContent(contentElement, tree, Bridge, onContentError);
     }
   };
@@ -421,7 +422,7 @@ export function Html<ViewStateT = MapViewState>({
    * Places the element and hides it when it can't be placed. While it is hidden, the children are
    * in a hidden `Activity`: React cleans up their effects and runs them again once they are shown,
    * so content that measures itself never reads the hidden element's empty box. Before React 19.2
-   * it can.
+   * it can when the element is hidden again.
    */
   const place = () => {
     if (!element) {

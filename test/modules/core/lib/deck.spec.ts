@@ -10,7 +10,7 @@ import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
 import {Device, luma} from '@luma.gl/core';
-import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {getWebGPUTestDevice, nullAdapter} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
 
@@ -564,6 +564,32 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
     expect(deck.needsRedraw(), 'resize invalidates redraw').toBeTruthy();
   } finally {
     deck.finalize();
+  }
+});
+
+test('Deck#first frame in a supplied canvas is drawn at the canvas size', async () => {
+  // Without its own CSS size, the canvas is 300x150 until Deck applies `width` and `height`.
+  const container = document.createElement('div');
+  Object.assign(container.style, {position: 'relative', width: '400px', height: '300px'});
+  const canvas = document.createElement('canvas');
+  container.append(canvas);
+  document.body.append(container);
+
+  const frameSizes: [number, number][] = [];
+  const deck = new Deck({
+    canvas,
+    // Does not need a GL context
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    layers: [],
+    onAfterRender: () => frameSizes.push([deck.width, deck.height])
+  });
+
+  try {
+    await vi.waitFor(() => expect(frameSizes.length).toBeGreaterThan(0));
+    expect(frameSizes[0], 'Not drawn at the default 300x150 canvas size').toEqual([400, 300]);
+  } finally {
+    deck.finalize();
+    container.remove();
   }
 });
 

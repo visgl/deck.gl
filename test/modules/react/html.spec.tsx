@@ -215,6 +215,37 @@ test('Html#places by viewId, position and behind', async () => {
   }
 });
 
+test('Html#fills its view from the first frame, also when DeckGL mounts again', async () => {
+  // A map mounted inside takes its size from the element, and may not follow a later change
+  /** The size the element has when its content mounts, once per mount. */
+  const mountSizes: string[] = [];
+  function Content() {
+    const ref = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+      const {width, height} = ref.current!.closest<HTMLElement>('[data-deck-html]')!.style;
+      mountSizes.push(`${width} ${height}`);
+    }, []);
+    return <div ref={ref} />;
+  }
+  function App({show}: {show: boolean}) {
+    return show ? (
+      <DeckGL views={new MapView({id: 'main'})} initialViewState={VIEW_STATE}>
+        <Html behind viewId="main">
+          <Content />
+        </Html>
+      </DeckGL>
+    ) : null;
+  }
+  const app = renderInto(<App show />, 400);
+  await vi.waitUntil(() => mountSizes.length === 1, {timeout: 5000});
+  await act(async () => app.root.render(<App show={false} />));
+  await act(async () => app.root.render(<App show />));
+  await vi.waitUntil(() => mountSizes.length === 2, {timeout: 5000});
+
+  expect(mountSizes).toEqual(['400px 400px', '400px 400px']);
+  await cleanup(app);
+});
+
 test('Html#moves one mounted host across the canvas when behind toggles', async () => {
   function App({behind}: {behind: boolean}) {
     return (

@@ -45,7 +45,9 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'initial mount',
     issues: '#10599 #10624 #10842',
-    async run() {}
+    async run(fixture) {
+      fixture.checkFirstFrame();
+    }
   },
   {
     name: 'container grows to an odd size',
@@ -147,6 +149,7 @@ const SCENARIOS: Scenario[] = [
     async run(fixture) {
       fixture.recreateDeck();
       await fixture.waitForDeck();
+      fixture.checkFirstFrame();
     }
   },
   {
