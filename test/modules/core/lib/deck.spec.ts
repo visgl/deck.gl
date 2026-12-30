@@ -193,6 +193,42 @@ test.for([
   }
 });
 
+test.for([
+  {name: 'transparent by default', createCanvasContext: {}, expectedAlpha: 0},
+  {
+    name: 'opaque when the app asks for it',
+    createCanvasContext: {alphaMode: 'opaque'},
+    expectedAlpha: 255
+  }
+] as const)('Deck#multi-canvas is $name on WebGPU', async (options, context) => {
+  if (!(await getWebGPUTestDevice())) return context.skip();
+  const canvas = document.createElement('canvas');
+  canvas.style.width = '8px';
+  canvas.style.height = '8px';
+  document.body.append(canvas);
+  const page = new OffscreenCanvas(1, 1).getContext('2d')!;
+
+  const deck = new Deck({
+    deviceProps: {type: 'webgpu', createCanvasContext: options.createCanvasContext},
+    _canvases: [canvas],
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0},
+    // A WebGPU canvas can only be read in the task that draws it.
+    onAfterRender: () => {
+      page.clearRect(0, 0, 1, 1);
+      page.drawImage(canvas, 0, 0);
+    }
+  });
+  try {
+    await waitForRender(deck);
+    expect(page.getImageData(0, 0, 1, 1).data[3]).toBe(options.expectedAlpha);
+  } finally {
+    const ownedDevice = deck.device;
+    deck.finalize();
+    ownedDevice?.destroy();
+    canvas.remove();
+  }
+});
+
 const gpuDebugTestCases = [
   {name: 'default', props: {}, expected: false},
   {name: 'enabled', props: {debug: true}, expected: true},
@@ -983,6 +1019,7 @@ webglTest('Deck#multi-canvas recreates device-bound targets', async () => {
     destroy: vi.fn()
   };
   const replacementDevice = {
+    getDefaultCanvasContext: () => createMockCanvasContext(),
     createPresentationContext: vi.fn(() => replacementPresentationContext)
   };
 
