@@ -258,12 +258,19 @@ export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.ma
  * Get the current view state
  * @param map (google.maps.Map) - The parent Map instance
  * @param transformer (google.maps.CoordinateTransformer) - A CoordinateTransformer instance
+ * @param canvas - Google's canvas, when deck.gl draws into it. After a resize, Google can draw a
+ *   frame before it resizes this canvas to the map container.
  */
 export function getViewPropsFromCoordinateTransformer(
   map: google.maps.Map,
-  transformer: google.maps.CoordinateTransformer
+  transformer: google.maps.CoordinateTransformer,
+  canvas?: HTMLCanvasElement
 ) {
-  const {width, height} = getMapSize(map);
+  // A canvas outside the document, or hidden with the map, has no layout size
+  const {width, height} =
+    canvas?.clientWidth && canvas.clientHeight
+      ? {width: canvas.clientWidth, height: canvas.clientHeight}
+      : getMapSize(map);
   const {center, heading: bearing, tilt: pitch, zoom} = transformer.getCameraParams();
 
   // Match Google projection matrix

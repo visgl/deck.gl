@@ -176,6 +176,7 @@ export function createMapLibreDeckInstance(map: MapLibreMap, deck: Deck): Deck {
     },
     renderListener: () => {
       if (deck.isInitialized) {
+        syncMapLibreSize(deck, map);
         syncMapLibreElevation(deck, map);
         afterMapLibreRender(deck, map);
       }
@@ -244,6 +245,7 @@ export function drawMapLibreLayerGroup(
   let {currentViewport} = deck.userData as UserData;
   let clearStack = false;
   if (!currentViewport) {
+    syncMapLibreSize(deck, map);
     currentViewport = getMapLibreViewport(deck, map, renderParameters);
     (deck.userData as UserData).currentViewport = currentViewport;
     clearStack = true;
@@ -347,6 +349,16 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
   }
 
   (deck.userData as UserData).currentViewport = null;
+}
+
+/**
+ * Gives Deck the size the map draws at in this frame. MapLibre sizes its canvas and draws before
+ * Deck's canvas context observes the new size (#11668). Read when drawing, as an app's `resize`
+ * listener can redraw the map before any listener of the overlay runs.
+ */
+function syncMapLibreSize(deck: Deck, map: MapLibreMap): void {
+  const {clientWidth, clientHeight} = map.getCanvas();
+  deck.getCanvasContext()?.setCSSSize(clientWidth, clientHeight);
 }
 
 /**

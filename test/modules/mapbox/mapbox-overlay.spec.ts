@@ -195,6 +195,48 @@ test('MapboxOverlay#overlaid follows a map container shown after it was added', 
       map.fire({type: 'render'});
       expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
     });
+    // The map draws before Deck's canvas is measured. Deck must not draw into the 1x1 drawing
+    // buffer it had while hidden.
+    expect(frameSizes.filter(size => size.join() !== '400,300')).toEqual([]);
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
+test('MapboxOverlay#overlaid takes its size from the map canvas on resize', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  // Mapbox GL JS includes the border in the size of its canvas. The container's client size
+  // leaves it out.
+  Object.assign(mapContainer.style, {
+    boxSizing: 'border-box',
+    border: '12px solid gray',
+    width: '400px',
+    height: '300px'
+  });
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
+  document.body.appendChild(mapContainer);
+
+  const overlay = new MapboxOverlay({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: []
+  });
+  map.addControl(overlay);
+
+  try {
+    await vi.waitFor(() => expect(overlay._deck.isInitialized).toBe(true));
+
+    // What `map.resize()` does: size the canvas, then fire `resize`.
+    mapContainer.style.width = '600px';
+    map.getCanvas().style.width = '600px';
+    map.fire({type: 'resize'});
+
+    expect([overlay._deck.width, overlay._deck.height]).toEqual([600, 300]);
   } finally {
     overlay.onRemove();
     mapContainer.remove();
