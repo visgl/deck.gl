@@ -100,3 +100,13 @@ layer.deck.set({
   // ...
 });
 ```
+
+## Methods
+
+#### `dispose()`
+
+Removes the renderer from its `SceneView` and frees its deck.gl resources. Call it when the app no longer needs the renderer.
+
+```
+renderer.dispose();
+```
