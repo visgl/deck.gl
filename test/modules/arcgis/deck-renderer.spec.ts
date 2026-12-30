@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import createDeckRenderer from '@deck.gl/arcgis/deck-renderer';
 
 /** Stands in for the ArcGIS `RenderNode`, whose constructor resets its fields before it applies its props. */
@@ -55,5 +55,34 @@ test('DeckRenderer.dispose removes its render node from the view', () => {
   renderer.dispose();
 
   expect(renderNode.destroyCount).toBe(1);
+  expect(renderer.renderNode).toBeNull();
+});
+
+test('RenderNode.destroy disposes DeckRenderer resources when ArcGIS destroys the view', () => {
+  const DeckRenderer = createDeckRenderer(DeckPropsStub, RenderNodeStub);
+  const renderer = new DeckRenderer({} as any, {});
+  const renderNode = renderer.renderNode;
+  const cancelInitialization = vi.fn();
+  const finalizeDeck = vi.fn();
+  const destroyResource = vi.fn();
+
+  renderer.cancelInitialization = cancelInitialization;
+  renderer.resources = {
+    deck: {finalize: finalizeDeck} as any,
+    texture: {destroy: destroyResource} as any,
+    model: {destroy: destroyResource} as any,
+    fbo: {destroy: destroyResource} as any,
+    canvas: null
+  };
+
+  renderNode.destroy();
+  // Calling dispose() afterward is a safe no-op.
+  renderer.dispose();
+
+  expect(cancelInitialization).toHaveBeenCalledTimes(1);
+  expect(finalizeDeck).toHaveBeenCalledTimes(1);
+  expect(destroyResource).toHaveBeenCalledTimes(3);
+  expect(renderNode.destroyCount).toBe(1);
+  expect(renderer.resources).toBeNull();
   expect(renderer.renderNode).toBeNull();
 });
