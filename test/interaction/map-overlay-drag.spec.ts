@@ -3,8 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 import {device} from '@deck.gl/test-utils/vitest';
+import type {MapMouseEvent, MapTouchEvent} from 'maplibre-gl-v6-22';
 import {expect, onTestFinished, test, vi} from 'vitest';
-import {userEvent} from 'vitest/browser';
+import {cdp, userEvent} from 'vitest/browser';
 import {Fixture, type Integration, settle} from '../modules/canvas-sizing/harness';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import 'maplibre-gl-v6-22/dist/maplibre-gl.css';
@@ -48,10 +49,45 @@ async function createOverlay(integration: Integration) {
     expect(fixture.errors).toEqual([]);
   }
 
+  /** Chromium sends both the map's touch events and Deck's pointer events. */
+  async function touchDrag(y = center.y, pinch = false): Promise<void> {
+    // The DevTools protocol needs coordinates in the outer frame.
+    const frame = window.frameElement!.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    const scale = frame.width / window.innerWidth;
+    /** Offset the contact horizontally from the map center. */
+    const point = (dx: number) => ({
+      x: frame.left + (bounds.left + center.x + dx) * scale,
+      y: frame.top + (bounds.top + y) * scale
+    });
+    const session = cdp();
+    await session.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [point(0)]});
+    try {
+      if (pinch) {
+        // The midpoint of the two contacts still picks the six-pixel marker.
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [point(0), point(8)]
+        });
+      }
+      for (const dx of [15, 30, 45, 60]) {
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: pinch ? [point(-dx), point(8 + dx)] : [point(dx)]
+        });
+      }
+    } finally {
+      await session.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    }
+    await settle(2);
+    expect(fixture.errors).toEqual([]);
+  }
+
   return {
     map,
     overlay,
     drag,
+    touchDrag,
     marker: fixture.markers[0],
     layer: {onDragStart, onDrag, onDragEnd},
     onDeckDragStart,
@@ -97,23 +133,44 @@ for (const provider of ['mapbox', 'maplibre'] as const) {
     );
   }
 
-  webglTest(`${provider} interleaved can prevent panning only on a picked marker`, async () => {
-    const {map, overlay, drag, layer} = await createOverlay(`${provider}-interleaved`);
-    map.on('mousedown', event => {
-      const {x, y} = event.point;
-      if (overlay.pickObject({x, y, layerIds: ['markers']})) {
-        event.preventDefault();
+  webglTest.each(['mouse', 'touch', 'pinch'])(
+    `${provider} interleaved marker example with %s`,
+    async input => {
+      const {map, overlay, drag, touchDrag, layer} = await createOverlay(`${provider}-interleaved`);
+      /** Use the same press check as the interactivity guide. */
+      function preventMarkerPan(event: MapMouseEvent | MapTouchEvent) {
+        if (event.type === 'touchstart') {
+          if (event.points.length !== 1) return;
+        } else if (event.type === 'mousedown') {
+          const {button, ctrlKey, shiftKey} = event.originalEvent;
+          if (button !== 0 || ctrlKey || shiftKey) return;
+        }
+
+        const {x, y} = event.point;
+        if (overlay.pickObject({x, y, layerIds: ['markers']})) {
+          event.preventDefault();
+        }
       }
-    });
+      map.on('mousedown', preventMarkerPan);
+      map.on('touchstart', preventMarkerPan);
 
-    const start = map.getCenter().lng;
-    await drag();
-    expect(layer.onDrag).toHaveBeenCalled();
-    expect(map.getCenter().lng).toBeCloseTo(start, 6);
+      if (input === 'pinch') {
+        const zoom = map.getZoom();
+        await touchDrag(undefined, true);
+        expect(map.getZoom()).toBeGreaterThan(zoom);
+        return;
+      }
 
-    layer.onDrag.mockClear();
-    await drag(map.getCanvas().clientHeight / 4);
-    expect(layer.onDrag).not.toHaveBeenCalled();
-    expect(map.getCenter().lng).toBeLessThan(start);
-  });
+      const move = input === 'touch' ? touchDrag : drag;
+      const start = map.getCenter().lng;
+      await move();
+      expect(layer.onDrag).toHaveBeenCalled();
+      expect(map.getCenter().lng).toBeCloseTo(start, 6);
+
+      layer.onDrag.mockClear();
+      await move(map.getCanvas().clientHeight / 4);
+      expect(layer.onDrag).not.toHaveBeenCalled();
+      expect(map.getCenter().lng).toBeLessThan(start);
+    }
+  );
 }

@@ -600,12 +600,16 @@ With [MapboxOverlay](../api-reference/mapbox/overview.md) or [MapLibreOverlay](.
 * In overlaid mode, `onDragStart`, `onDrag` and `onDragEnd` follow the map's drag events. Disabling `dragPan` also stops these mouse drag callbacks.
 * In interleaved mode, the layer receives mouse drags even with `dragPan` disabled.
 
-To keep the map still while dragging a marker in interleaved mode, call `preventDefault()` on the map's `mousedown` event. This example checks for a hit on a pickable layer with `id: 'markers'` so a drag on empty space still pans the map.
+In interleaved mode, call `preventDefault()` on the map's `mousedown` or `touchstart` event to keep the map still while dragging a marker. This example checks for a hit on a pickable layer with `id: 'markers'`. You can still pan on empty space and pinch to zoom.
 
 ```js
-function onMouseDown(event) {
-  const {button, ctrlKey, shiftKey} = event.originalEvent;
-  if (button !== 0 || ctrlKey || shiftKey) return;
+function preventMarkerPan(event) {
+  if (event.type === 'touchstart') {
+    if (event.points.length !== 1) return;
+  } else {
+    const {button, ctrlKey, shiftKey} = event.originalEvent;
+    if (button !== 0 || ctrlKey || shiftKey) return;
+  }
 
   const {x, y} = event.point;
   if (overlay.pickObject({x, y, layerIds: ['markers']})) {
@@ -613,10 +617,11 @@ function onMouseDown(event) {
   }
 }
 
-map.on('mousedown', onMouseDown);
+map.on('mousedown', preventMarkerPan);
+map.on('touchstart', preventMarkerPan);
 ```
 
-Register the listener after adding the overlay. Call `map.off('mousedown', onMouseDown)` before removing it.
+Register both listeners after adding the overlay. Before removing it, call `map.off('mousedown', preventMarkerPan)` and `map.off('touchstart', preventMarkerPan)`.
 
 
 ### The PickingInfo Object
