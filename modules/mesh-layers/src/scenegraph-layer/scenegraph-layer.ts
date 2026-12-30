@@ -429,12 +429,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
         this._applyAnimationsProp(animator, props._animations);
 
-        const models: Model[] = [];
-        scenegraph.traverse(node => {
-          if (node instanceof ModelNode) {
-            models.push(node.model);
-          }
-        });
+        const models = collectModels(scenegraph);
 
         this.setState({
           scenegraph,
@@ -616,4 +611,25 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       this.props.onFirstDraw?.();
     }
   }
+}
+
+/**
+ * Lists every model in the tree, including nodes whose `display` is false.
+ * `GroupNode.traverse` skips hidden nodes, but a hidden node can be shown later and
+ * its model still needs the layer's shader module props.
+ */
+function collectModels(root: GroupNode): Model[] {
+  const models: Model[] = [];
+  const pending: ScenegraphNode[] = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (node instanceof ModelNode) {
+      models.push(node.model);
+    } else if (node instanceof GroupNode) {
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        pending.push(node.children[i]);
+      }
+    }
+  }
+  return models;
 }
