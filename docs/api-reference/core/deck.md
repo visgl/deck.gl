@@ -642,6 +642,40 @@ Receives arguments:
 
 - `metrics` - an object with fields specified [here](#metrics).
 
+#### `_onFrameTimings` (Function) {#_onframetimings}
+
+* Default: `null`
+
+(Experimental) Called with the CPU and GPU time of each draw operation. Use it to find out how much a frame costs to render, for example to reduce the number of layers on slow devices.
+
+A standalone `Deck` normally draws once per frame. `MapboxOverlay` in interleaved mode may draw several groups of layers per frame, and reports each group separately.
+
+Receives arguments:
+
+- `timings` (object)
+  + `cpuTime` (number) - CPU time in milliseconds spent drawing layers and effects. Layer updates, picking and widgets are excluded.
+  + `gpuTime` (number, optional) - GPU time in milliseconds spent drawing layers. This is the sum over all views. Effects are excluded.
+
+On WebGPU, request the `'timestamp-query'` feature to measure GPU time:
+
+```ts
+new Deck({
+  deviceProps: {optionalFeatures: ['timestamp-query']},
+  _onFrameTimings: ({cpuTime, gpuTime}) => console.log(cpuTime, gpuTime)
+});
+```
+
+`gpuTime` is omitted when:
+
+- the device does not support `'timestamp-query'`
+- another profiler is attached to the device's command encoder, such as a luma.gl `AnimationLoop` with `profileGPU: true`
+- the draw uses more than 32 render passes. Each view uses at least one.
+- the measurement failed, or too many earlier measurements are still pending
+
+Samples with GPU time arrive a few frames after the draw, and may arrive out of order. Samples without a GPU measurement arrive at the end of the draw, after `onAfterRender`. Samples that are still pending when the `Deck` is finalized are dropped.
+
+Measuring GPU time adds a small amount of GPU work to each draw.
+
 
 ## Methods
 
@@ -943,13 +977,7 @@ A map of various performance statistics for the last 60 frames of rendering. Met
 - `renderbufferMemory` - total GPU memory allocated for renderbuffers
 - `gpuMemory` - total allocated GPU memory
 
-Note that `gpuTime` and `gpuTimePerFrame` metrics are disabled by default for performance reasons. To enable the readings, set `deviceProps.debugGPUTime: true` in Deck's constructor:
-
-```ts
-new Deck({
-  deviceProps: {debugGPUTime: true}
-})
-```
+`gpuTime` and `gpuTimePerFrame` are measured when [`_onMetrics`](#_onmetrics) or [`_onFrameTimings`](#_onframetimings) is set, for draws to the screen. They are `0` when GPU time is not available, for the reasons listed under [`_onFrameTimings`](#_onframetimings). `gpuTimePerFrame` is the average over the draws that were measured.
 
 ## Source
 

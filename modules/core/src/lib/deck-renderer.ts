@@ -6,6 +6,7 @@ import type {CanvasContext, Device, PresentationContext} from '@luma.gl/core';
 import {Framebuffer} from '@luma.gl/core';
 import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
+import type {RenderPassTimestamps} from './frame-timer';
 import PickLayersPass from '../passes/pick-layers-pass';
 import type {RenderStats} from '../passes/layers-pass';
 import type {Stats} from 'probe.gl/stats';
@@ -18,6 +19,36 @@ import type {LayersPassRenderOptions, FilterContext} from '../passes/layers-pass
 const TRACE_RENDER_LAYERS = 'deckRenderer.renderLayers';
 
 type LayerFilter = ((context: FilterContext) => boolean) | null;
+
+/** Options of `DeckRenderer.renderLayers` */
+export type RenderLayersOptions = {
+  /** Name of the pass, e.g. `'screen'` */
+  pass: string;
+  /** Layers to draw */
+  layers: Layer[];
+  /** Viewports to draw the layers in */
+  viewports: Viewport[];
+  /** Views of the viewports, by id */
+  views: {[viewId: string]: View};
+  /** Called before each viewport is drawn */
+  onViewportActive: (viewport: Viewport) => void;
+  /** Reports screen-layer eligibility to the caller. */
+  onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
+  /** Effects to apply before and after the layers pass */
+  effects: Effect[];
+  /** Framebuffer to draw into. Defaults to the canvas context's current framebuffer. */
+  framebuffer?: Framebuffer | null;
+  /** Canvas context to draw into. Defaults to the device's canvas context. */
+  canvasContext?: CanvasContext | PresentationContext;
+  /** Overrides the renderer's layer filter */
+  layerFilter?: LayerFilter;
+  /** Whether to restart layer indices, which offset depth, before this draw */
+  clearStack?: boolean;
+  /** Whether to clear the framebuffer before drawing */
+  clearCanvas?: boolean;
+  /** Called once per layers render pass to get the timestamps that pass should write */
+  getRenderPassTimestamps?: (() => RenderPassTimestamps | null) | null;
+};
 
 export default class DeckRenderer {
   device: Device;
@@ -69,21 +100,7 @@ export default class DeckRenderer {
     }
   }
 
-  renderLayers(opts: {
-    pass: string;
-    layers: Layer[];
-    viewports: Viewport[];
-    views: {[viewId: string]: View};
-    onViewportActive: (viewport: Viewport) => void;
-    /** Reports screen-layer eligibility to the caller. */
-    onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
-    effects: Effect[];
-    framebuffer?: Framebuffer | null;
-    canvasContext?: CanvasContext | PresentationContext;
-    layerFilter?: LayerFilter;
-    clearStack?: boolean;
-    clearCanvas?: boolean;
-  }) {
+  renderLayers(opts: RenderLayersOptions) {
     const canvasContext = opts.canvasContext ?? this.device.canvasContext;
     const framebuffer = opts.framebuffer ?? canvasContext?.getCurrentFramebuffer();
     if (!framebuffer) {
@@ -91,11 +108,13 @@ export default class DeckRenderer {
     }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
+    // Only the layers pass is timed, not effect passes, which also receive `renderOpts`
+    const {getRenderPassTimestamps, ...otherOpts} = opts;
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
       normalizedColors: this.normalizedColors,
-      ...opts,
+      ...otherOpts,
       framebuffer
     };
 
@@ -118,7 +137,11 @@ export default class DeckRenderer {
       renderOpts.clearColor = [0, 0, 0, 0];
       renderOpts.clearCanvas = true;
     }
-    const renderResult = layerPass.render({...renderOpts, framebuffer: outputBuffer});
+    const renderResult = layerPass.render({
+      ...renderOpts,
+      framebuffer: outputBuffer,
+      getRenderPassTimestamps
+    });
     const renderStats = 'stats' in renderResult ? renderResult.stats : renderResult;
 
     if (renderOpts.effects) {

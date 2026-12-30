@@ -2,6 +2,13 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+Release date: TBD
+
+- [`Deck`](./api-reference/core/deck.md#_onframetimings) has an experimental `_onFrameTimings` prop that reports the CPU and GPU time of each draw.
+- `Deck` [metrics](./api-reference/core/deck.md#metrics) measure `gpuTime` and `gpuTimePerFrame` on devices with the `'timestamp-query'` feature.
+
 ## deck.gl v10
 
 Release date: December 2026
