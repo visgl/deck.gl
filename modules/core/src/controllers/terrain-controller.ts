@@ -5,7 +5,6 @@
 import MapController from './map-controller';
 import {MapState, MapStateProps} from './map-controller';
 import type {ControllerProps, InteractionState} from './controller';
-import {deepEqual} from '../utils/deep-equal';
 
 /**
  * Controller that extends MapController with terrain-aware behavior.
@@ -95,9 +94,7 @@ export default class TerrainController extends MapController {
       } finally {
         this._pickPending = false;
       }
-      // The camera may have moved or the controller may have been removed during readback.
-      // Compare through both corners of maxBounds, even when the app recreates the arrays.
-      if (this._pickFrameId === null || !deepEqual(this.props, props, 3) || this.isDragging()) {
+      if (this._pickFrameId === null || this.isDragging()) {
         return;
       }
     } else {
@@ -111,7 +108,8 @@ export default class TerrainController extends MapController {
       return;
     }
     this._terrainAltitude = altitude;
-    const state = {makeViewport: this.makeViewport, ...props, ...this.state};
+    // The camera can keep moving while the pick is pending. Rebase the current view.
+    const state = {makeViewport: this.makeViewport, ...this.props, ...this.state};
     const rebaseProps = this._rebaseViewport(altitude, new this.ControllerState(state as any));
     if (rebaseProps) {
       // Keep internal state consistent with the rebased view after a React round-trip.

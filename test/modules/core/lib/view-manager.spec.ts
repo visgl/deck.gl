@@ -254,7 +254,7 @@ test.each([100, 150])(
   }
 );
 
-test.each(['move', 'drag', 'replace', 'finalize', 'equal bounds'])(
+test.each(['move', 'drag', 'replace', 'finalize', 'equal bounds', 'invalid altitude'])(
   'TerrainController#handles a pending center pick after %s',
   async change => {
     vi.useFakeTimers({toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
@@ -292,21 +292,37 @@ test.each(['move', 'drag', 'replace', 'finalize', 'equal bounds'])(
       vi.advanceTimersByTime(600);
       expect(pickPositionAsync).toHaveBeenCalledExactlyOnceWith(110, 150, 'map');
       if (change === 'move') {
-        viewManager.setProps({viewState: {...viewState, zoom: 16}});
+        for (const frame of [1, 2]) {
+          vi.advanceTimersToNextFrame();
+          viewManager.setProps({
+            viewState: {...viewState, zoom: 15 + frame / 2, bearing: 15 * frame}
+          });
+        }
       } else if (change === 'drag') {
         vi.spyOn(viewManager.controllers.map!, 'isDragging').mockReturnValue(true);
       } else if (change === 'replace') {
         viewManager.setProps({views: [new MapView({id: 'map', controller: true})]});
       } else if (change === 'equal bounds') {
         viewManager.setProps({views: [makeView()]});
-      } else {
+      } else if (change === 'finalize') {
         viewManager.finalize();
       }
+      const before = viewManager.getViewport('map');
       onViewStateChange.mockClear();
-      resolvePick({coordinate: [-122, 38, 100]});
+      resolvePick({coordinate: [-122, 38, change === 'invalid altitude' ? NaN : 100]});
       await pending;
-      if (change === 'equal bounds') {
-        expect(onViewStateChange.mock.calls[0]?.[0].viewState.position).toEqual([0, 0, 100]);
+      if (change === 'move' || change === 'equal bounds') {
+        expect(onViewStateChange).toHaveBeenCalledTimes(1);
+        const next = onViewStateChange.mock.calls[0][0].viewState;
+        expect(next.position).toEqual([0, 0, 100]);
+        expect(next.bearing).toBe(change === 'move' ? 30 : 0);
+        viewManager.setProps({viewState: next});
+        const after = viewManager.getViewport('map')!;
+        const driftMeters = after.cameraPosition.map(
+          (value, axis) =>
+            (value - before!.cameraPosition[axis]) * after.distanceScales.metersPerUnit[axis]
+        );
+        expect(Math.hypot(...driftMeters)).toBeLessThan(0.01);
       } else {
         expect(onViewStateChange).not.toHaveBeenCalled();
       }
