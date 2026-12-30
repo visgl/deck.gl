@@ -8,6 +8,8 @@
 import {device} from '@deck.gl/test-utils/vitest';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 
+import {finalizeResources, initializeResources, render} from '@deck.gl/arcgis/commons';
+
 import {
   checkFixture,
   Fixture,
@@ -269,4 +271,36 @@ webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
       }
     }
   }
+});
+
+/** The camera that the ArcGIS check draws with, on top of the container's size. */
+const ARCGIS_CAMERA = {longitude: -122.4, latitude: 37.78, zoom: 12, pitch: 30, bearing: 0};
+
+webglDescribe(`ArcGIS canvas sizing at dpr ${DPR}`, () => {
+  // `DeckRenderer` and `DeckLayer` draw into the ArcGIS canvas, which ArcGIS sizes to its container
+  // with `width: 100%; height: 100%`. The Deck writes its pixel size into that style while it draws.
+  test('canvas follows its container after the renderer is removed (#11970)', async () => {
+    const container = document.createElement('div');
+    container.style.width = '300px';
+    container.style.height = '200px';
+    const canvas = document.createElement('canvas');
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    container.appendChild(canvas);
+    document.body.appendChild(container);
+    try {
+      const gl = canvas.getContext('webgl2')!;
+      const resources = await initializeResources.call({redraw: () => {}}, gl);
+      render(resources, {width: 300, height: 200, ...ARCGIS_CAMERA});
+      finalizeResources(resources);
+
+      container.style.width = '451px';
+      container.style.height = '333px';
+      await settle();
+
+      expect([canvas.clientWidth, canvas.clientHeight]).toEqual([451, 333]);
+    } finally {
+      container.remove();
+    }
+  });
 });
