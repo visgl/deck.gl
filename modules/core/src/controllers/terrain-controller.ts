@@ -86,11 +86,11 @@ export default class TerrainController extends MapController {
     const x = props.x + props.width / 2;
     const y = props.y + props.height / 2;
     const pending = this.pickPositionAsync?.(x, y);
-    let altitude: number | undefined;
+    let coordinate: number[] | null | undefined;
     if (pending) {
       this._pickPending = true;
       try {
-        altitude = (await pending)?.coordinate?.[2];
+        coordinate = (await pending)?.coordinate;
       } finally {
         this._pickPending = false;
       }
@@ -98,11 +98,27 @@ export default class TerrainController extends MapController {
         return;
       }
     } else {
-      altitude = this.pickPosition?.(x, y)?.coordinate?.[2];
+      coordinate = this.pickPosition?.(x, y)?.coordinate;
     }
-    if (altitude === undefined || !Number.isFinite(altitude)) {
+    if (!coordinate || !Number.isFinite(coordinate[2])) {
       return;
     }
+    // The first sample emits a view state change, which would interrupt an active transition.
+    if (this._terrainAltitude === undefined && this.transitionManager.getViewportInTransition()) {
+      return;
+    }
+    // Off-center zoom shifts the target. Keep the sample only while it is still in view.
+    if (props !== this.props) {
+      const viewport = this.makeViewport(this.props);
+      const [px, py, depth] = viewport.project(coordinate);
+      if (
+        Math.abs(depth) > 1 ||
+        !viewport.containsPixel({x: px + viewport.x, y: py + viewport.y})
+      ) {
+        return;
+      }
+    }
+    const altitude = coordinate[2];
     this._terrainAltitudeTarget = altitude;
     if (this._terrainAltitude !== undefined) {
       return;
