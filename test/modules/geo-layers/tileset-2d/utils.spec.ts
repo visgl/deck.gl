@@ -411,6 +411,7 @@ test('getTileIndices#GlobeView selects the tiles on screen', () => {
     const viewport = new GlobeView().makeViewport({width: 512, height: 512, viewState})!;
     const selectedIds = getTileIds(getTileIndices({viewport, zRange: null}));
     const missingIds = new Set<string>();
+    let checkedPixels = 0;
     for (let x = 8; x < 512; x += 16) {
       for (let y = 8; y < 512; y += 16) {
         const [lng, lat] = viewport.unproject([x, y]);
@@ -426,9 +427,11 @@ test('getTileIndices#GlobeView selects the tiles on screen', () => {
           if (!ids.some(id => selectedIds.includes(id))) {
             missingIds.add(ids[Math.round(zoom)]);
           }
+          checkedPixels++;
         }
       }
     }
+    expect(checkedPixels, JSON.stringify(viewState)).toBeGreaterThan(50);
     expect([...missingIds], JSON.stringify(viewState)).toEqual([]);
   }
 });
