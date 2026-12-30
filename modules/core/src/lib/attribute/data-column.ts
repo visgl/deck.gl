@@ -215,8 +215,15 @@ export default class DataColumn<Options, State> {
     this.state.numInstances = n;
   }
 
-  /** @internal Whether this column's GPU buffer contains interleaved high and low components. */
+  /**
+   * @internal Whether this column's GPU buffer contains interleaved high and low components.
+   * An external buffer supplies high parts only. A Float64Array `value` next to it declares
+   * interleaved rows; GPU transitions use this to describe their output.
+   */
   get isDoublePrecisionBuffer(): boolean {
+    if (this.state.externalBuffer) {
+      return this.doublePrecision && this.value instanceof Float64Array;
+    }
     return this._shouldSplitDoublePrecisionValue(this.value);
   }
 
@@ -377,7 +384,9 @@ export default class DataColumn<Options, State> {
           buffer?: Buffer;
           /** Set to `true` if supplying float values to a unorm attribute */
           normalized?: boolean;
-        } & Partial<BufferAccessor>)
+          /** `float64` requires a `Float64Array` value, which this column splits */
+          type?: LogicalDataType;
+        } & Omit<BufferAccessor, 'type'>)
   ): boolean {
     const {state} = this;
 
@@ -390,8 +399,17 @@ export default class DataColumn<Options, State> {
       opts = {value: data};
     } else if (data instanceof Buffer) {
       opts = {buffer: data};
+    } else if (data.type === 'float64') {
+      if (!this.doublePrecision || data.buffer || !(data.value instanceof Float64Array)) {
+        throw new Error(
+          `Attribute ${this.id}: type float64 requires a Float64Array value and a double-precision attribute. External buffers supply float32 values.`
+        );
+      }
+      // The value is split into float32 high and low parts below
+      const {type, ...float64Options} = data;
+      opts = float64Options;
     } else {
-      opts = data;
+      opts = data as typeof opts;
     }
 
     const accessor: DataColumnSettings<Options> = {...this.settings, ...opts};

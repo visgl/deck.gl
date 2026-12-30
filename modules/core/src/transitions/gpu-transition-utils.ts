@@ -11,11 +11,11 @@ import Attribute from '../lib/attribute/attribute';
 export function cloneAttribute(attribute: Attribute): Attribute {
   // `attribute.settings` is the original options passed when constructing the attribute.
   // This ensures that we set the proper `doublePrecision` flag and shader attributes.
-  const {device, settings, value} = attribute;
+  const {device, settings} = attribute;
   const newAttribute = new Attribute(device, settings);
   // Placeholder value - necessary for generating the correct buffer layout
   newAttribute.setData({
-    value: value instanceof Float64Array ? new Float64Array(0) : new Float32Array(0),
+    value: attribute.isDoublePrecisionBuffer ? new Float64Array(0) : new Float32Array(0),
     normalized: settings.normalized
   });
   return newAttribute;

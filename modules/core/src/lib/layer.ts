@@ -61,6 +61,7 @@ import type {LayerContext} from './layer-manager';
 import type {AttributeOptions, BinaryAttribute} from './attribute/attribute';
 import type {RenderPass, RenderPassParameters, RenderPipelineParameters} from '@luma.gl/core';
 import type {PickingProps} from '../shaderlib/picking/picking';
+import {GPUConstant} from '@luma.gl/graph/api';
 
 /** Trace event for layer change flag updates. */
 const TRACE_CHANGE_FLAG = 'layer.changeFlag';
@@ -86,6 +87,9 @@ function getDefaultPolygonOffset({layerIndex}: {layerIndex: number}): [number, n
 
 /** Shared immutable default for layers without supplied data. */
 const EMPTY_ARRAY = Object.freeze([]);
+
+/** WebGPU models that bind the zero low parts of external float64 buffers as luma.gl constants. */
+const modelsWithConstantLowParts = new WeakSet<Model | LumaGPUVectorModel>();
 
 // Only compare the same two viewports once
 /** Memoizes the equality check between successive layer viewports. */
@@ -1436,13 +1440,19 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return;
     }
     if (attributeManager?.hasBufferGroups()) {
-      this.#setGroupedModelAttributes(model, attributeManager, changedGroupAttributes);
+      this.#setGroupedModelAttributes(
+        model,
+        attributeManager,
+        changedGroupAttributes,
+        bufferLayoutChanged
+      );
       return;
     }
 
     if (bufferLayoutChanged) {
       // AttributeManager is always defined when this method is called
       const manager = this.getAttributeManager()!;
+      this.#clearConstantLowParts(model);
       model.setBufferLayout(manager.getBufferLayouts(model));
       // All attributes must be reset after buffer layout change
       changedAttributes = manager.getAttributes();
@@ -1472,7 +1482,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
     // TODO - update buffer map?
     model.setAttributes(attributeBuffers);
-    model.setConstantAttributes(constantAttributes);
+    this.#setModelConstants(model, constantAttributes);
   }
 
   // TODO - simplify subclassing interface
@@ -1842,7 +1852,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   #setGroupedModelAttributes(
     model: Model | LumaGPUVectorModel,
     attributeManager: AttributeManager,
-    changedAttributes: {[id: string]: Attribute}
+    changedAttributes: {[id: string]: Attribute},
+    bufferLayoutChanged: boolean
   ) {
     const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
     const bindings = attributeManager.getBufferGroupBindings(
@@ -1853,6 +1864,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     // Runtime state can make a declared group temporarily ineligible, e.g. during transitions.
     // Refreshing the layout here lets the group safely fall back to standalone bindings.
+    if (bufferLayoutChanged) {
+      this.#clearConstantLowParts(model);
+    }
     model.setBufferLayout(bindings.bufferLayouts);
 
     const attributeBuffers: Record<string, Buffer> = {...bindings.buffers};
@@ -1880,7 +1894,44 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
 
     model.setAttributes(attributeBuffers);
-    model.setConstantAttributes(constantAttributes);
+    this.#setModelConstants(model, constantAttributes);
+  }
+
+  /**
+   * Binds constants to a plain luma.gl model. WebGPU attribute constants already have buffers,
+   * except the zero low parts of external float64 buffers. luma.gl owns the storage for those.
+   */
+  #setModelConstants(
+    model: Model | LumaGPUVectorModel,
+    constantAttributes: Record<string, TypedArray>
+  ): void {
+    const attributeManager = this.getAttributeManager();
+    if (attributeManager?.device.type !== 'webgpu') {
+      model.setConstantAttributes(constantAttributes);
+      return;
+    }
+    if (!Object.keys(constantAttributes).length) {
+      return;
+    }
+    // This call replaces the previous constants, so include the attributes that did not change.
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
+    const constants: Record<string, GPUConstant> = {};
+    for (const [name, attribute] of Object.entries(attributeManager.getAttributes())) {
+      if (!excludeAttributes[name] && attribute.doublePrecision && !attribute.isConstant) {
+        for (const [columnName, column] of Object.entries(attribute.getGPUVector())) {
+          if (column instanceof GPUConstant) constants[columnName] = column;
+        }
+      }
+    }
+    model.setAttributeVectors(constants);
+    modelsWithConstantLowParts.add(model);
+  }
+
+  /** Releases constants before a new layout can read the same low parts from attribute buffers. */
+  #clearConstantLowParts(model: Model | LumaGPUVectorModel): void {
+    if (modelsWithConstantLowParts.delete(model)) {
+      model.setAttributeVectors({});
+    }
   }
 
   /**
