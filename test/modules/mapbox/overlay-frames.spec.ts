@@ -17,8 +17,8 @@ const FRAME_COUNT = 20;
 /** Frames in which a map may start or stop moving, so the two canvases can draw separately. */
 const TOLERANCE = 2;
 
-/** How the camera moves in a case. */
-const MOTIONS = ['still', 'jumpTo', 'easeTo', 'drag', 'held drag'] as const;
+/** How the camera moves in a case. In `repaint`, the map draws each frame with a still camera. */
+const MOTIONS = ['still', 'repaint', 'jumpTo', 'easeTo', 'drag', 'held drag'] as const;
 
 /** Waits for the next animation frame. */
 function nextFrame(): Promise<number> {
@@ -82,6 +82,7 @@ for (const integration of ['mapbox-overlaid', 'maplibre-overlaid'] as const) {
 
           for (let frame = 1; frame <= FRAME_COUNT; frame++) {
             if (motion === 'jumpTo') map.jumpTo({bearing: frame});
+            if (motion === 'repaint') map.triggerRepaint();
             if (motion === 'drag') dispatchMouse(document, 'mousemove', 110 + frame);
             if (animated) fixture.overlay!.setProps({layers: [createAnimatedLayer(frame)]});
             await nextFrame();
@@ -102,10 +103,80 @@ for (const integration of ['mapbox-overlaid', 'maplibre-overlaid'] as const) {
   }
 }
 
+for (const integration of ['mapbox-overlaid', 'maplibre-overlaid'] as const) {
+  test(`${integration} moves a spring transition one step per frame of a moving map`, async () => {
+    const fixture = new Fixture({integration});
+    let stepCount = 0;
+    /** Creates a layer whose radius springs to a new value. */
+    const createSpringLayer = (radiusScale: number) =>
+      new ScatterplotLayer({
+        id: 'spring',
+        data: [0],
+        getPosition: [VIEW_STATE.longitude, VIEW_STATE.latitude],
+        radiusScale,
+        transitions: {
+          radiusScale: {type: 'spring', stiffness: 0.01, onUpdate: () => stepCount++}
+        } as any
+      });
+    try {
+      await fixture.create();
+      fixture.overlay!.setProps({layers: [createSpringLayer(1)]});
+      fixture.map!.easeTo({bearing: 60, duration: 10000});
+      for (let i = 0; i < 5; i++) await nextFrame();
+
+      fixture.overlay!.setProps({layers: [createSpringLayer(100)]});
+      for (let i = 0; i < FRAME_COUNT; i++) await nextFrame();
+      expect(Math.abs(stepCount - FRAME_COUNT)).toBeLessThanOrEqual(TOLERANCE);
+    } finally {
+      fixture.destroy();
+    }
+  });
+}
+
 for (const [name, MapClass, OverlayClass] of [
   ['MapboxOverlay', mapboxgl.Map, MapboxOverlay],
   ['MapLibreOverlay', MapLibreMap, MapLibreOverlay]
 ] as any[]) {
+  test(`${name} can draw the map from inside a layer update`, async () => {
+    const container = document.createElement('div');
+    Object.assign(container.style, {width: '400px', height: '300px'});
+    document.body.append(container);
+    const map = new MapClass({
+      container,
+      center: [0, 0],
+      zoom: 3,
+      testMode: true,
+      style: {version: 8, sources: {}, layers: []}
+    });
+    let updateCount = 0;
+    /** Draws the map when it updates, as an app can do in a callback such as `onViewportLoad`. */
+    class RedrawingLayer extends ScatterplotLayer {
+      static layerName = 'RedrawingLayer';
+      shouldUpdateState() {
+        return true;
+      }
+      updateState(params: any) {
+        super.updateState(params);
+        // The limit ends the test if each update starts another
+        if (map.loaded() && ++updateCount < 50) map._render();
+      }
+    }
+    const overlay = new OverlayClass({layers: [new RedrawingLayer({id: 'redrawing', data: []})]});
+    try {
+      map.addControl(overlay);
+      await expect.poll(() => overlay._deck.isInitialized && map.loaded()).toBe(true);
+      await nextFrame();
+      updateCount = 0;
+      map.jumpTo({bearing: 20});
+      for (let i = 0; i < 5; i++) await nextFrame();
+      expect(updateCount).toBeGreaterThan(0);
+      expect(updateCount, 'does not start another update').toBeLessThan(15);
+    } finally {
+      map.remove();
+      container.remove();
+    }
+  });
+
   // Without a style, a map moves its camera but never renders
   for (const [change, updateCount, moves] of [
     ['one layer update', 1, false],

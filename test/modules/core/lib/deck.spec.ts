@@ -2021,18 +2021,19 @@ test('Deck#props omitted are unchanged', async () => {
   });
 });
 
-test('Deck#redraw draws the last props set, once', async () => {
-  const drawnRadii: number[] = [];
-  /** Records the prop value it draws with. */
-  class RecordingLayer extends ScatterplotLayer {
-    static layerName = 'RecordingLayer';
-    draw(options: Parameters<ScatterplotLayer['draw']>[0]) {
-      drawnRadii.push(this.props.radiusScale);
-      super.draw(options);
+test('Deck#redraw can be called in a layer update', async () => {
+  let updateCount = 0;
+  /** Draws when it updates, as an app can do in a callback such as `onViewportLoad`. */
+  class RedrawingLayer extends ScatterplotLayer {
+    static layerName = 'RedrawingLayer';
+    updateState(params: Parameters<ScatterplotLayer['updateState']>[0]) {
+      super.updateState(params);
+      // The limit ends the test if each update starts another
+      if (++updateCount < 50) this.context.deck!.redraw();
     }
   }
   const createLayer = (radiusScale: number) =>
-    new RecordingLayer({id: 'recording', data: [0], getPosition: [0, 0], radiusScale});
+    new RedrawingLayer({id: 'redrawing', data: [], radiusScale});
   const deck = new Deck({
     device,
     width: 1,
@@ -2042,15 +2043,33 @@ test('Deck#redraw draws the last props set, once', async () => {
   });
   try {
     await waitForRender(deck);
-    drawnRadii.length = 0;
+    updateCount = 0;
+    deck.setProps({layers: [createLayer(2)]});
+    await waitForRender(deck);
+    expect(updateCount).toBe(1);
+  } finally {
+    deck.finalize();
+  }
+});
 
-    deck.setProps({layers: [createLayer(2)], viewState: {longitude: 1, latitude: 0, zoom: 0}});
-    deck.redraw();
-    expect(drawnRadii, 'draws the new layer and camera').toEqual([2]);
-
-    // The next animation frame has nothing left to draw
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    expect(drawnRadii, 'does not draw again').toEqual([2]);
+test('Deck#_customRender is called again in the next frame if it returns false', async () => {
+  const reasons: string[] = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    _customRender: reason => {
+      reasons.push(reason);
+      return reasons.length < 3 ? false : undefined;
+    }
+  });
+  try {
+    await expect.poll(() => reasons.length).toBe(3);
+    expect(new Set(reasons).size, 'keeps the reason').toBe(1);
+    for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(reasons.length, 'stops after it draws').toBe(3);
   } finally {
     deck.finalize();
   }

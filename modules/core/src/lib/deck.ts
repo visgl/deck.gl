@@ -278,7 +278,7 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
 
   /**
    * (Experimental) Replace the default redraw procedure.
-   * Return `false` if nothing was drawn, to be called again in the next frame.
+   * If the function returns `false`, Deck calls it again in the next frame.
    */
   _customRender?: ((reason: string) => void | false) | null;
   /** (Experimental) Called once every second with performance metrics. */
@@ -743,9 +743,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       }
       this._ownedCanvasNeedsSize = false;
     }
-    // Draw what the app last set. Otherwise the next animation frame applies it and draws again.
-    this._applyPendingUpdates();
-
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
     // User-supplied should take precedent, however the redraw flags get cleared regardless
@@ -758,7 +755,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.stats.get('Redraw Count').incrementCount();
     if (this.props._customRender) {
       if (this.props._customRender(redrawReason) === false) {
-        // Not drawn yet. Ask again in the next frame.
+        // The function did not draw. Keep the request for the next frame.
         this._needsRedraw = redrawReason;
       }
     } else {
@@ -1962,17 +1959,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   // Callbacks
 
-  /** Updates viewports and layers that changed since the last frame. Can request a redraw. */
-  private _applyPendingUpdates(): void {
-    // Resolve newly initialized views before layers consume their projection context.
-    if (this.viewManager!.updateViewports()) {
-      this.layerManager!.setViewports(this.getViewports(), this.viewManager!.views);
-    }
-
-    // Update layers if needed (e.g. some async prop has loaded)
-    this.layerManager!.updateLayers();
-  }
-
   private _onRenderFrame() {
     this._getFrameStats();
 
@@ -1990,7 +1976,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this._updateCursor();
 
-    this._applyPendingUpdates();
+    // Resolve newly initialized views before layers consume their projection context.
+    if (this.viewManager!.updateViewports()) {
+      this.layerManager!.setViewports(this.getViewports(), this.viewManager!.views);
+    }
+
+    // Update layers if needed (e.g. some async prop has loaded)
+    // Note: This can trigger a redraw
+    this.layerManager!.updateLayers();
 
     // Perform picking request if any
     this._pickAndCallback();

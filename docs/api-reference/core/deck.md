@@ -767,7 +767,7 @@ Parameters:
 
 #### `redraw` {#redraw}
 
-Attempt to draw immediately, rather than waiting for the next draw cycle. Deck first applies the props that you set since the last draw. By default, deck flushes all changes to the canvas on each animation frame. This behavior might cause the deck canvas to fall out of sync with other components if synchronous updates are required.
+Attempt to draw immediately, rather than waiting for the next draw cycle. By default, deck flushes all changes to the canvas on each animation frame. This behavior might cause the deck canvas to fall out of sync with other components if synchronous updates are required.
 
 Redrawing frequently outside of rAF may cause performance problems. Only use this method if the render cycle must be managed manually.
 
