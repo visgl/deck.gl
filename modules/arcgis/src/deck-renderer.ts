@@ -145,7 +145,9 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
                     finalizeResources(resources);
                     return;
                   }
-                  self.deck.on('change', deckProps => resources.deck.setProps(deckProps));
+                  // Send props only to the live Deck. After `dispose()`, the finalized Deck would
+                  // write its old size to the ArcGIS canvas again.
+                  self.deck.on('change', deckProps => self.resources?.deck.setProps(deckProps));
                   resources.deck.setProps(self.deck.toJSON());
                   self.resources = resources;
                   renderNode.requestRender();
