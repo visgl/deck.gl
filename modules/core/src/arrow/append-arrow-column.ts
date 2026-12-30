@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Vector} from 'apache-arrow';
+import {DataType, Precision, Vector} from 'apache-arrow';
 import {GPUVector} from '@luma.gl/graph/api';
 import type {PreparedArrowColumnGPUVector} from '@luma.gl/graph/arrow';
 import type {ArrowConverter, ArrowConverterOptions} from './upstream-luma/arrow-converter';
@@ -42,22 +42,29 @@ export async function appendArrowColumn(
   const input = reuse ? new Vector(source.data.slice(previous.source.data.length)) : source;
   let bounds: [number[], number[]] | undefined =
     reuse && previous.bounds ? [[...previous.bounds[0]], [...previous.bounds[1]]] : undefined;
+  // Reading bounds up front leaves the conversion without a row callback, so it can copy storage.
+  const measured =
+    options.semantic === 'position' && !options.transform ? extendBounds(input, bounds) : undefined;
+  bounds = measured ?? bounds;
   const result = await converter.convert(input, {
     ...options,
-    ...(options.semantic === 'position' && {
-      transform: value => {
-        bounds ??= [
-          [Infinity, Infinity, Infinity],
-          [-Infinity, -Infinity, -Infinity]
-        ];
-        for (let index = 0; index < 3; index++) {
-          const coordinate = value[index] ?? 0;
-          bounds[0][index] = Math.min(bounds[0][index], coordinate);
-          bounds[1][index] = Math.max(bounds[1][index], coordinate);
+    // A transform always produces low parts, so request them when there is none.
+    ...(measured && {fp64: true}),
+    ...(!measured &&
+      options.semantic === 'position' && {
+        transform: value => {
+          bounds ??= [
+            [Infinity, Infinity, Infinity],
+            [-Infinity, -Infinity, -Infinity]
+          ];
+          for (let index = 0; index < 3; index++) {
+            const coordinate = value[index] ?? 0;
+            bounds[0][index] = Math.min(bounds[0][index], coordinate);
+            bounds[1][index] = Math.max(bounds[1][index], coordinate);
+          }
+          return options.transform ? options.transform(value) : value;
         }
-        return options.transform ? options.transform(value) : value;
-      }
-    })
+      })
   });
   own(result);
   if (!reuse) {
@@ -73,6 +80,41 @@ export async function appendArrowColumn(
         : result.residualVector,
     resources: [...previous.resources, result]
   };
+}
+
+/** Extends bounds from packed coordinates, or returns undefined when rows need decoding. */
+function extendBounds(
+  vector: Vector,
+  bounds?: [number[], number[]]
+): [number[], number[]] | undefined {
+  const {type} = vector;
+  if (!DataType.isFixedSizeList(type) || vector.length === 0) return undefined;
+  const itemType = type.children[0].type;
+  if (!DataType.isFloat(itemType) || itemType.precision === Precision.HALF) return undefined;
+  if (vector.data.some(data => data.nullCount > 0 || data.children[0].nullCount > 0))
+    return undefined;
+  const width = type.listSize;
+  const minimum = bounds ? [...bounds[0]] : [Infinity, Infinity, Infinity];
+  const maximum = bounds ? [...bounds[1]] : [-Infinity, -Infinity, -Infinity];
+  for (let index = 0; index < 3; index++) {
+    let low = minimum[index];
+    let high = maximum[index];
+    if (index >= width) {
+      low = Math.min(low, 0);
+      high = Math.max(high, 0);
+    } else {
+      for (const data of vector.data) {
+        const values = data.children[0].values as Float64Array;
+        for (let row = 0, offset = index; row < data.length; row++, offset += width) {
+          low = Math.min(low, values[offset]);
+          high = Math.max(high, values[offset]);
+        }
+      }
+    }
+    minimum[index] = low;
+    maximum[index] = high;
+  }
+  return [minimum, maximum];
 }
 
 /** Groups existing allocations without copying them or acquiring buffer ownership. */
