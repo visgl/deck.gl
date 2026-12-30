@@ -87,7 +87,15 @@ fn vertexMain(
 
   if (scenegraph.composeModelMatrix > 0.5) {
     DECKGL_FILTER_SIZE(&pos, geometry);
-    geometry.normal = project_normal(worldNormal);
+    // The model matrix applies after the instance and node transforms, as it does to the positions.
+    let modelLinearTransform = mat3x3<f32>(
+      project.modelMatrix[0].xyz,
+      project.modelMatrix[1].xyz,
+      project.modelMatrix[2].xyz
+    );
+    geometry.normal = project_transformed_normal(
+      normalTransform_direction(modelLinearTransform, worldNormal)
+    );
     geometry.worldPosition = inputs.instancePositions + pos;
     geometry.position = vec4<f32>(
       project_position_vec3_f64(inputs.instancePositions + pos, inputs.instancePositions64Low),
@@ -104,7 +112,8 @@ fn vertexMain(
       sizeAdjustedPos
     );
     geometry.position = projectResult.commonPosition;
-    geometry.normal = project_normal(worldNormal);
+    // The model matrix moves only the anchor here, not the mesh offset.
+    geometry.normal = project_transformed_normal(worldNormal);
   }
 
   outputs.position = project_common_position_to_clipspace(geometry.position);

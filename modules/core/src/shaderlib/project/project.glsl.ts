@@ -174,6 +174,17 @@ bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
   return false;
 }
 
+// Like project_normal, for a normal that already has the model matrix applied.
+// Applies only the projection's scale and rotation.
+vec3 project_transformed_normal(vec3 vector) {
+  vec3 n = normalize(vector * project.commonUnitsPerMeter);
+  mat3 rotation;
+  if (project_needs_rotation(geometry.position.xyz, rotation)) {
+    n = rotation * n;
+  }
+  return n;
+}
+
 //
 // Projecting normal - transform deltas from current coordinate system to
 // normals in the worldspace
@@ -181,12 +192,7 @@ bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
 vec3 project_normal(vec3 vector) {
   // Apply model matrix
   vec4 normal_modelspace = project.modelMatrix * vec4(vector, 0.0);
-  vec3 n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
-  mat3 rotation;
-  if (project_needs_rotation(geometry.position.xyz, rotation)) {
-    n = rotation * n;
-  }
-  return n;
+  return project_transformed_normal(normal_modelspace.xyz);
 }
 
 vec4 project_offset_(vec4 offset) {
