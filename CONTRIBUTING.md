@@ -110,6 +110,7 @@ Maintainers publish releases by following the vis.gl [publish checklist](https:/
 
 - `yarn publish-prod` and `yarn publish-beta` push a version tag. The [release workflow](https://github.com/visgl/deck.gl/blob/master/.github/workflows/release.yml) then publishes every package to npm. To run it again for an existing tag, use `gh workflow run release.yml --ref vX.Y.Z`. This only works for tags whose `release.yml` has the `workflow_dispatch` trigger; for older tags, re-push the tag as described in the checklist.
 - Pushing to a `X.Y-release` branch deploys the website when its minor version matches `deck.gl@latest`. Each push to `master` deploys the website to `/next/`.
+- Pushing a docs change to an older `X.Y-release` branch redeploys the latest release's website, which refreshes `deck.gl/X.Y/llms.txt`. Only branches with `refresh-older-llm-docs.yml` do this (9.3 and later).
 - pydeck is published to PyPI separately, see [bindings/pydeck/PUBLISH.md](https://github.com/visgl/deck.gl/blob/master/bindings/pydeck/PUBLISH.md).
 
 ## Community Governance
