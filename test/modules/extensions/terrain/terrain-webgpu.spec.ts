@@ -8,7 +8,7 @@ import {luma, Buffer, Texture, type Device, type Framebuffer} from '@luma.gl/cor
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 import {webglDevice as sharedWebGLDevice} from '@luma.gl/core/test-utils-legacy';
 import {webgpuAdapter, type WebGPUDevice} from '@luma.gl/core/webgpu';
-import {Deck, OrbitView, OrbitViewport, type Layer} from '@deck.gl/core';
+import {Deck, Layer, OrbitView, OrbitViewport} from '@deck.gl/core';
 import {
   _TerrainExtension as TerrainExtension,
   ClipExtension,
@@ -32,6 +32,8 @@ import {
   TextLayer,
   type PathLayerProps
 } from '@deck.gl/layers';
+
+import type {ExternalTerrain} from '@deck.gl/extensions/terrain/external-terrain';
 
 registerLoaders(GLTFLoader);
 
@@ -200,6 +202,14 @@ function renderFrame(
       });
     }
   });
+}
+
+/** Stands for terrain that a base map draws */
+class ExternalTerrainLayer extends Layer<{externalTerrain: ExternalTerrain}> {
+  static layerName = 'ExternalTerrainLayer';
+  static defaultProps = {operation: 'terrain', pickable: true, externalTerrain: null};
+
+  initializeState() {}
 }
 
 function totalBrightness(pixels: Uint8Array): number {
@@ -394,6 +404,37 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
       errors.mockRestore();
     }
   });
+
+  if (backend === 'webgpu')
+    it.each(['drape', 'offset'] as const)(
+      'draws and picks a path in %s mode without the terrain of a base map',
+      async terrainDrawMode => {
+        const warn = vi.spyOn(log, 'warn');
+        try {
+          const renderHeightMap = vi.fn();
+          const terrain = new ExternalTerrainLayer({
+            id: 'terrain',
+            externalTerrain: {id: 'base-map', renderHeightMap}
+          });
+          const reference = await renderFrame();
+          const actual = await renderFrame(
+            {extensions: [new TerrainExtension()], terrainDrawMode},
+            false,
+            0,
+            terrain
+          );
+          expect(pixelDifference(reference, actual)).toBeLessThan(0.01);
+          const picked = await deck!.pickObjectAsync({x: SIZE / 2, y: SIZE / 2, radius: 3});
+          expect(picked?.layer?.id).toBe(`path-${terrainDrawMode}`);
+          expect(renderHeightMap).not.toHaveBeenCalled();
+          expect(warn).toHaveBeenCalledWith(
+            'TerrainExtension cannot follow the terrain of a base map on WebGPU'
+          );
+        } finally {
+          warn.mockRestore();
+        }
+      }
+    );
 
   it('fits paths to translated terrain and updates its elevation', async () => {
     const terrain = createTerrain(() => 0);

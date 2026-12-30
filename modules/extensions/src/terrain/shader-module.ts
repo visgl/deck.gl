@@ -7,7 +7,7 @@
 import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 import {project, ProjectProps, ProjectUniforms} from '@deck.gl/core';
 
-import type {Texture} from '@luma.gl/core';
+import type {Parameters, RenderPass, Texture} from '@luma.gl/core';
 import {
   terrainWGSLColorInjection,
   terrainWGSLCoverInjection,
@@ -33,6 +33,14 @@ export type TerrainModuleProps = {
   drawToTerrainHeightMap?: boolean;
   useTerrainHeightMap?: boolean;
   terrainSkipRender?: boolean;
+  /** Draws the surface that stands in for external terrain when picking, from the external terrain layer's draw */
+  drawPickingSurface?:
+    | ((opts: {
+        renderPass: RenderPass;
+        parameters: Parameters;
+        shaderModuleProps: Record<string, any>;
+      }) => void)
+    | null;
 };
 
 type TerrainModuleUniforms = {
