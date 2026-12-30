@@ -5,9 +5,20 @@
 import {expect, test, vi} from 'vitest';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {GPUVector} from '@luma.gl/graph/api';
-import {ScatterplotLayer, type ScatterplotLayerProps} from '@deck.gl/layers';
+import {PathLayer, ScatterplotLayer, type ScatterplotLayerProps} from '@deck.gl/layers';
 import {DataFilterExtension} from '@deck.gl/extensions';
-import {Field, FixedSizeList, Float32, Float64, Int16, Uint8, vectorFromArray} from 'apache-arrow';
+import {
+  Field,
+  FixedSizeList,
+  Float32,
+  Float64,
+  Int16,
+  Int64,
+  List,
+  Uint64,
+  Uint8,
+  vectorFromArray
+} from 'apache-arrow';
 import {validateProps, diffProps} from '../../../modules/core/src/lifecycle/props';
 import {resolveColumns} from '../../../modules/core/src/lib/resolve-columns';
 import {
@@ -184,4 +195,23 @@ test('Scatterplot invalidates row attributes when an extension-enabled SQL acces
   expect(diffProps(updated.props, layer.props).dataChanged).toBe(
     'An Arrow row accessor query changed'
   );
+});
+
+test.each([new Int64(), new Uint64()])('Arrow row accessors read %s values as numbers', type => {
+  const values = vectorFromArray([10n, null, 20n], type);
+  const scatterplot = new ScatterplotLayer({
+    getRadius: values,
+    extensions: [new DataFilterExtension()]
+  });
+  const path = new PathLayer({
+    getPath: vectorFromArray([[1n, 2n, 3n, 4n]], new List(new Field('value', type, false))),
+    getWidth: values
+  });
+  const read = (accessor: unknown, index: number) =>
+    (accessor as (row: null, info: {index: number}) => unknown)(null, {index});
+
+  for (const accessor of [scatterplot.props.getRadius, path.props.getWidth]) {
+    expect([0, 1, 2].map(index => read(accessor, index))).toEqual([10, null, 20]);
+  }
+  expect(read(path.props.getPath, 0)).toEqual([1, 2, 3, 4]);
 });

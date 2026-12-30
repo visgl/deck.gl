@@ -6,13 +6,14 @@ import {afterAll, beforeAll, expect, test, vi} from 'vitest';
 import {GPUDataEvaluator} from '@luma.gl/graph/gpgpu';
 import {GPUVector} from '@luma.gl/graph/api';
 import {ScatterplotLayer} from '@deck.gl/layers';
+import {DataFilterExtension} from '@deck.gl/extensions';
 import {device, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {ArrowConverter} from '@deck.gl/core/arrow';
 import {sqlParser} from '@deck.gl/core/sql';
 import {Texture} from '@luma.gl/core';
 import {GPUVectorModel} from '@luma.gl/engine';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {Field, FixedSizeList, Float32, Table, Uint8, vectorFromArray} from 'apache-arrow';
+import {Field, FixedSizeList, Float32, Int64, Table, Uint8, vectorFromArray} from 'apache-arrow';
 
 const bufferPoolSize = GPUDataEvaluator.bufferPoolSize;
 beforeAll(() => {
@@ -294,6 +295,39 @@ test('Scatterplot switches between Arrow columns and row attributes with extensi
     ]
   });
 });
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  // https://github.com/visgl/deck.gl/issues/11940
+  test(`Scatterplot uploads Int64 radii with DataFilterExtension on ${backend}`, async ({skip}) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice('core') : device;
+    if (!testDevice) return skip();
+    let uploadedRadii: number[] | undefined;
+    await testLayerAsync({
+      Layer: ScatterplotLayer,
+      device: testDevice,
+      testCases: [
+        {
+          props: {
+            data: {length: 2},
+            getPosition: (_row, {index}) => [index * 100 - 50, 0],
+            getRadius: vectorFromArray([20n, 40n], new Int64()),
+            extensions: [new DataFilterExtension()],
+            getFilterValue: 0
+          },
+          onAfterUpdate: async ({layer}) => {
+            const {instanceRadius} = layer.getAttributeManager()!.getAttributes();
+            const bytes = await instanceRadius.getBuffer()!.readAsync(0, 8);
+            uploadedRadii = Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 2));
+          }
+        }
+      ],
+      onError: error => {
+        throw error;
+      }
+    });
+    expect(uploadedRadii).toEqual([20, 40]);
+  });
+}
 
 test('Scatterplot still rejects direct GPUVector columns with extensions', async () => {
   const {LayerExtension} = await import('@deck.gl/core');

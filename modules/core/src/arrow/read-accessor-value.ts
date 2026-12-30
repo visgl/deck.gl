@@ -5,8 +5,15 @@
 import type {Type} from 'apache-arrow';
 import {isArrowVector} from './upstream-math/is-arrow-vector';
 
-/** Adapts Arrow list cells to the nested arrays expected by row accessor consumers. */
+/**
+ * Adapts Arrow cells to the values expected by row accessor consumers. Lists become nested arrays.
+ * Arrow reads 64-bit integers as BigInt, which attributes treat as missing, so they become numbers.
+ */
 export function readAccessorValue(value: unknown, color = false): unknown {
+  // Most cells are plain numbers. Return them before the Arrow vector check.
+  if (typeof value === 'number') {
+    return value;
+  }
   if (isArrowVector(value)) {
     /** Lists of color tuples keep their per-vertex structure. */
     const typeId = value.type.typeId;
@@ -22,5 +29,5 @@ export function readAccessorValue(value: unknown, color = false): unknown {
       readAccessorValue(value.get(index), color)
     );
   }
-  return value;
+  return typeof value === 'bigint' ? Number(value) : value;
 }
