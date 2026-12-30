@@ -74,6 +74,12 @@ export type MapLibreOverlayProps = Omit<
   interleaved?: boolean;
 };
 
+/**
+ * How many frames deck.gl waits for a map whose camera moved. The map's frame is requested during a
+ * frame and can run after deck.gl in the next one, so a map that draws needs two.
+ */
+const MAX_DEFERRED_FRAMES = 2;
+
 /** Renders deck.gl layers over a MapLibre map and synchronizes with its camera. */
 export default class MapLibreOverlay implements IControl {
   private _props: MapLibreOverlayProps;
@@ -99,6 +105,15 @@ export default class MapLibreOverlay implements IControl {
   private _widgetControls: Partial<Record<WidgetPlacement, DeckWidgetControl>> = {};
   /** The widgets whose `_container` prop this overlay set to one of its widget controls. */
   private _widgetsInControls = new Set<Widget<any>>();
+
+  /** Whether the map's camera moved since the map last drew, so the map draws it next. */
+  private _mapMoved = false;
+  /** Whether the map's last frame moved the camera and a drag, zoom or transition continues. */
+  private _mapKeepsMoving = false;
+  /** Whether the map is drawing now, in overlaid mode. */
+  private _isMapRendering = false;
+  /** How many frames deck.gl has waited since the map last drew, in overlaid mode. */
+  private _deferredFrameCount = 0;
 
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
 
@@ -328,6 +343,7 @@ export default class MapLibreOverlay implements IControl {
       ...this._props,
       onViewStateChange: this._onViewStateChange,
       parent: container,
+      _customRender: this._drawOverlaid,
       deviceProps: {
         ...this._props.deviceProps,
         // Overlay picking APIs are synchronous.
@@ -348,6 +364,7 @@ export default class MapLibreOverlay implements IControl {
     });
 
     map.on('resize', this._updateContainerSize);
+    map.on('move', this._onMapMove);
     map.on('render', this._updateViewState);
     map.on('mousedown', this._handleMouseEvent);
     map.on('dragstart', this._handleMouseEvent);
@@ -392,6 +409,7 @@ export default class MapLibreOverlay implements IControl {
 
   private _onRemoveOverlaid(map: MapLibreMap): void {
     map.off('resize', this._updateContainerSize);
+    map.off('move', this._onMapMove);
     map.off('render', this._updateViewState);
     map.off('mousedown', this._handleMouseEvent);
     map.off('dragstart', this._handleMouseEvent);
@@ -480,16 +498,52 @@ export default class MapLibreOverlay implements IControl {
     return [getMapLibreDefaultView(map), ...views];
   }
 
+  /** Records that the camera moved. The map draws it in its next frame. */
+  private _onMapMove = () => {
+    this._mapMoved = true;
+  };
+
+  /**
+   * Draws the overlaid Deck. While the map moves, both draw in the map's frame. A separate deck.gl
+   * frame would use the last camera, and be drawn over before it is shown.
+   */
+  private _drawOverlaid = (redrawReason: string): void | false => {
+    const map = this._map;
+    if (
+      map &&
+      !this._isMapRendering &&
+      (this._mapMoved || this._mapKeepsMoving) &&
+      // A map that skips these frames is not drawing, for example because it has no style
+      this._deferredFrameCount < MAX_DEFERRED_FRAMES
+    ) {
+      this._deferredFrameCount++;
+      map.triggerRepaint();
+      return false;
+    }
+    this._deck?._drawLayers(redrawReason);
+    return undefined;
+  };
+
+  /** Draws the overlaid Deck with the camera the map just drew, so the two stay aligned. */
   private _updateViewState = () => {
     const deck = this._deck;
     const map = this._map;
     if (deck && map) {
+      // A map in a drag that is held still is moving, but draws no frames
+      this._mapKeepsMoving = this._mapMoved && map.isMoving();
+      this._mapMoved = false;
+      this._deferredFrameCount = 0;
       deck.setProps({
         views: this._getViews(map),
         viewState: getMapLibreViewState(map)
       });
       if (deck.isInitialized) {
-        deck.redraw();
+        this._isMapRendering = true;
+        try {
+          deck.redraw();
+        } finally {
+          this._isMapRendering = false;
+        }
       }
     }
   };

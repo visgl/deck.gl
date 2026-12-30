@@ -276,8 +276,11 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user releases from dragging the canvas. */
   onDragEnd?: ((info: PickingInfo, event: MjolnirGestureEvent) => void) | null;
 
-  /** (Experimental) Replace the default redraw procedure */
-  _customRender?: ((reason: string) => void) | null;
+  /**
+   * (Experimental) Replace the default redraw procedure.
+   * If the function returns `false`, Deck calls it again in the next frame.
+   */
+  _customRender?: ((reason: string) => void | false) | null;
   /** (Experimental) Called once every second with performance metrics. */
   _onMetrics?: ((metrics: DeckMetrics) => void) | null;
 
@@ -751,7 +754,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.stats.get('Redraw Count').incrementCount();
     if (this.props._customRender) {
-      this.props._customRender(redrawReason);
+      if (this.props._customRender(redrawReason) === false) {
+        // The function did not draw. Keep the request for the next frame.
+        this._needsRedraw = redrawReason;
+      }
     } else {
       this._drawLayers(redrawReason);
     }

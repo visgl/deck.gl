@@ -146,6 +146,11 @@ export default class Map extends Evented {
     return this.style.getLayer(layerId);
   }
 
+  /** The mock map only jumps, so it is never in motion. */
+  isMoving() {
+    return false;
+  }
+
   triggerRepaint() {
     setTimeout(() => this._render(), 0);
   }

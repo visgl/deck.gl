@@ -102,6 +102,9 @@ export interface Map extends Evented {
 
   resize(): this;
 
+  /** Whether the camera is moving, for example in a drag or an animation. */
+  isMoving(): boolean;
+
   isStyleLoaded(): boolean | void;
 
   addSource(id: string, source: any);
