@@ -231,10 +231,10 @@ export type LayerProps = {
    */
   opacity?: number;
   /**
-   * CRS identifier, PROJ string, PROJJSON or spatial reference accepted by math.gl,
-   * describing positions after modelMatrix and coordinateOrigin.
-   * `default` resolves to WGS84 in a geospatial view or cartesian in a non-geospatial view.
-   * A CRS that requires asynchronous loading blocks layer initialization and updates until resolved.
+   * The coordinate system of the layer's positions: a built-in name, an EPSG code, a PROJ string,
+   * WKT, PROJJSON or a math.gl spatial reference.
+   * `'default'` is `'lnglat'` in geospatial views and `'cartesian'` in other views.
+   * The layer is drawn after its coordinate system has loaded.
    */
   coordinateSystem?: CoordinateSystem;
   /**

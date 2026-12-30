@@ -52,9 +52,7 @@ Each layer is expected to specify its `coordinateSystem` prop to match the world
 
 By default, a layer's [coordinateSystem](../api-reference/core/layer.md#coordinatesystem) is assumed to be `'lnglat'` if rendered in a geospatial view (e.g. `MapView`, `GlobeView`) and `'cartesian'` if rendered in a non-geospatial view (e.g. `OrbitView`, `OrthographicView`).
 
-A layer may also supply a CRS identifier or PROJ string supported by `@math.gl/geospatial/projection`. Deck.gl waits for the descriptor before initializing or updating the layer. It converts positions on the CPU when the view's projection shader cannot consume that source CRS. Each layer retains the source CRS and the CRS of its packed attributes, so CPU conversion and shader projection apply transforms once.
-
-For absolute CRSs, `modelMatrix` and then `coordinateOrigin` apply in the declared source CRS before conversion.
+If your data uses another coordinate reference system (CRS), such as UTM, set `coordinateSystem` to that CRS. See [Other coordinate reference systems](#other-coordinate-reference-systems).
 
 Some coordinate systems need to be used with the [coordinateOrigin](../api-reference/core/layer.md#coordinateorigin) prop, which specifies where the positions are measured from.
 
@@ -63,15 +61,59 @@ Some coordinate systems need to be used with the [coordinateOrigin](../api-refer
 
 | Coordinate system               | Positions                   | Coordinate origin | Notes |
 | ---                                  | ---                           | --- | --- |
-| `'lnglat'` | `[longitude, latitude, altitude]` | ignored | Longitude and latitude are specified as [WGS84](https://gisgeography.com/wgs84-world-geodetic-system/) coordinates in degrees from Greenwich meridian / equator respectively, and altitude is specified in meters above sea level. |
+| `'lnglat'` | `[longitude, latitude, altitude]` | `[longitude, latitude, altitude]` (optional, default `[0, 0, 0]`) | Longitude and latitude are specified as [WGS84](https://gisgeography.com/wgs84-world-geodetic-system/) coordinates in degrees from Greenwich meridian / equator respectively, and altitude is specified in meters above sea level. |
 | `'meter-offsets'`   | `[Δx, Δy, Δz]`   | `[longitude, latitude, altitude]` | Positions are given in meter offsets from a reference geo-location that is specified by `coordinateOrigin`. The `x` axis points map east, the `y` axis points map north, and `z` points up. Only works with geospatial views. |
 | `'lnglat-offsets'`    | `[Δlongitude, Δlatitude, Δaltitude]`   | `[longitude, latitude, altitude]` | Positions are given in degree offsets from a reference geo-location that is specified by `coordinateOrigin`. Only works with geospatial views. |
 | `'cartesian'`         | `[x, y, z]` | `[x, y, z]` (optional, default `[0, 0, 0]`) | A linear system that measures equally on all 3 axes. |
+| A CRS, such as `'EPSG:32633'` | `[x, y, z]` in the units of the CRS | `[x, y, z]` in the units of the CRS (optional, default `[0, 0, 0]`) | See [Other coordinate reference systems](#other-coordinate-reference-systems). Only works with geospatial views. |
 
 Remarks:
 
-* Although [Universal Transverse Mercator](https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system) uses similar notions as the `METER_OFFSETS` mode, be aware that the deck.gl offset system does not have the sophistication of the UTM spec and should not be used interchangeably. See the [limitations](#limitations-of-the-offset-systems) section for details.
+* For [Universal Transverse Mercator](https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system) (UTM) data, set `coordinateSystem` to the EPSG code of the zone, such as `'EPSG:32633'` for zone 33N. Do not use `'meter-offsets'` for UTM data. It is an approximation that is accurate only near `coordinateOrigin`. See [Limitations of the offset systems](#limitations-of-the-offset-systems).
 * The `CARTESIAN` mode describes positions that are identical in the world space and the common space. It is the default coordinate system when rendering into non-geospatial views. When combined with geospatial views, the positions are treated as common space coordinates for that particular projection mode. The latter can be seen used by the [MVTLayer](../api-reference/geo-layers/mvt-layer.md), where the data decoded from the tiles are already pre-projected onto the Web Mercator plane.
+
+
+### Other coordinate reference systems
+
+Set `coordinateSystem` to the CRS of your data and pass the positions as they are. This layer draws a point at the Brandenburg Gate in Berlin from its UTM zone 33N coordinates:
+
+```js
+new ScatterplotLayer({
+  data: [{position: [389918, 5819702]}], // meters east and north in UTM zone 33N
+  coordinateSystem: 'EPSG:32633',
+  getPosition: d => d.position,
+  getRadius: 50
+});
+```
+
+`coordinateSystem` accepts these EPSG codes:
+
+| EPSG code | CRS |
+| --- | --- |
+| `'EPSG:4326'`, `'EPSG:4979'` | WGS84 longitude and latitude |
+| `'EPSG:4269'` | NAD83 longitude and latitude |
+| `'EPSG:3857'`, `'EPSG:3785'`, `'EPSG:900913'`, `'EPSG:102113'` | Web Mercator |
+| `'EPSG:32601'` to `'EPSG:32660'` | UTM north, zones 1 to 60 |
+| `'EPSG:32701'` to `'EPSG:32760'` | UTM south, zones 1 to 60 |
+| `'EPSG:5041'`, `'EPSG:5042'` | Polar stereographic, north and south |
+| `'EPSG:4978'`, `'EPSG:4328'` | WGS84 geocentric |
+
+For any other code, find its definition on [epsg.io](https://epsg.io/) and pass it in one of these forms:
+
+- A [PROJ string](https://proj.org/en/stable/operations/projections/index.html), such as `'+proj=utm +zone=33 +datum=WGS84 +units=m'`.
+- A WKT string.
+- A PROJJSON object.
+
+If deck.gl does not support the CRS, it calls [`onError`](../api-reference/core/deck.md#onerror).
+
+`coordinateSystem` does not change how the map is drawn. A layer with UTM positions lines up with longitude and latitude layers on a `MapView`. To change the projection of the map, use [`CustomProjectionView`](../api-reference/core/custom-projection-view.md).
+
+deck.gl applies `modelMatrix`, then `coordinateOrigin`, and then converts the positions. Both props use the units of the CRS.
+
+The conversion runs on the CPU each time positions change. For large datasets that update often, use positions that need no conversion:
+
+- Longitude and latitude in a `MapView` or `GlobeView`.
+- Positions in the `crs` of the view in a `CustomProjectionView`.
 
 
 ### Limitations of the offset systems
