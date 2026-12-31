@@ -5,7 +5,7 @@
 /* eslint-disable dot-notation, max-statements, no-unused-vars */
 
 import {test, expect, vi} from 'vitest';
-import {Deck, OrthographicView, log} from '@deck.gl/core';
+import {Deck, MapView, OrthographicView, log} from '@deck.gl/core';
 import {
   ScatterplotLayer,
   ColumnLayer,
@@ -16,7 +16,7 @@ import {
 } from '@deck.gl/layers';
 import {GridLayer} from '@deck.gl/aggregation-layers';
 
-import {MaskExtension} from '@deck.gl/extensions';
+import {MaskExtension, _TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
 import * as DATA from '../../../../examples/layer-browser/src/data-samples';
 import type {DeckProps} from '@deck.gl/core';
 import {equals} from '@math.gl/core/matrix';
@@ -797,6 +797,178 @@ test('pickingTest#unproject3D', async () => {
 
   deck.finalize();
 });
+
+test.each(['removing terrain', 'removing extension', 'hiding terrain'])(
+  'pickingTest#unproject3D uses layer depth after %s',
+  async change => {
+    const deck = new Deck(DECK_PROPS);
+    const terrain = new PolygonLayer({
+      id: 'terrain-depth',
+      data: [VIEW_STATE],
+      getPolygon: ({longitude, latitude}) => [
+        [longitude - 0.02, latitude - 0.02, 0],
+        [longitude + 0.02, latitude - 0.02, 0],
+        [longitude + 0.02, latitude + 0.02, 0],
+        [longitude - 0.02, latitude + 0.02, 0]
+      ],
+      operation: 'terrain+draw'
+    });
+    const overlay = new ColumnLayer({
+      id: 'above-terrain',
+      data: [VIEW_STATE],
+      getPosition: d => [d.longitude, d.latitude],
+      radius: 100,
+      extruded: true,
+      getElevation: 1000,
+      pickable: true,
+      extensions: [new TerrainExtension()],
+      terrainDrawMode: 'drape'
+    });
+    try {
+      await updateDeckProps(deck, {layers: [terrain, overlay]});
+      await updateDeckProps(deck, {
+        layers: {
+          'removing terrain': [overlay],
+          'removing extension': [terrain, overlay.clone({extensions: []})],
+          'hiding terrain': [terrain.clone({visible: false}), overlay]
+        }[change]
+      });
+      const depthLayers = vi.spyOn(deck.deckPicker, '_getDepthLayers');
+      const pick = deck.pickObject({x: 250, y: 275, unproject3D: true});
+      expect(pick?.layer?.id).toBe(overlay.id);
+      expect(depthLayers.mock.results[0].value.map(layer => layer.id)).toEqual([overlay.id]);
+      expect(pick?.coordinate?.[2]).toBeCloseTo(1000, 0);
+    } finally {
+      const gl = deck.getCanvas()?.getContext('webgl2');
+      deck.finalize();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+);
+
+test.each([true, false])(
+  'pickingTest#terrain and flat canvases keep independent depth with terrain first=%s',
+  async terrainFirst => {
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const canvases = ['surface', 'flat'].map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.id = id;
+      canvas.width = canvas.height = 128;
+      parent.appendChild(canvas);
+      return canvas;
+    });
+    const terrain = new SolidPolygonLayer({
+      id: 'surface-layer',
+      pickable: true,
+      operation: 'terrain+draw',
+      data: [
+        [
+          [-0.02, -0.02, 400],
+          [0.02, -0.02, 400],
+          [0.02, 0.02, 400],
+          [-0.02, 0.02, 400]
+        ]
+      ],
+      getPolygon: polygon => polygon
+    });
+    const overlay = new ColumnLayer({
+      id: 'overlay',
+      data: [[0, 0]],
+      getPosition: position => position,
+      getElevation: 1000,
+      radius: 125,
+      pickable: true,
+      extensions: [new TerrainExtension()],
+      terrainDrawMode: 'drape'
+    });
+    const points = new ScatterplotLayer({
+      id: 'offset',
+      pickable: true,
+      data: [[0.005, 0]],
+      getPosition: position => position,
+      getRadius: 50,
+      extensions: [new TerrainExtension()]
+    });
+    const deck = new Deck({
+      parent,
+      deviceProps: {type: 'webgl'},
+      width: 128,
+      height: 128,
+      useDevicePixels: false,
+      _canvases: terrainFirst ? canvases : canvases.reverse(),
+      views: canvases.map(canvas => new MapView({id: canvas.id, canvasId: canvas.id})),
+      initialViewState: {longitude: 0, latitude: 0, zoom: 12},
+      layers: [terrain, overlay, points],
+      layerFilter: ({layer, viewport}) => layer.id !== terrain.id || viewport.id === 'surface'
+    });
+    try {
+      await vi.waitFor(() => expect(overlay.internalState).toBeTruthy());
+      deck.redraw('check both canvases');
+      const effect = deck.effectManager.getEffects().find(effect => effect.id === 'terrain-effect');
+      const heightMap = effect.heightMap.getRenderFramebuffer();
+      expect(heightMap).toBeTruthy();
+      const cover = effect.terrainCovers.get(terrain.id);
+      expect(cover).toBeTruthy();
+      for (const canvasId of ['surface', 'flat', 'surface']) {
+        const pick = deck.pickObject({x: 64, y: 64, canvasId, unproject3D: true});
+        expect(pick?.layer?.id, canvasId).toBe(overlay.id);
+        expect(pick?.coordinate?.[2], canvasId).toBeCloseTo(canvasId === 'surface' ? 400 : 1000, 0);
+        const [x, y] = deck.getViewports({canvasId})[0].project([0.005, 0]);
+        const offsetPick = deck.pickObject({
+          x,
+          y,
+          canvasId,
+          layerIds: [points.id],
+          unproject3D: true
+        });
+        expect(offsetPick?.layer?.id, canvasId).toBe(points.id);
+        expect(offsetPick?.coordinate?.[2], canvasId).toBeCloseTo(
+          canvasId === 'surface' ? 400 : 0,
+          0
+        );
+      }
+      // Each color read can still be pending when the next canvas draws.
+      const pending = canvases.flatMap(canvas => {
+        const canvasId = canvas.id;
+        const [x, y] = deck.getViewports({canvasId})[0].project([0.005, 0]);
+        return [
+          deck.pickObjectAsync({x: 64, y: 64, canvasId, unproject3D: true}),
+          deck.pickObjectAsync({x, y, canvasId, layerIds: [points.id], unproject3D: true})
+        ];
+      });
+      deck.redraw('draw while depth queries are pending');
+      const hits = await Promise.all(pending);
+      for (const [index, canvas] of canvases.entries()) {
+        expect(hits[index * 2]?.coordinate?.[2], canvas.id).toBeCloseTo(
+          canvas.id === 'surface' ? 400 : 1000,
+          0
+        );
+        expect(hits[index * 2 + 1]?.coordinate?.[2], canvas.id).toBeCloseTo(
+          canvas.id === 'surface' ? 400 : 0,
+          0
+        );
+      }
+      deck.setProps({viewState: {longitude: 0, latitude: 0, zoom: 12, pitch: 45}});
+      // A hover pick may run against a rebuilt viewport before its first redraw.
+      const viewport = deck.getViewports({canvasId: 'surface'})[0];
+      const [x, y] = viewport.project([0.005, 0, 400]);
+      const tiltedPick = await deck.pickObjectAsync({
+        x,
+        y,
+        canvasId: 'surface',
+        layerIds: [points.id]
+      });
+      expect(tiltedPick?.layer?.id).toBe(points.id);
+      deck.redraw('check target reuse');
+      expect(effect.heightMap.getRenderFramebuffer()).toBe(heightMap);
+      expect(effect.terrainCovers.get(terrain.id)).toBe(cover);
+    } finally {
+      deck.finalize();
+      parent.remove();
+    }
+  }
+);
 
 test('pickingTest#mask layers', async () => {
   // At zoom 0 with a 500x550 canvas, world [x, 0] draws at screen [250 + x, 275]
