@@ -1,0 +1,35 @@
+name: refresh-older-llm-docs
+
+# The site root serves the Markdown docs of older releases, such as /9.4/llms.txt. They are built from
+# the older release branches whenever the latest release branch deploys, so this starts that deploy.
+# GitHub reads this file from the branch that was pushed, so each release branch needs a copy.
+on:
+  push:
+    branches:
+      - '*-release'
+    paths:
+      - 'docs/**'
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'visgl'
+
+    permissions:
+      actions: write
+
+    steps:
+      - name: Deploy the latest release's website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RELEASE="${GITHUB_REF_NAME%-release}"
+          LATEST=$(npm show deck.gl@latest version | grep -o -E "^[0-9]+\.[0-9]+")
+          OLDEST=$(printf '%s\n' "${RELEASE}" "${LATEST}" | sort -V | head -n 1)
+          # The latest release deploys itself, and a newer one has no published docs yet.
+          if [ "${RELEASE}" = "${LATEST}" ] || [ "${RELEASE}" != "${OLDEST}" ]; then
+            echo "${GITHUB_REF_NAME} is not older than ${LATEST}-release."
+            exit 0
+          fi
+          gh workflow run website.yml --ref "${LATEST}-release"
