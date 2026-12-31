@@ -13,8 +13,7 @@ import {
   CullingVolume,
   Plane,
   AxisAlignedBoundingBox,
-  OrientedBoundingBox,
-  makeOrientedBoundingBoxFromPoints
+  OrientedBoundingBox
 } from '@math.gl/geometry/culling';
 import {lngLatToWorld, MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import {Bounds, TileIndex, ZRange} from './types';
@@ -29,24 +28,8 @@ const VIEW_SAMPLES = 8;
 const AREA_SAMPLES = 16;
 /** Tolerance in degrees for detecting a position that the CRS moved. */
 const EPSILON = 1e-9;
-// for calculating bounding volume of a tile in a non-web-mercator viewport
-const REF_POINTS_5 = [
-  [0.5, 0.5],
-  [0, 0],
-  [0, 1],
-  [1, 0],
-  [1, 1]
-]; // 4 corners and center
-const REF_POINTS_9 = REF_POINTS_5.concat([
-  [0, 0.5],
-  [0.5, 0],
-  [1, 0.5],
-  [0.5, 1]
-]); // 4 corners, center and 4 mid points
-const REF_POINTS_11 = REF_POINTS_9.concat([
-  [0.25, 0.5],
-  [0.75, 0.5]
-]); // 2 additional points on equator for top tile
+/** Conversion factor from degrees to radians. */
+const DEGREES_TO_RADIANS = Math.PI / 180;
 
 /** Corners and quarter points in order around the tile. */
 const EDGE_POINTS = [
@@ -137,7 +120,7 @@ class OSMNode {
       return false;
     }
 
-    const boundingVolume = this.getBoundingVolume(elevationBounds, offset, project, !isGlobe);
+    const boundingVolume = this.getBoundingVolume(elevationBounds, offset, project, isGlobe);
     const isPartial = boundingVolume === PARTIAL_BOUNDING_VOLUME;
     if (!boundingVolume || isPartial) {
       // Some reference points of the tile are not in the area of use of the custom projection.
@@ -215,31 +198,21 @@ class OSMNode {
     return result;
   }
 
+  /** Returns true if the curve of the globe hides the tile from the camera. */
   beyondHorizon(
     cameraPosition: number[],
     project: (xyz: number[]) => number[],
     elevation: number
   ): boolean {
-    const cx = cameraPosition[0];
-    const cy = cameraPosition[1];
-    const cz = cameraPosition[2];
-    const cMag = Math.sqrt(cx * cx + cy * cy + cz * cz);
+    const radius = Math.hypot(...project([0, 0, elevation]));
+    return getGlobeReach(cameraPosition, this.getLngLatBounds()) <= radius;
+  }
 
-    const camLng = (Math.atan2(cx, -cy) * 180) / Math.PI;
-    const camLat = (Math.asin(cz / cMag) * 180) / Math.PI;
-
+  /** Returns the edges of the tile in WGS84 degrees. */
+  getLngLatBounds(): Bounds {
     const [west, north] = osmTile2lngLat(this.x, this.y, this.z);
     const [east, south] = osmTile2lngLat(this.x + 1, this.y + 1, this.z);
-
-    const tileCenterLng = (west + east) / 2;
-    const wrappedCamLng = tileCenterLng + (((camLng - tileCenterLng + 540) % 360) - 180);
-    const closestLng = Math.max(west, Math.min(wrappedCamLng, east));
-    const closestLat = Math.max(south, Math.min(camLat, north));
-
-    const closest = project([closestLng, closestLat, elevation]);
-    const dot = closest[0] * cx + closest[1] * cy + closest[2] * cz;
-    const magSq = closest[0] * closest[0] + closest[1] * closest[1] + closest[2] * closest[2];
-    return dot <= magSq;
+    return [west, south, east, north];
   }
 
   insideBounds([minX, minY, maxX, maxY]: Bounds): boolean {
@@ -257,24 +230,25 @@ class OSMNode {
   /**
    * Returns the tile's bounding volume. Returns `null` if no sample projects.
    * Returns {@link PARTIAL_BOUNDING_VOLUME} if the samples give unreliable bounds.
-   * @param curvedEdges - Use extra samples and a margin for curved tile edges.
+   * @param isGlobe - The projection is a globe, where the box needs no samples.
    */
   getBoundingVolume(
     zRange: ZRange,
     worldOffset: number,
     project: ((xyz: number[]) => number[]) | null,
-    curvedEdges = false
+    isGlobe = false
   ) {
+    if (project && isGlobe) {
+      const [minRadius, maxRadius] = zRange.map(elevation =>
+        Math.hypot(...project([0, 0, elevation]))
+      );
+      return makeGlobeBoundingBox(this.getLngLatBounds(), minRadius, maxRadius);
+    }
     if (project) {
       // Custom projection
       // Estimate bounding box from sample points
       // At low zoom level we need more samples to calculate the bounding volume correctly
-      let refPoints: number[][];
-      if (curvedEdges) {
-        refPoints = this.z < 1 ? CURVED_REF_POINTS_TOP : CURVED_REF_POINTS;
-      } else {
-        refPoints = this.z < 1 ? REF_POINTS_11 : this.z < 2 ? REF_POINTS_9 : REF_POINTS_5;
-      }
+      const refPoints = this.z < 1 ? CURVED_REF_POINTS_TOP : CURVED_REF_POINTS;
 
       // Convert from tile-relative coordinates to common space
       const refPointPositions: number[][] = [];
@@ -296,15 +270,12 @@ class OSMNode {
         // They do not show where the tile is.
         return validCount ? PARTIAL_BOUNDING_VOLUME : null;
       }
-      if (curvedEdges) {
-        const stride = zRange[0] !== zRange[1] ? 2 : 1;
-        if (!addEdgeMargin(refPointPositions, stride)) {
-          // The reference points do not show where the tile is
-          return PARTIAL_BOUNDING_VOLUME;
-        }
-        return makeTileBoundingBox(refPointPositions, stride);
+      const stride = zRange[0] !== zRange[1] ? 2 : 1;
+      if (!addEdgeMargin(refPointPositions, stride)) {
+        // The reference points do not show where the tile is
+        return PARTIAL_BOUNDING_VOLUME;
       }
-      return makeOrientedBoundingBoxFromPoints(refPointPositions);
+      return makeTileBoundingBox(refPointPositions, stride);
     }
 
     // Use WebMercator projection
@@ -319,6 +290,64 @@ class OSMNode {
       [originX + extent, originY + extent, zRange[1]]
     );
   }
+}
+
+/**
+ * Returns the greatest dot product of a direction and a position in WGS84 bounds, on a globe
+ * with a radius of 1.
+ */
+function getGlobeReach([x, y, z]: number[], [west, south, east, north]: Bounds): number {
+  // The position is on the meridian of the bounds that is closest to the direction
+  const lngOffset = Math.atan2(x, -y) / DEGREES_TO_RADIANS - (west + east) / 2;
+  const lngDistance = Math.abs(lngOffset - 360 * Math.round(lngOffset / 360));
+  const lngOutside = Math.max(lngDistance - (east - west) / 2, 0);
+  const horizontal = Math.hypot(x, y) * Math.cos(lngOutside * DEGREES_TO_RADIANS);
+  // If this meridian is on the far side of the globe, the position is at the north or south edge
+  const closestLat = Math.atan2(z, horizontal) / DEGREES_TO_RADIANS;
+  const lats = [south, Math.max(south, Math.min(closestLat, north)), north];
+  return Math.max(
+    ...lats.map(lat => {
+      const latRadians = lat * DEGREES_TO_RADIANS;
+      return horizontal * Math.cos(latRadians) + z * Math.sin(latRadians);
+    })
+  );
+}
+
+/**
+ * Returns a box that encloses the curved surface in WGS84 bounds on a globe, between two radii.
+ * The axes of the box point to the east, to the north and up at the center of the bounds.
+ */
+function makeGlobeBoundingBox(
+  bounds: Bounds,
+  minRadius: number,
+  maxRadius: number
+): OrientedBoundingBox {
+  const [west, south, east, north] = bounds;
+  const lng = ((west + east) / 2) * DEGREES_TO_RADIANS;
+  const lat = ((south + north) / 2) * DEGREES_TO_RADIANS;
+  const [sinLng, cosLng] = [Math.sin(lng), Math.cos(lng)];
+  const [sinLat, cosLat] = [Math.sin(lat), Math.cos(lat)];
+  const axes = [
+    [cosLng, sinLng, 0],
+    [-sinLng * sinLat, cosLng * sinLat, cosLat],
+    [sinLng * cosLat, -cosLng * cosLat, sinLat]
+  ];
+  const getMaxDistance = (axis: number[]) => {
+    const reach = getGlobeReach(axis, bounds);
+    return reach * (reach > 0 ? maxRadius : minRadius);
+  };
+
+  const center = [0, 0, 0];
+  const halfAxes: number[] = [];
+  for (const axis of axes) {
+    const max = getMaxDistance(axis);
+    const min = -getMaxDistance(axis.map(value => -value));
+    for (let i = 0; i < 3; i++) {
+      center[i] += (axis[i] * (min + max)) / 2;
+      halfAxes.push((axis[i] * (max - min)) / 2);
+    }
+  }
+  return new OrientedBoundingBox(center, halfAxes);
 }
 
 /**
