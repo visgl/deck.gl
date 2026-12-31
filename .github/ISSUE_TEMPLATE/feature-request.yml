@@ -1,7 +1,7 @@
 name: Feature Request
 description: Request for a new feature or enhancement
 title: "[Feat]"
-labels: feature
+type: Feature
 body:
 - type: markdown
   attributes:

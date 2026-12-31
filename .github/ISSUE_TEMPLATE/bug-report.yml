@@ -1,7 +1,7 @@
 name: Bug Report
 description: Something does not work as expected
 title: "[Bug]"
-labels: bug
+type: Bug
 body:
 - type: markdown
   attributes:
@@ -11,8 +11,14 @@ body:
       If you are unsure whether it is a bug in your own implementation or the library itself, consider starting a conversation in [Discussions](https://github.com/visgl/deck.gl/discussions) instead.
 - type: textarea
   attributes:
-    label: Description
-    description: What you're experiencing.
+    label: Impact
+    description: What people see, and who runs into it, in one to three sentences.
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: The bug
+    description: What deck.gl does wrong, in one or two sentences. Add a screenshot if it is visible.
   validations:
     required: true
 - type: dropdown
@@ -41,8 +47,9 @@ body:
     label: Steps to Reproduce
     description: |
       Providing the following could help us resolve this issue faster:
-        - A Codepen that reproduces the behavior. A good starting point is the "edit in CodePen" links in the layer documentations.
-        - A sample of your dataset
+        - A page that anyone can run, such as a CodePen or one HTML file, with the deck.gl version in the script URL. A good starting point is the "edit in CodePen" links in the layer documentations.
+        - A few rows of public or made-up data. Please leave out private data and access tokens.
+        - The last version that worked, if it used to work
   validations:
     required: true
 - type: textarea
@@ -63,5 +70,11 @@ body:
   attributes:
     label: Logs
     description: Check the browser console for any relevant errors or warnings.
+  validations:
+    required: false
+- type: textarea
+  attributes:
+    label: Cause and suggested fix
+    description: Optional. If you looked into it, tell us what you found and how you would fix it.
   validations:
     required: false

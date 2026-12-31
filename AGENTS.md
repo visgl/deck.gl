@@ -44,11 +44,22 @@ them before you write code.
 - Do not open issues or PRs, or post comments, unless the contributor asks you to.
 - Make sure the contributor can explain the change before it goes up for review.
 
+## Issues
+
+- Follow `dev-docs/issue-guidelines.md`. Search open and closed issues and PRs first, and tell the
+  contributor about any that overlap.
+- Start a bug report with `Impact`: what people see and who runs into it, without internals. Then
+  `The bug`, `Reproduction`, `Why` and `Suggested fix`.
+- The reproduction is one page or small npm project that uses a published version and public data.
+  Run it before filing and paste its real output. If the bug is visible, add an image with the
+  version written in it.
+
 ## Pull Request Descriptions
 
 - Follow `dev-docs/pr-description-guidelines.md`. Use the headings from
   `.github/pull_request_template.md` as they are: an issue reference, an optional
-  `#### Background` and a `#### Change List`. Do not add `Test plan` or `Validation` sections.
+  `#### Background`, a `#### Usage` snippet for a new feature or a new or changed public API, and a
+  `#### Change List`. Do not add `Test plan` or `Validation` sections.
 - Keep it short. Most good descriptions are under 900 characters. Background is one to three
   present-tense sentences on what is wrong or missing today; remove it if the linked issue already
   explains it.
@@ -57,6 +68,7 @@ them before you write code.
   Include updated golden images (and why), removed workarounds, and deleted or skipped tests. Put
   the reasoning and impact of a breaking change as sub-bullets under it. End with `Unit tests`,
   `Render tests`, `Documentation` and `Upgrade guide` as applicable.
+- Add a before/after image when the change is visible, with the version written in each panel.
 - State how the change was verified in one line or as Change List bullets, listing what was
   actually run. Do not leave checkboxes for the reviewer.
 - Do not add footers, emoji, links to tool sessions, `Co-Authored-By` lines, or tables of files.
