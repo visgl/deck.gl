@@ -150,6 +150,13 @@ requires React 19. To move from the previous API, see
   longer experimental. Import them without the underscore.
 - [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep
   terrain and 3D Tiles below the ellipsoid visible in top-down views.
+- `GlobeView` hides more of what is behind the globe. v10 adds
+  [`PointCloudLayer`](./api-reference/layers/point-cloud-layer.md) to the layers that hide points,
+  icons and text on the far side, and keep raised objects visible past the horizon. `IconLayer`,
+  `TextLayer` and billboard `ScatterplotLayer` do this since v9.4.2. `LineLayer` and `ArcLayer` draw
+  with the view's default back-face culling, also since v9.4.2.
+- Picking finds large [`Tile3DLayer`](./api-reference/geo-layers/tile-3d-layer.md) tiles whose center
+  is far from the pointer, on `MapView` and `GlobeView`.
 - On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and
   point-cloud tiles, are lit by their local east, north and up.
 
@@ -307,7 +314,7 @@ deck.gl v9.4 brings numerous view and controller improvements on top of the subs
 - [Tile3DLayer](./api-reference/geo-layers/tile-3d-layer.md) renders correctly on `GlobeView`.
 - The [`project` shader module](./api-reference/core/project.md#project_common_position_to_flat) adds `project_common_position_to_flat` and its wrapped and continuous variants, so extensions and custom layers can test bounds or sample textures computed in flat Web Mercator space while rendering on the globe.
 - [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes render the same in `GlobeView` as in `MapView`.
-- [IconLayer](./api-reference/layers/icon-layer.md), [TextLayer](./api-reference/layers/text-layer.md), [PointCloudLayer](./api-reference/layers/point-cloud-layer.md) and billboard [ScatterplotLayer](./api-reference/layers/scatterplot-layer.md) render on `GlobeView`: objects behind the globe are hidden, objects near the horizon are no longer clipped by the globe's surface, and objects with altitude stay visible past the ground horizon. The [`project` shader module](./api-reference/core/project.md#project_globe_is_occluded) exposes `project_globe_is_occluded` and `project_globe_billboard_clipspace` for custom billboard layers.
+- [IconLayer](./api-reference/layers/icon-layer.md), [TextLayer](./api-reference/layers/text-layer.md) and billboard [ScatterplotLayer](./api-reference/layers/scatterplot-layer.md) render on `GlobeView`: objects behind the globe are hidden, objects near the horizon are no longer clipped by the globe's surface, and objects with altitude stay visible past the ground horizon. The [`project` shader module](./api-reference/core/project.md#project_globe_is_occluded) exposes `project_globe_is_occluded` and `project_globe_billboard_clipspace` for custom billboard layers.
 - [`ClipExtension`](./api-reference/extensions/clip-extension.md) clips by geometry on `GlobeView`, and `clipBounds` may cross the antimeridian, e.g. `[170, -20, -170, 20]`.
 - [LineLayer](./api-reference/layers/line-layer.md) and [ArcLayer](./api-reference/layers/arc-layer.md) render on `GlobeView` with its default back-face culling; the `cullMode: 'none'` workaround is no longer needed.
 - [`GlobeController`](./api-reference/core/globe-controller.md) now supports bearing and pitch, including shift/right-click drag and multi-touch rotation, as well as inertial spinning after a fling gesture.
