@@ -11,6 +11,7 @@ import {
   processPickInfo,
   getLayerPickingInfo,
   getEmptyPickingInfo,
+  getPickedCoordinate,
   PickingInfo
 } from './picking/pick-info';
 import type {RenderStats} from '../passes/layers-pass';
@@ -164,7 +165,7 @@ export default class DeckPicker {
     const layer = lastPickedLayerId ? layers.find(l => l.id === lastPickedLayerId) : null;
     const viewport =
       (lastPickedViewportId && viewports.find(v => v.id === lastPickedViewportId)) || viewports[0];
-    const coordinate = viewport && viewport.unproject([x - viewport.x, y - viewport.y]);
+    const coordinate = viewport && getPickedCoordinate(viewport, [x - viewport.x, y - viewport.y]);
 
     const info = {
       x,

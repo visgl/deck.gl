@@ -4,6 +4,7 @@
 
 import {test, expect, vi} from 'vitest';
 import {Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import type {PickingInfo} from '@deck.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
@@ -1496,6 +1497,89 @@ test('Deck#async pointerdown delays click callback until picking resolves', asyn
 
   expect(clicked, 'click callback uses resolved pointerdown picking info').toEqual([7]);
 
+  deck.finalize();
+});
+
+test('Deck#async drag callbacks follow the pointer', async () => {
+  const drags: {type: string; x: number; coordinate?: number[]; index: number}[] = [];
+  const recordDrag = (type: string) => (info: PickingInfo) => {
+    drags.push({type, x: info.x, coordinate: info.coordinate, index: info.index});
+  };
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    pickAsync: 'async',
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [],
+    onDragStart: recordDrag('start'),
+    onDrag: recordDrag('drag'),
+    onDragEnd: recordDrag('end')
+  });
+
+  await waitForRender(deck);
+
+  const pointerDownPick = createDeferred<ReturnType<typeof createPointPickResult>>();
+  // @ts-expect-error testing private method override
+  deck._pickAsync = () => pointerDownPick.promise;
+
+  const [viewport] = deck.getViewports();
+  deck._onPointerDown({offsetCenter: {x: 0, y: 0.5}} as never);
+  deck._onEvent({type: 'panstart', offsetCenter: {x: 0.25, y: 0.5}} as never);
+  deck._onEvent({type: 'panmove', offsetCenter: {x: 0.5, y: 0.5}} as never);
+  expect(drags, 'drag callbacks wait for pointerdown picking').toEqual([]);
+
+  pointerDownPick.resolve(createPointPickResult({index: 7}));
+  await sleep(0);
+  deck._onEvent({type: 'panend', offsetCenter: {x: 0.75, y: 0.5}} as never);
+  await sleep(0);
+
+  expect(drags, 'position follows the pointer and the picked object stays').toEqual([
+    {type: 'start', x: 0.25, coordinate: viewport.unproject([0.25, 0.5]), index: 7},
+    {type: 'drag', x: 0.5, coordinate: viewport.unproject([0.5, 0.5]), index: 7},
+    {type: 'end', x: 0.75, coordinate: viewport.unproject([0.75, 0.5]), index: 7}
+  ]);
+
+  deck.finalize();
+});
+
+test.each([
+  ['is not finite', () => [NaN, NaN]],
+  [
+    'throws',
+    () => {
+      throw new Error('outside of the projection');
+    }
+  ]
+])('Deck#async drag has no coordinate where unproject %s', async (_, unproject) => {
+  const coordinates: unknown[] = [];
+  const errors: Error[] = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    pickAsync: 'async',
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [],
+    onDrag: info => coordinates.push(info.coordinate),
+    onError: error => errors.push(error)
+  });
+
+  await waitForRender(deck);
+
+  // @ts-expect-error testing private method override
+  deck._pickAsync = () => Promise.resolve(createPointPickResult({index: 7}));
+  deck._onPointerDown({offsetCenter: {x: 0, y: 0.5}} as never);
+  // A stand-in for a projection that has no inverse at this position
+  const viewport = Object.create(deck.getViewports()[0], {unproject: {value: unproject}});
+  const spy = vi.spyOn(deck, 'getViewports').mockReturnValue([viewport]);
+  deck._onEvent({type: 'panmove', offsetCenter: {x: 0.5, y: 0.5}} as never);
+  await sleep(0);
+
+  expect(coordinates).toEqual([null]);
+  expect(errors).toEqual([]);
+
+  spy.mockRestore();
   deck.finalize();
 });
 

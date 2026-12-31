@@ -29,6 +29,17 @@ export interface GetPickingInfoParams<DataT = any, ExtraInfo = {}> {
   sourceLayer: Layer | null;
 }
 
+/** Unprojects a point relative to the viewport. Returns null where the projection has no inverse. */
+export function getPickedCoordinate(viewport: Viewport, point: number[]): number[] | null {
+  try {
+    const coordinate = viewport.unproject(point);
+    return coordinate.every(Number.isFinite) ? coordinate : null;
+  } catch {
+    // A visible screen position can fall outside the projection's inverse domain.
+    return null;
+  }
+}
+
 /** Generates some basic information of the picking action: x, y, coordinates etc.
  * Regardless if anything is picked
  */
@@ -60,13 +71,7 @@ export function getEmptyPickingInfo({
     if (z !== undefined) {
       point[2] = z;
     }
-    try {
-      coordinate = pickedViewport.unproject(point);
-      if (!coordinate.every(Number.isFinite)) coordinate = null;
-    } catch {
-      // A visible screen position can fall outside the projection's inverse domain.
-      coordinate = null;
-    }
+    coordinate = getPickedCoordinate(pickedViewport, point);
   }
 
   return {

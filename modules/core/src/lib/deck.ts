@@ -2051,8 +2051,20 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._lastPointerDownInfoPromise ||
       Promise.resolve(this._getLastPointerDownPickingInfo(pos.x, pos.y, canvasId, layers));
 
+    // The viewport can move before the pointerdown pick resolves
+    const viewports = this.getViewports({x: pos.x, y: pos.y, canvasId});
+
     pointerDownInfoPromise
-      .then(info => {
+      .then(pointerDownInfo => {
+        const isClick = eventHandlerProp === 'onClick';
+        const info =
+          isClick || !this.deckPicker
+            ? pointerDownInfo
+            : // A drag keeps the object picked on pointerdown and follows the pointer
+              (this.deckPicker.getLastPickedObject(
+                {x: pos.x, y: pos.y, layers, viewports},
+                pointerDownInfo
+              ) as PickingInfo);
         this._dispatchPickingEvent(info, event);
       })
       .catch(error => this.props.onError?.(error));
