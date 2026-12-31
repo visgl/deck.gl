@@ -697,6 +697,22 @@ The TextLayer has full support for Unicode characters. To reference a Unicode ch
 
 At the moment this layer doesn't render multi-color emojis.
 
+### Right-to-left text
+
+For right-to-left labels, use [mapbox-gl-rtl-text](https://github.com/mapbox/mapbox-gl-rtl-text) in `getText` to shape Arabic letters and put the characters in visual order:
+
+```js
+import {applyArabicShaping, processBidirectionalText} from '@mapbox/mapbox-gl-rtl-text';
+
+const layer = new TextLayer({
+  data,
+  characterSet: 'auto',
+  getText: d => processBidirectionalText(applyArabicShaping(d.name), []).join('\n')
+});
+```
+
+To wrap a label, pass the line break positions as the second argument to `processBidirectionalText`. Leave `maxWidth` at its default of `-1`.
+
 ### Font Atlas Cache Limit
 
 To conserve memory, DeckGL caches the most 3 used `fontAtlas` by default. Creating a `fontAtlas` is a CPU intesive operation specially if `fontSettings.sdf` is set to `true`. 
