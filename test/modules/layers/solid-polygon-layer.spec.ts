@@ -69,6 +69,61 @@ test('SolidPolygonLayer#binary positions without preprojection remain in world c
   }
 });
 
+test.for(['webgl', 'webgpu'] as const)(
+  'SolidPolygonLayer#switches between binary XY and XYZ rows on %s',
+  async (backend, {skip}) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!testDevice) {
+      skip();
+      return;
+    }
+    const viewport = new MapView().makeViewport({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1}
+    });
+    const manager = new LayerManager(testDevice, {viewport});
+    manager.setProps({
+      onError: error => {
+        throw error;
+      }
+    });
+    try {
+      for (const binary of [true, false, true, false]) {
+        const layer = new SolidPolygonLayer({
+          id: 'changing-positions',
+          data: binary
+            ? {
+                length: 1,
+                startIndices: [0, 4],
+                attributes: {
+                  getPolygon: {value: new Float64Array([0, 0, 0, 1, 1, 0, 0, 0]), size: 2},
+                  indices: new Uint32Array([0, 1, 2])
+                }
+              }
+            : [
+                {
+                  polygon: [
+                    [0, 0, 0],
+                    [0, 1, 0],
+                    [1, 0, 0],
+                    [0, 0, 0]
+                  ]
+                }
+              ],
+          positionFormat: 'XYZ',
+          _normalize: !binary
+        });
+        manager.setLayers([layer]);
+        const positions = layer.getAttributeManager()!.getAttributes().vertexPositions;
+        expect(positions.getAccessor().size).toBe(binary ? 2 : 3);
+      }
+    } finally {
+      manager.finalize();
+    }
+  }
+);
+
 test('SolidPolygonLayer#WebGPU binary extruded polygons', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) {

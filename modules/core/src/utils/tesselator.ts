@@ -96,9 +96,13 @@ export default abstract class Tesselator<GeometryT, NormalizedGeometryT, ExtraOp
         buffers.vertexPositions = geometryBuffer;
       }
     }
+    const hadGeometryBuffer = Boolean(this.geometryBuffer);
     this.geometryBuffer = buffers.vertexPositions;
+    // An external buffer is not copied to `attributes`, and `vertexStarts` can be the index array of
+    // the user. The first update without the buffer must rebuild all rows, not only the changed ones.
+    const needsFullUpdate = hadGeometryBuffer && !this.geometryBuffer;
 
-    if (Array.isArray(dataChanged)) {
+    if (Array.isArray(dataChanged) && !needsFullUpdate) {
       // is partial update
       for (const dataRange of dataChanged as {startRow: number; endRow?: number}[]) {
         this._rebuildGeometry(dataRange);
