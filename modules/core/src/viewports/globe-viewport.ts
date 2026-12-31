@@ -88,6 +88,8 @@ export type GlobeViewportOptions = {
   nearZ?: number;
   /** Optionally override the far plane position. `farZMultiplier` is ignored if `farZ` is supplied. */
   farZ?: number;
+  /** Highest elevation in meters used to extend the automatic far plane above the globe surface. Default `0`. */
+  maximumElevation?: number;
   /** Subdivision intervals around the earth. Default 0 disables subdivision. */
   resolution?: number;
 };
@@ -135,9 +137,24 @@ export default class GlobeViewport extends Viewport {
     // Adjust far plane for pitch — tilted camera can see further across the globe
     const pitchRadians = pitch * DEGREES_TO_RADIANS;
     const nearZ = opts.nearZ ?? nearZMultiplier;
+    const targetElevation = Math.max(
+      0,
+      Number.isFinite(opts.position?.[2]) ? opts.position![2] : 0
+    );
+    const maxElevation = Math.max(
+      0,
+      Number.isFinite(opts.maximumElevation) ? opts.maximumElevation! : 0
+    );
+    const extraElevationUnits =
+      targetElevation + maxElevation > 0
+        ? ((targetElevation + maxElevation) / EARTH_RADIUS) * GLOBE_RADIUS
+        : 0;
     const farZ =
       opts.farZ ??
-      (altitude + (GLOBE_RADIUS * 2 * scale) / height / Math.max(Math.cos(pitchRadians), 0.1)) *
+      (altitude +
+        ((GLOBE_RADIUS * 2 + extraElevationUnits * 1.01) * scale) /
+          height /
+          Math.max(Math.cos(pitchRadians), 0.1)) *
         farZMultiplier;
 
     // Calculate view matrix
