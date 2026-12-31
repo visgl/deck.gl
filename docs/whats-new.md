@@ -2,6 +2,15 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+Release date: TBD
+
+### Interaction
+
+- [`getCursor`](./api-reference/core/deck.md#getcursor) receives `shiftKey`, `ctrlKey`, `altKey` and
+  `metaKey`, so the cursor can reflect modifier-key interactions such as Shift + drag selection.
+
 ## deck.gl v10
 
 Release date: December 2026
