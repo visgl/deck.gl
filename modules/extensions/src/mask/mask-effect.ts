@@ -10,7 +10,9 @@ import {
   joinLayerBounds,
   getRenderBounds,
   makeViewport,
-  getMercatorReferenceViewport,
+  getFlatReferenceViewport,
+  getFlatCommonBounds,
+  isCustomProjectionViewport,
   Bounds
 } from '../utils/projection-utils';
 // import {debugFBO} from '../utils/debug';
@@ -20,6 +22,8 @@ type Mask = {
   index: 0 | 1 | 2 | 3;
   /** Mask viewport bounds: WGS84 for geospatial views, local coordinates otherwise. */
   bounds: Bounds;
+  /** Flat common bounds of the mask viewport. Set only in a custom projection. */
+  commonBounds?: Bounds;
 };
 
 type Channel = {
@@ -28,6 +32,7 @@ type Channel = {
   layers: Layer[];
   bounds: Bounds | null;
   maskBounds: Bounds;
+  maskCommonBounds?: Bounds;
   layerBounds: Bounds[];
 };
 
@@ -174,18 +179,17 @@ export default class MaskEffect implements Effect {
 
     channelInfo.bounds = oldChannelInfo.bounds;
     channelInfo.maskBounds = oldChannelInfo.maskBounds;
+    channelInfo.maskCommonBounds = oldChannelInfo.maskCommonBounds;
     this.channels[channelInfo.index] = channelInfo;
 
     if (maskChanged || viewportChanged) {
       // Recalculate mask bounds
       this.lastViewport = viewport;
 
-      // The mask texture is rendered flat (absolute Mercator for geospatial views); layers read
-      // it back through projectToFlatCommon / project_common_position_to_flat, not the active viewport.
-      const layerBounds = joinLayerBounds(
-        channelInfo.layers,
-        getMercatorReferenceViewport(viewport)
-      );
+      // The mask texture is rendered flat (the target CRS in a custom projection, else absolute
+      // Mercator for geospatial views); layers read it back through projectToFlatCommon /
+      // project_common_position_to_flat, not the active viewport.
+      const layerBounds = joinLayerBounds(channelInfo.layers, getFlatReferenceViewport(viewport));
       channelInfo.bounds = layerBounds && getRenderBounds(layerBounds, viewport);
 
       if (maskChanged || !equals(channelInfo.bounds, oldChannelInfo.bounds)) {
@@ -203,6 +207,11 @@ export default class MaskEffect implements Effect {
           });
 
         channelInfo.maskBounds = maskViewport ? maskViewport.getBounds() : [0, 0, 1, 1];
+        // A target CRS rectangle has no WGS84 rectangle: keep its common bounds
+        channelInfo.maskCommonBounds =
+          maskViewport && isCustomProjectionViewport(maskViewport)
+            ? getFlatCommonBounds(maskViewport)
+            : undefined;
 
         // @ts-ignore (2532) This method is only called from preRender where maskPass is defined
         maskPass.render({
@@ -230,7 +239,8 @@ export default class MaskEffect implements Effect {
     // @ts-ignore (2532) This method is only called from preRender where masks is defined
     this.masks[channelInfo.id] = {
       index: channelInfo.index,
-      bounds: channelInfo.maskBounds
+      bounds: channelInfo.maskBounds,
+      commonBounds: channelInfo.maskCommonBounds
     };
 
     return didRender;

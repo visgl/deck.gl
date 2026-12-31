@@ -9,9 +9,9 @@ import type {Layer, Viewport} from '@deck.gl/core';
 
 import {createRenderTarget} from './utils';
 import {
-  getMercatorReferenceViewport,
+  getFlatReferenceViewport,
   joinLayerBounds,
-  lngLatToMercatorCommon,
+  lngLatBoundsToFlatCommon,
   makeViewport,
   getRenderBounds,
   Bounds
@@ -121,29 +121,19 @@ export class TerrainCover {
     const targetLayer = this.targetLayer;
     let shouldRedraw = false;
 
-    // Bounds in absolute Mercator common space (matches terrain cover FBO viewport)
+    // Bounds in flat common space (matches terrain cover FBO viewport)
     if (this.tile && 'boundingBox' in this.tile) {
       if (!this.targetBounds) {
         shouldRedraw = true;
         this.targetBounds = this.tile.boundingBox;
 
-        const bottomLeftCommon = lngLatToMercatorCommon(this.targetBounds[0]);
-        const topRightCommon = lngLatToMercatorCommon(this.targetBounds[1]);
-        this.targetBoundsCommon = [
-          bottomLeftCommon[0],
-          bottomLeftCommon[1],
-          topRightCommon[0],
-          topRightCommon[1]
-        ];
+        this.targetBoundsCommon = lngLatBoundsToFlatCommon(viewport, this.targetBounds);
       }
     } else if (this.targetBounds !== targetLayer.getBounds()) {
       // console.log('bounds changed', this.bounds, '>>', newBounds);
       shouldRedraw = true;
       this.targetBounds = targetLayer.getBounds();
-      this.targetBoundsCommon = joinLayerBounds(
-        [targetLayer],
-        getMercatorReferenceViewport(viewport)
-      );
+      this.targetBoundsCommon = joinLayerBounds([targetLayer], getFlatReferenceViewport(viewport));
     }
 
     if (!this.targetBoundsCommon) {
