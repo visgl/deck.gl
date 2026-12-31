@@ -28,13 +28,17 @@ If you use deck.gl and only have time for part of this, send what you have. A pa
 
 Start with what a person notices. The internals go under Why.
 
-Before:
+Something looks wrong, from [#11811](https://github.com/visgl/deck.gl/issues/11811):
 
-> When the `widgets` prop contains two widgets with the same `id`, `WidgetManager` mounts both. On every later update another widget leaks into the DOM, and none of them is removed until `finalize()`.
+> Dashed lines made of many short pieces, such as circles and GPS tracks, have light seams across them. They look hatched instead of solid.
 
-After:
+An interaction fails, from [#11779](https://github.com/visgl/deck.gl/issues/11779):
 
-> When two widgets have the same id by mistake, each update leaves an old copy on the screen. deck.gl gives no warning, and the old copies stay even after the app empties the `widgets` prop.
+> Hover and click miss most of a large 3D tile when the camera is low and tilted. `deck.pickObject()` returns `null` for points that are clearly on the tile. This affects `Tile3DLayer` when a tile is larger than the screen.
+
+An app breaks, from [#11496](https://github.com/visgl/deck.gl/issues/11496):
+
+> An app that saves deck.gl's view state and restores it later can end up in the wrong place. An app that passes the view state to react-map-gl's `<Map>`, as our docs show, can crash the map. This affects apps that use a `MapView` with a controller, since 9.3.
 
 ### Reproduction
 
