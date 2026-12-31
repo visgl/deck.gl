@@ -4,10 +4,11 @@
 
 import {test, expect, vi} from 'vitest';
 import {LayerManager, MapView, OrthographicView} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import DeckPicker from '@deck.gl/core/lib/deck-picker';
 import {device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {Computation} from '@luma.gl/engine';
 import type {CanvasContext} from '@luma.gl/core';
 
 const DEVICE_RECT_TEST_CASES = [
@@ -343,16 +344,9 @@ test('DeckPicker#hover clears a hovered layer that becomes unpickable', () => {
   deckPicker.finalize();
 });
 
-test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async ({skip}) => {
-  const webgpuDevice = await getWebGPUTestDevice();
-  if (!webgpuDevice) {
-    skip();
-    return;
-  }
-
-  const size = 64;
-  // A 1:1 canvas context, so CSS pixels and device pixels match
-  const canvasContext = {
+/** A square canvas with one device pixel per CSS pixel. */
+function makeCanvasContext(size: number): CanvasContext {
+  return {
     getCSSSize: () => [size, size],
     getDrawingBufferSize: () => [size, size],
     cssToDeviceRatio: () => 1,
@@ -363,6 +357,17 @@ test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async
       height: 1
     })
   } as unknown as CanvasContext;
+}
+
+test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const size = 64;
+  const canvasContext = makeCanvasContext(size);
   // The view covers the top quarter of the canvas. Its dot is centered at CSS [32, 8].
   const view = new OrthographicView({id: 'top', x: 0, y: 0, width: '100%', height: '25%'});
   const viewport = view.makeViewport({
@@ -412,6 +417,75 @@ test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async
       'readback rows are in bottom-to-top order'
     ).toBeGreaterThan(size - 1 - 16);
   } finally {
+    layerManager.finalize();
+    deckPicker.finalize();
+  }
+});
+
+test('DeckPicker#large WebGPU regions return visible objects in pixel order', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  // An odd width exercises row padding and a partial workgroup at the edge.
+  const size = 1025;
+  const view = new OrthographicView();
+  const viewport = view.makeViewport({width: size, height: size, viewState: {zoom: 0}});
+  // Only the last column intersects the first marker.
+  const points = [{position: [516.5, -200]}, {position: [0, -100]}, {position: [0, 0]}];
+  const markers = new ScatterplotLayer({
+    data: points,
+    pickable: true,
+    antialiasing: false,
+    radiusUnits: 'pixels',
+    getRadius: 5
+  });
+  // The square covers the last marker. Its outline and fill have different picking colors.
+  const square = {polygon: [-40, -40, -40, 40, 40, 40, 40, -40]};
+  const polygon = new PolygonLayer({
+    data: [square],
+    positionFormat: 'XY',
+    pickable: true,
+    lineWidthUnits: 'pixels',
+    getLineWidth: 4
+  });
+  const deckPicker = new DeckPicker(webgpuDevice);
+  const layerManager = new LayerManager(webgpuDevice, {viewport});
+  const dispatch = vi.spyOn(Computation.prototype, 'dispatch');
+  try {
+    layerManager.setLayers([markers, polygon]);
+    const options = {
+      layers: layerManager.getLayers(),
+      views: {[view.id]: view},
+      viewports: [viewport],
+      effects: [],
+      onViewportActive: layerManager.activateViewport,
+      canvasContext: makeCanvasContext(size)
+    };
+    const region = {...options, x: 0, y: 0, width: size - 1, height: size - 1};
+    const [fill, stroke] = polygon.getSubLayers();
+    const hits = await deckPicker.pickObjectsAsync(region);
+    expect(hits.map(hit => hit.index)).toEqual([0, 1, 0]);
+    expect(hits[0].layer).toBe(polygon);
+    expect(hits[0].sourceLayer).toBe(stroke);
+    expect(hits[0].object).toBe(square);
+    expect(hits[1].layer).toBe(markers);
+    expect(hits[1].object).toBe(points[1]);
+    expect(hits[2].object).toBe(points[0]);
+
+    const limited = await deckPicker.pickObjectsAsync({...region, maxObjects: 2});
+    expect(limited.map(hit => hit.object)).toEqual([square, points[1]]);
+
+    // A point pick covering the same pixels still needs their exact locations.
+    const point = await deckPicker.pickObjectAsync({...options, x: 508, y: 497, radius: 530});
+    expect(point.result[0].sourceLayer).toBe(fill);
+    expect(point.result[0].object).toBe(square);
+    expect(point.result[0].devicePixel).toEqual([508, 527]);
+    expect(dispatch, 'only the two rectangles use compute').toHaveBeenCalledTimes(2);
+  } finally {
+    dispatch.mockRestore();
     layerManager.finalize();
     deckPicker.finalize();
   }
