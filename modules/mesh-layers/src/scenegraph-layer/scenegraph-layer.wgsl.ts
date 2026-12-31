@@ -168,6 +168,22 @@ fn fragmentMain(inputs: FragmentInputs, @builtin(front_facing) frontFacing: bool
     fragColor *
     textureSample(pbr_baseColorSampler, pbr_baseColorSamplerSampler, inputs.vTexCoord);
 #endif
+  fragColor.a *= pbrMaterial.baseColorFactor.a;
+#ifdef ALPHA_CUTOFF
+  pbr_applyAlphaCutoff(fragColor.a);
+#endif
+#ifdef ALPHA_VARIANTS
+  if (pbrMaterial.alphaBlendEnabled == 0) {
+    fragColor.a = inputs.vColor.a;
+  }
+#else
+#ifdef ALPHA_CUTOFF
+  fragColor.a = inputs.vColor.a;
+#endif
+#endif
+#ifdef ALPHA_OPAQUE
+  fragColor.a = inputs.vColor.a;
+#endif
 #endif
 
   fragColor.a *= layer.opacity;

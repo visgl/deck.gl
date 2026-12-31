@@ -63,7 +63,9 @@ function createSphereGeometry(scale: Scale) {
 /** Builds a smooth metallic glTF sphere with optional baked and node scaling. */
 function createSphereGLTF(
   bakedScale: Scale = [1, 1, 1],
-  nodeScale: Scale = [1, 1, 1]
+  nodeScale: Scale = [1, 1, 1],
+  alphaMode: 'OPAQUE' | 'MASK' | 'BLEND' = 'OPAQUE',
+  alpha = 1
 ): ArrayBuffer {
   const {positionBytes, normalBytes, indexBytes} = createSphereGeometry(bakedScale);
   const binary = new Uint8Array(positionBytes.byteLength * 2 + indexBytes.byteLength);
@@ -81,8 +83,9 @@ function createSphereGLTF(
     meshes: [{primitives: [{attributes: {POSITION: 0, NORMAL: 1}, indices: 2, material: 0}]}],
     materials: [
       {
+        alphaMode,
         pbrMetallicRoughness: {
-          baseColorFactor: [1, 1, 1, 1],
+          baseColorFactor: [1, 1, 1, alpha],
           metallicFactor: 1,
           roughnessFactor: 0.2
         }
@@ -228,7 +231,8 @@ function render(
 async function renderLayer(
   device: Device,
   layer: Layer,
-  effects?: LightingEffect[]
+  effects?: LightingEffect[],
+  allowEmpty = false
 ): Promise<Measure> {
   // The color texture needs COPY_SRC for the read on WebGPU.
   const texture = device.createTexture({
@@ -282,9 +286,9 @@ async function renderLayer(
       const current = measure(await readPixels(device, texture));
       if (
         previous &&
-        current.pixels > 0 &&
+        (allowEmpty || current.pixels > 0) &&
         current.pixels === previous.pixels &&
-        current.luma === previous.luma
+        (current.pixels === 0 || current.luma === previous.luma)
       ) {
         return current;
       }
@@ -299,6 +303,39 @@ async function renderLayer(
 }
 
 for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`ScenegraphLayer#flat lighting respects glTF alpha modes on ${backend}`, async ({skip}) => {
+    const device = backend === 'webgl' ? webglDevice : await getWebGPUTestDevice();
+    if (!device) {
+      skip();
+      return;
+    }
+
+    async function renderAlpha(alphaMode: 'OPAQUE' | 'MASK' | 'BLEND', alpha: number) {
+      const gltf = createSphereGLTF([1, 1, 1], [1, 1, 1], alphaMode, alpha);
+      return renderLayer(
+        device!,
+        new ScenegraphLayer({
+          scenegraph: await parse(gltf, GLTFLoader),
+          coordinateSystem: 'cartesian',
+          data: [0],
+          getPosition: [0, 0, 0],
+          sizeScale: 1,
+          getColor: [255, 255, 255, 255],
+          _lighting: 'flat'
+        }),
+        undefined,
+        alphaMode === 'MASK' && alpha < 0.5
+      );
+    }
+
+    const opaque = await renderAlpha('OPAQUE', 0.25);
+    const masked = await renderAlpha('MASK', 0.25);
+    const aboveCutoff = await renderAlpha('MASK', 0.75);
+    expect(opaque.pixels).toBeGreaterThan(0);
+    expect(masked.pixels).toBe(0);
+    expect(aboveCutoff.pixels).toBe(opaque.pixels);
+    expect(aboveCutoff.luma).toBeCloseTo(opaque.luma);
+  });
   test(`ScenegraphLayer#prefiltered environment renders on ${backend}`, async ({skip}) => {
     const device = backend === 'webgl' ? webglDevice : await getWebGPUTestDevice();
     if (!device) {
