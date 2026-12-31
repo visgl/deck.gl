@@ -438,7 +438,9 @@ const TEST_CASES = [
             height: 400
           },
           results: {
-            count: 3
+            // All 4 paths are in the rectangle. The "tiny circle" is 0.2 px wide: its vertices
+            // round to 3 float32 values of common y, so its pixels depend on that rounding.
+            count: 4
           }
         },
         {
@@ -613,7 +615,8 @@ const TEST_CASES = [
             height: 400
           },
           results: {
-            count: 33
+            // Includes the "tiny circle" path, see the pathLayer case
+            count: 34
           }
         },
         {

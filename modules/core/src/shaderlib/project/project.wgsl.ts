@@ -228,6 +228,27 @@ fn project_offset_(offset: vec4<f32>) -> vec4<f32> {
   return vec4<f32>(offset.xyz * commonUnitsPerWorldUnit, offset.w);
 }
 
+// sin(x) for |x| <= PI / 2: degree 11 minimax polynomial. The built-in sin() is not
+// precise enough on some GPUs (for example SwiftShader). Coefficients: scalar_sin of
+// Realtime Math (MIT), https://github.com/nfrechette/rtm/blob/1211b1fddc5ddb551bf05ac4708dc791f83057c0/includes/rtm/scalarf.h
+fn project_sin_(x: f32) -> f32 {
+  let x2 = x * x;
+  var r = x2 * -2.3828544692960918e-8 + 2.7521557770526783e-6;
+  r = r * x2 - 1.9840782426250314e-4;
+  r = r * x2 + 8.3333303183525942e-3;
+  r = r * x2 - 1.6666666601721269e-1;
+  r = r * x2 + 1.0;
+  return r * x;
+}
+
+// Mercator y = log(tan(PI / 4 + phi / 2)) = sign(phi) * log((1 + sin|phi|) / cos|phi|).
+// cos|phi| is sin(90 - |phi|): the subtraction in degrees is exact, thus the result keeps
+// its precision near the poles. tan() is not used: tan_fp32 is slow to compile.
+fn project_mercator_y_(latitude: f32) -> f32 {
+  let a = abs(latitude);
+  return sign(latitude) * log((1.0 + project_sin_(radians(a))) / project_sin_(radians(90.0 - a)));
+}
+
 // Projects lng/lat coordinates to a unit tile [0,1]
 fn project_mercator_(lnglat: vec2<f32>) -> vec2<f32> {
   var x = lnglat.x;
@@ -237,7 +258,7 @@ fn project_mercator_(lnglat: vec2<f32>) -> vec2<f32> {
   let y = clamp(lnglat.y, -89.9, 89.9);
   return vec2<f32>(
     radians(x) + PI,
-    PI + log(tan_fp32(PI * 0.25 + radians(y) * 0.5))
+    PI + project_mercator_y_(y)
   ) * WORLD_SCALE;
 }
 
