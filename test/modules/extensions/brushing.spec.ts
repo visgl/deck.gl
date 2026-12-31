@@ -81,3 +81,43 @@ test('BrushingExtension', () => {
 
   testLayer({Layer: ScatterplotLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
+
+test('BrushingExtension#redraws on mouse move only while enabled', () => {
+  /** Moves the pointer and returns whether the layer asks for a redraw */
+  const movePointer = (layer, x: number): boolean => {
+    layer.getNeedsRedraw({clearRedrawFlags: true});
+    layer.context.layerManager.setMousePosition({x, y: 1});
+    return Boolean(layer.getNeedsRedraw());
+  };
+
+  testLayer({
+    Layer: ScatterplotLayer,
+    testCases: [
+      {
+        title: 'enabled by default',
+        props: {
+          data: [{position: [-122.453, 37.782]}],
+          getPosition: d => d.position,
+          extensions: [new BrushingExtension()]
+        },
+        onAfterUpdate: ({layer}) => expect(movePointer(layer, 1)).toBe(true)
+      },
+      {
+        title: 'disabled',
+        updateProps: {brushingEnabled: false},
+        onAfterUpdate: ({layer}) => expect(movePointer(layer, 2)).toBe(false)
+      },
+      {
+        title: 'enabled again',
+        updateProps: {brushingEnabled: true},
+        onAfterUpdate: ({layer}) => expect(movePointer(layer, 3)).toBe(true)
+      },
+      {
+        title: 'undefined means enabled',
+        updateProps: {brushingEnabled: undefined},
+        onAfterUpdate: ({layer}) => expect(movePointer(layer, 4)).toBe(true)
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+});
