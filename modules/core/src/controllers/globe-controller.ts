@@ -117,9 +117,11 @@ class GlobeState extends MapState {
       // Boost horizontal rate by 1/cos(lat) for the polar axis, capped at 4x
       const cosLat = Math.cos(frame.latitude * DEGREES_TO_RADIANS);
       hAngle = (dx * rate) / Math.max(cosLat, 0.25);
-      // Clamp vertical angle to prevent crossing the poles
-      const maxUp = (MAX_LATITUDE - frame.latitude) * DEGREES_TO_RADIANS;
-      const maxDown = -(MAX_LATITUDE + frame.latitude) * DEGREES_TO_RADIANS;
+      // Clamp vertical angle to prevent crossing the poles. A view that already
+      // sits beyond MAX_LATITUDE keeps its latitude: a pan can move away from the
+      // pole but not toward it, instead of being pulled back to the cap.
+      const maxUp = Math.max(0, MAX_LATITUDE - frame.latitude) * DEGREES_TO_RADIANS;
+      const maxDown = Math.min(0, -(MAX_LATITUDE + frame.latitude)) * DEGREES_TO_RADIANS;
       vAngle = clamp(vAngle, maxDown, maxUp);
     }
 

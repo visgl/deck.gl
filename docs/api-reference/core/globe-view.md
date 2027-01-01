@@ -27,7 +27,7 @@ coordinate validity or limits on altitude.
 
 The goal of `GlobeView` is to provide a generic solution to rendering and navigating data in the 3D space.
 
-- Above zoom 12, `GlobeView` renders with a [WebMercatorViewport](./web-mercator-viewport.md), at the same precision as `MapView`. Below zoom 12, positions are projected with 32-bit floats; software renderers such as SwiftShader can place them hundreds of meters off.
+- Above zoom 12, `GlobeView` renders with a [WebMercatorViewport](./web-mercator-viewport.md), at the same precision as `MapView`. Beyond the Mercator latitude limit (±85.05°), it keeps using `GlobeViewport`, because Web Mercator cannot represent those latitudes. Below zoom 12, positions are projected with 32-bit floats; software renderers such as SwiftShader can place them hundreds of meters off.
 - Supports layers in `'lnglat'` (the default value of the `coordinateSystem` prop) and `'meter-offsets'` coordinates.
 - Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
 - [`ScatterplotLayer`](../layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](../layers/geojson-layer.md) and set `resolution`.
@@ -59,7 +59,7 @@ Scaler for the far plane, 1 unit equals to the distance from the camera to the e
 
 #### `minimumElevation` (number, optional) {#minimumelevation}
 
-Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. See [`MapView.minimumElevation`](./map-view.md#minimumelevation) for defaults and clipping behavior.
+Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. Has no effect beyond the Mercator latitude limit, where `GlobeViewport` is used. See [`MapView.minimumElevation`](./map-view.md#minimumelevation) for defaults and clipping behavior.
 
 #### `parameters` (object, optional) {#parameters}
 
