@@ -172,7 +172,7 @@ class OSMNode {
     if (
       project &&
       isGlobe &&
-      this.beyondHorizon(viewport.cameraPosition, project, elevationBounds[1])
+      this.beyondHorizon(viewport.cameraPosition, project, elevationBounds)
     ) {
       return false;
     }
@@ -215,10 +215,14 @@ class OSMNode {
     return result;
   }
 
+  /**
+   * Returns true if the globe hides the tile at its highest elevation. The camera can be below
+   * the highest elevation. Content above sea level does not make the globe larger.
+   */
   beyondHorizon(
     cameraPosition: number[],
     project: (xyz: number[]) => number[],
-    elevation: number
+    [minElevation, maxElevation]: ZRange
   ): boolean {
     const cx = cameraPosition[0];
     const cy = cameraPosition[1];
@@ -236,10 +240,16 @@ class OSMNode {
     const closestLng = Math.max(west, Math.min(wrappedCamLng, east));
     const closestLat = Math.max(south, Math.min(camLat, north));
 
-    const closest = project([closestLng, closestLat, elevation]);
+    const radius = Math.hypot(...project([closestLng, closestLat, Math.min(minElevation, 0)]));
+    if (cMag <= radius) {
+      return false;
+    }
+    const closest = project([closestLng, closestLat, maxElevation]);
+    const closestMag = Math.hypot(...closest);
     const dot = closest[0] * cx + closest[1] * cy + closest[2] * cz;
-    const magSq = closest[0] * closest[0] + closest[1] * closest[1] + closest[2] * closest[2];
-    return dot <= magSq;
+    // The line of sight touches the globe between the camera and the hidden position
+    const angle = Math.acos(Math.min(dot / (cMag * closestMag), 1));
+    return angle >= Math.acos(radius / cMag) + Math.acos(Math.min(radius / closestMag, 1));
   }
 
   insideBounds([minX, minY, maxX, maxY]: Bounds): boolean {
@@ -621,8 +631,8 @@ export function getOSMTileIndices(
   const cullingVolume = new CullingVolume(planes);
 
   // Project zRange from meters to common space.
-  // The projection of a custom projection takes the altitude in meters.
-  const unitsPerMeter = isCustomProjection ? 1 : viewport.distanceScales.unitsPerMeter[2];
+  // The projection of a globe or a custom projection takes the altitude in meters.
+  const unitsPerMeter = project ? 1 : viewport.distanceScales.unitsPerMeter[2];
   const elevationMin = (zRange && zRange[0] * unitsPerMeter) || 0;
   const elevationMax = (zRange && zRange[1] * unitsPerMeter) || 0;
 

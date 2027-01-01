@@ -2,6 +2,14 @@
 
 This page contains highlights of each deck.gl release. Also check our [vis.gl blog](https://medium.com/vis-gl) for news about new releases and features in deck.gl.
 
+## deck.gl v10.1
+
+### Projections
+
+- Camera-relative globe (experimental). Set
+  [`GlobeView` `_cameraRelative`](./api-reference/core/globe-view.md#_camerarelative) to keep
+  `GlobeView` as a globe at street-level zoom, without the switch to Web Mercator above zoom 12.
+
 ## deck.gl v10
 
 Release date: December 2026

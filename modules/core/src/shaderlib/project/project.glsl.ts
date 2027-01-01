@@ -39,6 +39,10 @@ layout(std140) uniform projectUniforms {
   vec3 commonOrigin;
   int sizeScaleSize;
   vec4 sizeScaleTransform;
+  int globeRelative;
+  vec4 globeOriginTrig;
+  vec3 globeLayerOffset;
+  vec4 globeLongitudeWrap;
 } project;
 
 
@@ -48,6 +52,13 @@ const float WORLD_SCALE = TILE_SIZE / (PI * 2.0);
 const vec3 ZERO_64_LOW = vec3(0.0);
 const float EARTH_RADIUS = 6370972.0; // meters
 const float GLOBE_RADIUS = 256.0;
+
+// Absolute globe position of a common position. Under a camera-relative globe, common positions
+// are relative to project.commonOrigin; this adds it back, in float32. Use it only for directions,
+// occlusion and texture lookups, never for the projected position.
+vec3 project_globe_absolute_(vec3 commonPosition) {
+  return project.globeRelative != 0 ? commonPosition + project.commonOrigin : commonPosition;
+}
 
 // returns an adjustment factor for uCommonUnitsPerMeter
 float project_size_at_latitude(float lat) {
@@ -161,14 +172,31 @@ mat3 project_get_orientation_matrix(vec3 up) {
   return mat3(ux, uy, uz);
 }
 
+// East, north and up at the coordinate origin of a layer with meter offsets on the globe
+mat3 project_get_meter_offset_orientation_() {
+  if (project.globeRelative == 0) {
+    return project_get_orientation_matrix(project.commonOrigin);
+  }
+  // Near a pole, the float32 sum of the view origin and the layer offset loses the longitude
+  float sinLambda = project.globeOriginTrig.x;
+  float cosLambda = project.globeOriginTrig.y;
+  float sinPhi = project.globeOriginTrig.z;
+  float cosPhi = project.globeOriginTrig.w;
+  return mat3(
+    vec3(cosLambda, sinLambda, 0.0),
+    vec3(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi),
+    vec3(sinLambda * cosPhi, -cosLambda * cosPhi, sinPhi)
+  );
+}
+
 bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
   if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
     // Meter offsets lie in the tangent plane at the coordinate origin, as in project_position
-    transform = project_get_orientation_matrix(project.commonOrigin);
+    transform = project_get_meter_offset_orientation_();
     return true;
   }
   if (project.projectionMode == PROJECTION_MODE_GLOBE) {
-    transform = project_get_orientation_matrix(commonPosition);
+    transform = project_get_orientation_matrix(project_globe_absolute_(commonPosition));
     return true;
   }
   return false;
@@ -183,7 +211,9 @@ vec3 project_normal(vec3 vector) {
   vec4 normal_modelspace = project.modelMatrix * vec4(vector, 0.0);
   vec3 n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
   mat3 rotation;
-  if (project_needs_rotation(geometry.position.xyz, rotation)) {
+  // On the globe, a layer calls this function before it sets the position to avoid the rotation
+  bool hasPosition = project.projectionMode != PROJECTION_MODE_GLOBE || geometry.position.w != 0.0;
+  if (hasPosition && project_needs_rotation(geometry.position.xyz, rotation)) {
     n = rotation * n;
   }
   return n;
@@ -225,6 +255,78 @@ vec3 project_globe_(vec3 lnglatz) {
   ) * D;
 }
 
+// sin and cos of a small angle. GPU sin and cos have an absolute error bound near zero, which is
+// a large relative error for the small angle differences of a camera-relative globe.
+vec2 project_sin_cos_small_(float x) {
+  if (abs(x) > 0.1) {
+    return vec2(sin(x), cos(x));
+  }
+  float x2 = x * x;
+  return vec2(
+    x * (1.0 - x2 / 6.0 * (1.0 - x2 / 20.0 * (1.0 - x2 / 42.0))),
+    1.0 - x2 / 2.0 * (1.0 - x2 / 12.0 * (1.0 - x2 / 30.0))
+  );
+}
+
+// Camera-relative globe: position on the globe relative to project.commonOrigin, the projection of
+// project.coordinateOrigin. The high part minus the origin is exact near the origin. The
+// difference identities, for example sin(a) - sin(a0) = 2 sin(h) cos(a0 + h) with h = (a - a0) / 2,
+// multiply float32 trigonometry errors by small deltas only. The angle sums use the float64 origin
+// trigonometry. The low part enters after the trigonometry, through the derivative at the position:
+// a GPU compiler may reassociate (high - origin) + low and lose the low part.
+// Across the antimeridian, the longitude is one subtraction from the origin minus or plus 360,
+// which is exact near the seam. Subtracting and then adding 360 rounds twice and loses a float32
+// step; so does any sum of three terms that the compiler is free to reassociate. The float32 part
+// that the origin loses in this step enters with the low part.
+vec3 project_globe_relative_(vec3 lnglatz, vec3 lnglatz64Low) {
+  float dLng = lnglatz.x - project.coordinateOrigin.x;
+  float lngLow = lnglatz64Low.x;
+  if (dLng > 180.0) {
+    dLng = lnglatz.x - project.globeLongitudeWrap.y;
+    lngLow -= project.globeLongitudeWrap.w;
+  } else if (dLng < -180.0) {
+    dLng = lnglatz.x - project.globeLongitudeWrap.x;
+    lngLow -= project.globeLongitudeWrap.z;
+  }
+  float dLat = lnglatz.y - project.coordinateOrigin.y;
+  float hLambda = radians(dLng) * 0.5;
+  float hPhi = radians(dLat) * 0.5;
+  vec2 scLambda = project_sin_cos_small_(hLambda);
+  vec2 scPhi = project_sin_cos_small_(hPhi);
+  float sinHL = scLambda.x;
+  float cosHL = scLambda.y;
+  float sinHP = scPhi.x;
+  float cosHP = scPhi.y;
+  float sinLambda0 = project.globeOriginTrig.x;
+  float cosLambda0 = project.globeOriginTrig.y;
+  float sinPhi0 = project.globeOriginTrig.z;
+  float cosPhi0 = project.globeOriginTrig.w;
+
+  float dSinLambda = 2.0 * sinHL * (cosLambda0 * cosHL - sinLambda0 * sinHL);
+  float dCosLambda = -2.0 * sinHL * (sinLambda0 * cosHL + cosLambda0 * sinHL);
+  float dSinPhi = 2.0 * sinHP * (cosPhi0 * cosHP - sinPhi0 * sinHP);
+  float dCosPhi = -2.0 * sinHP * (sinPhi0 * cosHP + cosPhi0 * sinHP);
+
+  float sinLambda = sinLambda0 + dSinLambda;
+  float cosLambda = cosLambda0 + dCosLambda;
+  float sinPhi = sinPhi0 + dSinPhi;
+  float cosPhi = cosPhi0 + dCosPhi;
+
+  // Unit sphere position minus the unit sphere position of the origin
+  vec3 dUnit = vec3(
+    sinLambda * dCosPhi + cosPhi0 * dSinLambda,
+    -(cosLambda * dCosPhi + cosPhi0 * dCosLambda),
+    dSinPhi
+  );
+  dUnit += vec3(cosLambda * cosPhi, sinLambda * cosPhi, 0.0) * radians(lngLow) +
+    vec3(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi) * radians(lnglatz64Low.y);
+  vec3 unit0 = vec3(sinLambda0 * cosPhi0, -cosLambda0 * cosPhi0, sinPhi0);
+  float altitude = lnglatz.z + lnglatz64Low.z;
+  float D = (altitude / EARTH_RADIUS + 1.0) * GLOBE_RADIUS;
+  // The origin is at altitude 0: D - D0 = altitude * GLOBE_RADIUS / EARTH_RADIUS
+  return dUnit * D + unit0 * (altitude / EARTH_RADIUS * GLOBE_RADIUS);
+}
+
 // Mercator y of project_mercator_'s latitude clamp: log(tan(PI / 4 + radians(89.9) / 2))
 const float MAX_MERCATOR_Y = 7.0439589847;
 
@@ -243,7 +345,7 @@ vec2 project_globe_to_mercator_(vec3 spherePos) {
 // project.commonOrigin to a GLOBE result. Adding a non-flat projection mode: invert it here.
 vec2 project_common_position_to_flat(vec3 commonPosition) {
   if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
-    return project_globe_to_mercator_(commonPosition);
+    return project_globe_to_mercator_(project_globe_absolute_(commonPosition));
   }
   return commonPosition.xy;
 }
@@ -307,21 +409,28 @@ vec4 project_position(vec4 position, vec3 position64Low) {
     if (project.coordinateFrame == COORDINATE_SYSTEM_GEOCENTRIC) {
       // Globe-centered Cartesian XYZ are meters, not longitude/latitude.
       vec4 position_low = project.modelMatrix * vec4(position64Low, 0.0);
-      return vec4(
-        position_world.xyz * project.commonUnitsPerMeter + position_low.xyz * project.commonUnitsPerMeter,
-        position_world.w
-      );
+      vec3 position_common = position_world.xyz * project.commonUnitsPerMeter + position_low.xyz * project.commonUnitsPerMeter;
+      if (project.globeRelative != 0) {
+        // Not camera-relative in float32 yet: the subtraction is in absolute common units
+        position_common -= project.commonOrigin;
+      }
+      return vec4(position_common, position_world.w);
     }
     if (project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
+      if (project.globeRelative != 0) {
+        vec4 position_low = project.modelMatrix * vec4(position64Low, 0.0);
+        return vec4(project_globe_relative_(position_world.xyz, position_low.xyz), position_world.w);
+      }
       return vec4(
         project_globe_(position_world.xyz),
         position_world.w
       );
     }
     if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
-      mat3 enuMatrix = project_get_orientation_matrix(project.commonOrigin);
+      vec3 layerOrigin = project.globeRelative != 0 ? project.globeLayerOffset : project.commonOrigin;
+      mat3 enuMatrix = project_get_meter_offset_orientation_();
       vec3 offsetCommon = (enuMatrix * position_world.xyz) * project.commonUnitsPerMeter;
-      return vec4(project.commonOrigin + offsetCommon, position_world.w);
+      return vec4(layerOrigin + offsetCommon, position_world.w);
     }
   }
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR_AUTO_OFFSET) {
@@ -413,8 +522,9 @@ bool project_globe_is_occluded(vec3 commonPosition) {
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return false;
   }
-  vec3 eye = project.cameraPosition;
-  vec3 ray = commonPosition - eye;
+  // The globe centre is at the absolute origin
+  vec3 eye = project_globe_absolute_(project.cameraPosition);
+  vec3 ray = project_globe_absolute_(commonPosition) - eye;
   float rayLength2 = dot(ray, ray);
   if (rayLength2 == 0.0) {
     return false;
@@ -442,8 +552,8 @@ float project_globe_ray_distance_(vec3 eye, vec3 direction, float fallback) {
 // Clip-space position for a billboard anchored at commonPosition. Under GLOBE the billboard is
 // moved toward the camera by the amount the globe surface rises within its footprint, so the
 // curve of the globe does not clip a sprite whose anchor is visible. The shift is the same at
-// every altitude for a given anchor direction, so sprites keep their order against each other,
-// and it is zero where the surface faces the camera. It is not zero where the surface is
+// every altitude for a given anchor direction, except near the near plane, so sprites keep their
+// order against each other. It is zero where the surface faces the camera. It is not zero where the surface is
 // foreshortened: it grows with the grazing angle, about 1.8 km at zoom 12 with pitch 60, so other
 // 3D geometry that is in front of the anchor by less than the shift no longer hides the sprite.
 // Pair with project_globe_is_occluded, which hides the sprite once the anchor itself is behind
@@ -452,8 +562,10 @@ vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
-  vec3 eye = project.cameraPosition;
-  vec3 ray = commonPosition - eye;
+  // The globe centre is at the absolute origin. The final shift is a translation, so it applies
+  // to the input position in its own (possibly camera-relative) frame.
+  vec3 eye = project_globe_absolute_(project.cameraPosition);
+  vec3 ray = project_globe_absolute_(commonPosition) - eye;
   float anchorDistance = length(ray);
   if (anchorDistance == 0.0) {
     return clipPosition;
@@ -475,6 +587,13 @@ vec4 project_globe_billboard_clipspace(vec4 clipPosition, vec3 commonPosition) {
     return clipPosition;
   }
   vec4 shiftedClip = project_common_position_to_clipspace(vec4(commonPosition - direction * shift, 1.0));
+  // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
+  // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
+  // is linear along the ray
+  float nearGap = clipPosition.z + clipPosition.w;
+  float shiftedGap = shiftedClip.z + shiftedClip.w;
+  float fraction = clamp(0.99 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  shiftedClip = mix(clipPosition, shiftedClip, fraction);
   clipPosition.z = shiftedClip.z / shiftedClip.w * clipPosition.w;
   return clipPosition;
 }

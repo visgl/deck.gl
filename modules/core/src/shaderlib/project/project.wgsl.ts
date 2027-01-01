@@ -27,6 +27,14 @@ const ZERO_64_LOW: vec3<f32> = vec3<f32>(0.0, 0.0, 0.0);
 const EARTH_RADIUS: f32 = 6370972.0; // meters
 const GLOBE_RADIUS: f32 = 256.0;
 
+// Absolute globe position of a common position; see project.glsl.ts
+fn project_globe_absolute_(commonPosition: vec3<f32>) -> vec3<f32> {
+  if (project.globeRelative != 0) {
+    return commonPosition + project.commonOrigin;
+  }
+  return commonPosition;
+}
+
 // -----------------------------------------------------------------------------
 // Uniform block (converted from GLSL uniform block)
 // -----------------------------------------------------------------------------
@@ -49,6 +57,10 @@ struct ProjectUniforms {
   commonOrigin: vec3<f32>,
   sizeScaleSize: i32,
   sizeScaleTransform: vec4<f32>,
+  globeRelative: i32,
+  globeOriginTrig: vec4<f32>,
+  globeLayerOffset: vec3<f32>,
+  globeLongitudeWrap: vec4<f32>,
 };
 
 @group(0) @binding(auto)
@@ -199,12 +211,28 @@ struct RotationResult {
   transform: mat3x3<f32>,
 };
 
+// East, north and up at the coordinate origin of a layer with meter offsets; see project.glsl.ts
+fn project_get_meter_offset_orientation_() -> mat3x3<f32> {
+  if (project.globeRelative == 0) {
+    return project_get_orientation_matrix(project.commonOrigin);
+  }
+  let sinLambda = project.globeOriginTrig.x;
+  let cosLambda = project.globeOriginTrig.y;
+  let sinPhi = project.globeOriginTrig.z;
+  let cosPhi = project.globeOriginTrig.w;
+  return mat3x3<f32>(
+    vec3<f32>(cosLambda, sinLambda, 0.0),
+    vec3<f32>(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi),
+    vec3<f32>(sinLambda * cosPhi, -cosLambda * cosPhi, sinPhi)
+  );
+}
+
 fn project_needs_rotation(commonPosition: vec3<f32>) -> RotationResult {
   if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
     // Meter offsets lie in the tangent plane at the coordinate origin, as in project_position
-    return RotationResult(true, project_get_orientation_matrix(project.commonOrigin));
+    return RotationResult(true, project_get_meter_offset_orientation_());
   } else if (project.projectionMode == PROJECTION_MODE_GLOBE) {
-    return RotationResult(true, project_get_orientation_matrix(commonPosition));
+    return RotationResult(true, project_get_orientation_matrix(project_globe_absolute_(commonPosition)));
   } else {
     return RotationResult(false, mat3x3<f32>());  // identity alternative if needed
   };
@@ -215,7 +243,9 @@ fn project_normal(vector: vec3<f32>) -> vec3<f32> {
   let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
   var n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
   let rotResult = project_needs_rotation(geometry.position.xyz);
-  if (rotResult.needsRotation) {
+  // On the globe, a layer calls this function before it sets the position to avoid the rotation
+  let hasPosition = project.projectionMode != PROJECTION_MODE_GLOBE || geometry.position.w != 0.0;
+  if (hasPosition && rotResult.needsRotation) {
     n = rotResult.transform * n;
   }
   return n;
@@ -256,6 +286,68 @@ fn project_globe_(lnglatz: vec3<f32>) -> vec3<f32> {
   ) * D;
 }
 
+// sin and cos of a small angle; see project.glsl.ts
+fn project_sin_cos_small_(x: f32) -> vec2<f32> {
+  if (abs(x) > 0.1) {
+    return vec2<f32>(sin(x), cos(x));
+  }
+  let x2 = x * x;
+  return vec2<f32>(
+    x * (1.0 - x2 / 6.0 * (1.0 - x2 / 20.0 * (1.0 - x2 / 42.0))),
+    1.0 - x2 / 2.0 * (1.0 - x2 / 12.0 * (1.0 - x2 / 30.0))
+  );
+}
+
+// Camera-relative globe position relative to project.commonOrigin; see project.glsl.ts
+fn project_globe_relative_(lnglatz: vec3<f32>, lnglatz64Low: vec3<f32>) -> vec3<f32> {
+  var dLng = lnglatz.x - project.coordinateOrigin.x;
+  var lngLow = lnglatz64Low.x;
+  // Across the antimeridian, one subtraction from the origin minus or plus 360; see project.glsl.ts
+  if (dLng > 180.0) {
+    dLng = lnglatz.x - project.globeLongitudeWrap.y;
+    lngLow -= project.globeLongitudeWrap.w;
+  } else if (dLng < -180.0) {
+    dLng = lnglatz.x - project.globeLongitudeWrap.x;
+    lngLow -= project.globeLongitudeWrap.z;
+  }
+  let dLat = lnglatz.y - project.coordinateOrigin.y;
+  let hLambda = radians(dLng) * 0.5;
+  let hPhi = radians(dLat) * 0.5;
+  let scLambda = project_sin_cos_small_(hLambda);
+  let scPhi = project_sin_cos_small_(hPhi);
+  let sinHL = scLambda.x;
+  let cosHL = scLambda.y;
+  let sinHP = scPhi.x;
+  let cosHP = scPhi.y;
+  let sinLambda0 = project.globeOriginTrig.x;
+  let cosLambda0 = project.globeOriginTrig.y;
+  let sinPhi0 = project.globeOriginTrig.z;
+  let cosPhi0 = project.globeOriginTrig.w;
+
+  let dSinLambda = 2.0 * sinHL * (cosLambda0 * cosHL - sinLambda0 * sinHL);
+  let dCosLambda = -2.0 * sinHL * (sinLambda0 * cosHL + cosLambda0 * sinHL);
+  let dSinPhi = 2.0 * sinHP * (cosPhi0 * cosHP - sinPhi0 * sinHP);
+  let dCosPhi = -2.0 * sinHP * (sinPhi0 * cosHP + cosPhi0 * sinHP);
+
+  let sinLambda = sinLambda0 + dSinLambda;
+  let cosLambda = cosLambda0 + dCosLambda;
+  let sinPhi = sinPhi0 + dSinPhi;
+  let cosPhi = cosPhi0 + dCosPhi;
+
+  var dUnit = vec3<f32>(
+    sinLambda * dCosPhi + cosPhi0 * dSinLambda,
+    -(cosLambda * dCosPhi + cosPhi0 * dCosLambda),
+    dSinPhi
+  );
+  // The low part enters after the trigonometry; see project.glsl.ts
+  dUnit += vec3<f32>(cosLambda * cosPhi, sinLambda * cosPhi, 0.0) * radians(lngLow) +
+    vec3<f32>(-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi) * radians(lnglatz64Low.y);
+  let unit0 = vec3<f32>(sinLambda0 * cosPhi0, -cosLambda0 * cosPhi0, sinPhi0);
+  let altitude = lnglatz.z + lnglatz64Low.z;
+  let D = (altitude / EARTH_RADIUS + 1.0) * GLOBE_RADIUS;
+  return dUnit * D + unit0 * (altitude / EARTH_RADIUS * GLOBE_RADIUS);
+}
+
 // Mercator y of project_mercator_'s latitude clamp: log(tan(PI / 4 + radians(89.9) / 2))
 const MAX_MERCATOR_Y: f32 = 7.0439589847;
 
@@ -273,7 +365,7 @@ fn project_globe_to_mercator_(spherePos: vec3<f32>) -> vec2<f32> {
 // WGSL has no function overloading: pass position.xyz for a vec4. See project.glsl.ts.
 fn project_common_position_to_flat(commonPosition: vec3<f32>) -> vec2<f32> {
   if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
-    return project_globe_to_mercator_(commonPosition);
+    return project_globe_to_mercator_(project_globe_absolute_(commonPosition));
   }
   return commonPosition.xy;
 }
@@ -324,21 +416,30 @@ fn project_position_vec4_f64(position: vec4<f32>, position64Low: vec3<f32>) -> v
     if (project.coordinateFrame == COORDINATE_SYSTEM_GEOCENTRIC) {
       // Globe-centered Cartesian XYZ are meters, not longitude/latitude.
       let position_low = project.modelMatrix * vec4<f32>(position64Low, 0.0);
-      return vec4<f32>(
-        position_world.xyz * project.commonUnitsPerMeter + position_low.xyz * project.commonUnitsPerMeter,
-        position_world.w
-      );
+      var position_common = position_world.xyz * project.commonUnitsPerMeter + position_low.xyz * project.commonUnitsPerMeter;
+      if (project.globeRelative != 0) {
+        position_common -= project.commonOrigin;
+      }
+      return vec4<f32>(position_common, position_world.w);
     }
     if (project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
+      if (project.globeRelative != 0) {
+        let position_low = project.modelMatrix * vec4<f32>(position64Low, 0.0);
+        return vec4<f32>(project_globe_relative_(position_world.xyz, position_low.xyz), position_world.w);
+      }
       return vec4<f32>(
         project_globe_(position_world.xyz),
         position_world.w
       );
     }
     if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
-      let enuMatrix = project_get_orientation_matrix(project.commonOrigin);
+      var layerOrigin = project.commonOrigin;
+      if (project.globeRelative != 0) {
+        layerOrigin = project.globeLayerOffset;
+      }
+      let enuMatrix = project_get_meter_offset_orientation_();
       let offsetCommon = (enuMatrix * position_world.xyz) * project.commonUnitsPerMeter;
-      return vec4<f32>(project.commonOrigin + offsetCommon, position_world.w);
+      return vec4<f32>(layerOrigin + offsetCommon, position_world.w);
     }
   }
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR_AUTO_OFFSET) {
@@ -431,8 +532,8 @@ fn project_globe_is_occluded(commonPosition: vec3<f32>) -> bool {
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return false;
   }
-  let eye = project.cameraPosition;
-  let ray = commonPosition - eye;
+  let eye = project_globe_absolute_(project.cameraPosition);
+  let ray = project_globe_absolute_(commonPosition) - eye;
   let rayLength2 = dot(ray, ray);
   if (rayLength2 == 0.0) {
     return false;
@@ -466,8 +567,8 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
   if (!(project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
     return clipPosition;
   }
-  let eye = project.cameraPosition;
-  let ray = commonPosition - eye;
+  let eye = project_globe_absolute_(project.cameraPosition);
+  let ray = project_globe_absolute_(commonPosition) - eye;
   let anchorDistance = length(ray);
   if (anchorDistance == 0.0) {
     return clipPosition;
@@ -489,6 +590,13 @@ fn project_globe_billboard_clipspace(clipPosition: vec4<f32>, commonPosition: ve
     return clipPosition;
   }
   let shiftedClip = project_common_position_to_clipspace(vec4<f32>(commonPosition - direction * shift, 1.0));
-  return vec4<f32>(clipPosition.xy, shiftedClip.z / shiftedClip.w * clipPosition.w, clipPosition.w);
+  // Stop just before the near plane, which would otherwise clip a billboard far above the globe.
+  // The limit is a part of the way, so sprites at different altitudes keep their order. Clip space
+  // is linear along the ray
+  let nearGap = clipPosition.z;
+  let shiftedGap = shiftedClip.z;
+  let fraction = clamp(0.99 * nearGap / max(nearGap - shiftedGap, 1e-30), 0.0, 1.0);
+  let limitedClip = mix(clipPosition.zw, shiftedClip.zw, fraction);
+  return vec4<f32>(clipPosition.xy, limitedClip.x / limitedClip.y * clipPosition.w, clipPosition.w);
 }
 `;

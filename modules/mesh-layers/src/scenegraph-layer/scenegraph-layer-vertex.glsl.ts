@@ -106,7 +106,8 @@ void main(void) {
       if (project.projectionMode == PROJECTION_MODE_GLOBE ||
           project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
         vec3 anchor = project_position(instancePositions, instancePositions64Low);
-        pbrEnvironmentBasis = zUpToEnvironment * transpose(project_get_orientation_matrix(anchor));
+        pbrEnvironmentBasis = zUpToEnvironment *
+          transpose(project_get_orientation_matrix(project_globe_absolute_(anchor)));
       }
     #endif
     geometry.uv = uv0;
