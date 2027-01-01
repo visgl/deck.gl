@@ -40,6 +40,9 @@ type Scenario = {
 /** The integrations with a basemap. */
 const MAP_INTEGRATIONS = INTEGRATIONS.filter(name => !name.startsWith('deck'));
 
+/** The integrations with a MapLibre basemap. */
+const MAPLIBRE_INTEGRATIONS = INTEGRATIONS.filter(name => name.startsWith('maplibre'));
+
 /** The scenarios, each ending with `checkFixture`. */
 const SCENARIOS: Scenario[] = [
   {
@@ -164,6 +167,20 @@ const SCENARIOS: Scenario[] = [
     issues: '#10703 #10909',
     async run(fixture) {
       fixture.host.style.zoom = '2';
+      await settle();
+    }
+  },
+  {
+    name: 'CSS zoom that keeps the device pixel size, as a page zoom does',
+    issues: '#10703 #10909',
+    // Not for Mapbox GL JS v3, which reads its size from `getBoundingClientRect()`. That includes
+    // the CSS zoom, so the map would keep its old size.
+    integrations: MAPLIBRE_INTEGRATIONS,
+    async run(fixture) {
+      // At zoom 2, this covers the same device pixels as the initial 400x300.
+      fixture.host.style.zoom = '2';
+      fixture.resize(200, 150);
+      fixture.map!.resize();
       await settle();
     }
   }

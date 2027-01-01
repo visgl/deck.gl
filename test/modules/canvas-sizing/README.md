@@ -62,6 +62,7 @@ scenarios on the integrations whose canvas Deck owns.
 | Deck recreated on the same container | `deck`, `deck-canvas` | #10688 #11220 |
 | fractional zoom with pitch and bearing | maps | #10173 |
 | CSS zoom on an ancestor | all | #10703 #10909 |
+| CSS zoom that keeps the device pixel size, as a page zoom does | `maplibre-overlaid`, `maplibre-interleaved` | #10703 #10909 |
 
 The ArcGIS check runs `@deck.gl/arcgis`'s draw code on a canvas that is sized like the ArcGIS one, with `width: 100%; height: 100%`. It removes the renderer, resizes the container and checks that the canvas follows it (#11970). The suite does not load ArcGIS itself.
 
