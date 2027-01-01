@@ -657,6 +657,44 @@ getShaders() {
 }
 ```
 
+deck.gl 10.0.0 ignores an `inject` field on a shader module without a message. Later versions throw
+an error when the layer creates its model. The error names each such module, including modules from
+extensions and plugins, and their dependencies. Move the injections into a plugin, and attach the
+module to it:
+
+```ts
+// Before
+const positionOffset = {
+  name: 'positionOffset',
+  vs: 'float getPositionOffset() { return 0.01; }',
+  inject: {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;'}
+};
+
+getShaders() {
+  const shaders = super.getShaders();
+  return {...shaders, modules: [...(shaders.modules || []), positionOffset]};
+}
+
+// After
+const positionOffsetPlugin: ShaderPlugin = {
+  name: 'positionOffset',
+  module: {
+    name: 'positionOffset',
+    vs: 'float getPositionOffset() { return 0.01; }',
+    source: 'fn getPositionOffset() -> f32 { return 0.01; }'
+  },
+  injections: {
+    'glsl:vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;',
+    'wgsl:vs:DECKGL_FILTER_GL_POSITION': '(*position).x += getPositionOffset() * (*position).w;'
+  }
+};
+
+getShaders() {
+  const shaders = super.getShaders();
+  return {...shaders, plugins: [...(shaders.plugins || []), positionOffsetPlugin]};
+}
+```
+
 An `inject` map in model options still applies, and its code must be in the shader language of the
 device: GLSL on WebGL2, WGSL on WebGPU. A GLSL map on WebGPU fails to compile, and the layer doesn't
 draw.
