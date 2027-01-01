@@ -12,13 +12,13 @@ These guidelines apply to all PRs, whether the description was typed by hand or 
 The PR template has three parts. Keep the headings as they are (`####` level) and do not add other sections unless one of the optional ones below applies.
 
 * **Issue reference** - The first line links the issue or PR this change relates to. Use `Closes #123` if the PR fully resolves the issue and `For #123` if it only partially resolves it. Other common forms are `Follow up of #123` and `Requires https://github.com/visgl/luma.gl/pull/456`.
-  If there is no issue, remove the line. Do not leave `Closes #` without a number.
-* **Background** (optional) - One to three sentences on the use case: what an app or user can't do today, or what goes wrong for them, and how this PR changes that. If the linked issue already explains this, remove the section.
+  If there is no issue, remove the line. Do not leave `Closes #` without a number. See the [issue guidelines](./issue-guidelines.md) for how to write one.
+* **Background** (optional) - One to three sentences on the use case: what an app or user can't do today, or what goes wrong for them, and how this PR changes that. If the linked issue already explains this, remove the section and go straight to Usage or the Change List.
 * **Change List** - A list of the changes in this PR, one bullet per module, class, API or artifact.
 
 Optional additions:
 
-* **Usage** - If the PR adds or changes a public API, show it in a short code snippet under a
+* **Usage** - If the PR adds a feature, or adds or changes a public API or its types, show it in a short code snippet under a
   `#### Usage` heading, before the Change List. A few lines that call the API the way an app
   would are enough.
 * **Screenshot or GIF** - If the change is visual, add a before/after image next to the text that describes the change, with a short caption on what to look for.
@@ -40,6 +40,8 @@ Most good descriptions are between 300 and 900 characters. The length should dep
 
 ### Background
 
+* Leave this section out when the linked issue explains the problem. If the issue is missing something
+  the reader needs, add it to the issue, or keep one sentence here.
 * Start from the use case: who needs the change and what they are trying to do. Reviewers judge
   a fix or an API by the need it serves, not only by whether it is correct. From #10105: "It is a
   common requirement in apps to constrain the viewport to a bounding box, and prevent user from
@@ -60,6 +62,8 @@ Most good descriptions are between 300 and 900 characters. The length should dep
   setup the reader can infer.
 * Use the same snippet as the documentation where there is one.
 * One snippet is usually enough. Add a second only when the API has two distinct forms.
+* For a changed API, show the new form. Show the old form too only when apps must edit their code.
+* Keep the snippet when the issue has one. The issue shows what fails, and Usage shows what works now.
 
 ### Change List
 
@@ -338,6 +342,21 @@ After:
 > - `MapboxOverlay`: use interleaved default parameters when constructing the `Deck`
 > - Render test for interleaved overlay over a 3D basemap layer
 
+### Repeating the issue
+
+A fix for ArcGIS scenes, [#11966](https://github.com/visgl/deck.gl/pull/11966). The original had four paragraphs on the cause, which [#11858](https://github.com/visgl/deck.gl/issues/11858) already explained.
+
+After:
+
+> Closes #11858
+>
+> #### Change List
+> - `DeckRenderer`, `DeckLayer`: enable depth writes while drawing layers
+> - Unit test
+> - Checked in a `SceneView` on ArcGIS 4.34.8, and on 5.2.12 with #11969
+>
+> ![before-after](...)
+
 ### Sections without content
 
 A release notes update.
@@ -395,7 +414,8 @@ When drafting a PR description for a contributor, follow the guidelines above. I
 * Use the headings from the PR template as they are. Do not add `Summary`, `Test plan`,
   `Validation`, `Impact`, `Goal` or `Motivation` sections. Testing goes in the Change List or in
   one sentence at the end.
-* For a new or changed public API, add a `#### Usage` section with a short snippet.
+* Read the linked issue first, and do not repeat it.
+* For a new feature or a new or changed public API, add a `#### Usage` section with a short snippet.
 * Keep the description under 900 characters unless the cause or the design is genuinely hard to
   explain.
 * Do not add footers, emoji, links to tool sessions, `Co-Authored-By` lines, or a table of files.
