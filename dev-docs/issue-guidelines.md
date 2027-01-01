@@ -17,7 +17,7 @@ If you use deck.gl and only have time for part of this, send what you have. A pa
 ## Bug reports
 
 * **Impact** - What people see, and who runs into it, in one to three sentences. Name the layer, the map library or the setting that brings it on.
-* **The bug** - What deck.gl does wrong, in one or two sentences. If it is visible, add an image.
+* **The bug** - What deck.gl does wrong, and what should happen instead. If it is visible, add an image or a recording.
 * **Reproduction** - A page anyone can run, what it shows, and what it should show.
 * **Why** (optional) - The cause, with the class or function where it happens.
 * **Suggested fix** (optional) - One idea, often a question. Link an earlier fix for the same problem if there is one.
@@ -39,6 +39,12 @@ An interaction fails, from [#11779](https://github.com/visgl/deck.gl/issues/1177
 An app breaks, from [#11496](https://github.com/visgl/deck.gl/issues/11496):
 
 > An app that saves deck.gl's view state and restores it later can end up in the wrong place. An app that passes the view state to react-map-gl's `<Map>`, as our docs show, can crash the map. This affects apps that use a `MapView` with a controller, since 9.3.
+
+### The bug
+
+Say what should happen as well as what does, so a reader can tell what is unexpected. The bug report form has a separate box for it. From [#11713](https://github.com/visgl/deck.gl/issues/11713):
+
+> When a layer handles a drag, the map should stay still. Returning `true` from the layer's `onDragStart` marks the drag as handled, but the map pans anyway.
 
 ### Reproduction
 

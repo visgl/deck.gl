@@ -18,9 +18,15 @@ body:
 - type: textarea
   attributes:
     label: The bug
-    description: What deck.gl does wrong, in one or two sentences. Add a screenshot if it is visible.
+    description: What deck.gl does wrong, in one or two sentences. Add a screenshot or recording if it is visible.
   validations:
     required: true
+- type: textarea
+  attributes:
+    label: Expected Behavior
+    description: What should happen instead.
+  validations:
+    required: false
 - type: dropdown
   id: flavor
   attributes:
@@ -30,18 +36,13 @@ body:
     options:
       - Script tag
       - React
-      - Python/Jupyter notebook
+      - pydeck (Python/Jupyter notebook)
+      - JSON (@deck.gl/json)
       - MapboxOverlay
       - MapLibreOverlay
       - GoogleMapsOverlay
       - CARTO
       - ArcGIS
-- type: textarea
-  attributes:
-    label: Expected Behavior
-    description: What you expect to see.
-  validations:
-    required: false
 - type: textarea
   attributes:
     label: Steps to Reproduce

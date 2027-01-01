@@ -49,7 +49,8 @@ them before you write code.
 - Follow `dev-docs/issue-guidelines.md`. Search open and closed issues and PRs first, and tell the
   contributor about any that overlap.
 - Start a bug report with `Impact`: what people see and who runs into it, without internals. Then
-  `The bug`, `Reproduction`, `Why` and `Suggested fix`.
+  `The bug`: what deck.gl does wrong, and what should happen instead. Then `Reproduction`, `Why`
+  and `Suggested fix`.
 - The reproduction is one page or small npm project that uses a published version and public data.
   Run it before filing and paste its real output. If the bug is visible, add an image with the
   version written in it.
