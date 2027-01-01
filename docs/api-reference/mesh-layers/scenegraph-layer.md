@@ -284,6 +284,15 @@ The textures are only read when the scenegraph property changes. The `intensity`
 
 For image-based lighting, the layer uses the view's up axis for flat projections and a local east–north–up frame at each instance anchor in `GlobeView`. Orthographic projections use a constant surface-to-camera direction for reflections.
 
+#### `onFirstDraw` (Function, optional) {#onfirstdraw}
+
+* Default: `() => {}`
+
+Called once per scenegraph when each model has drawn or encountered a permanent error.
+A skipped draw while textures load delays this callback, even if the tab was in the background.
+[`Tile3DLayer`](../geo-layers/tile-3d-layer.md) uses this signal to keep the parent tile visible
+while its children load.
+
 ### Data Accessors
 
 Arrow inputs follow the shared [column requirements and limitations](../../developer-guide/using-with-arrow.md#limitations).

@@ -36,7 +36,7 @@ import {
   prepareMeshColumnTransforms,
   TRANSFORM_ACCESSORS
 } from '../utils/mesh-columns';
-import type {GPUVector} from '@luma.gl/graph/api';
+import {DynamicTexture, type GPUVector} from '@luma.gl/graph/api';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
@@ -58,6 +58,19 @@ import {
 type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
 
 const DEFAULT_COLOR = [255, 255, 255, 255] as const;
+
+/** Returns true for draw failures that retrying on the next frame cannot fix. */
+function hasDrawError(model: Model): boolean {
+  if (model.pipeline.isErrored || model.vertexArray.getDrawValidationError()) return true;
+  // Luma destroys a DynamicTexture when loading fails. A pending texture stays live.
+  for (const bindings of [model.bindings, model.material?.bindings]) {
+    if (!bindings) continue;
+    for (const binding of Object.values(bindings)) {
+      if (binding instanceof DynamicTexture && binding.destroyed) return true;
+    }
+  }
+  return false;
+}
 
 export type ScenegraphLayerProps<DataT = unknown> = _ScenegraphLayerProps<DataT> & LayerProps;
 
@@ -143,9 +156,8 @@ type _ScenegraphLayerProps<DataT> = {
    */
   getTransformMatrix?: ArrowAccessor<DataT, number[]>;
   /**
-   * Called after the layer has rendered for the first time.
-   * Used by Tile3DLayer to signal that a tile's sublayer is visible,
-   * allowing parent tiles to be safely deselected during transitions.
+   * Called once per scenegraph when every model has drawn or failed permanently.
+   * A skipped draw keeps the fallback tile visible while textures load.
    */
   onFirstDraw?: () => void;
   /**
@@ -227,6 +239,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     blendedModels?: Set<Model>;
     /** Scene-level controls for the active linear-light environment. */
     environmentUniforms?: ReturnType<typeof getPBREnvironmentUniforms>;
+    /** Whether the current scenegraph has reported its first draw. */
     firstDrawSignaled: boolean;
   } & Layer['state'];
 
@@ -567,6 +580,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           ]
         : [0, 0, 0];
     const numInstances = this.getNumInstances();
+    let waitingForDraw = false;
     const draws: {model: Model; worldMatrix: ScenegraphProps['sceneModelMatrix']}[] = [];
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
       if (node instanceof ModelNode) draws.push({model: node.model, worldMatrix});
@@ -598,20 +612,24 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         scenegraph: scenegraphProps,
         ...(environmentUniforms && {pbrScene: environmentUniforms})
       });
-      if (columns) {
-        columns.draw(
-          model,
-          renderPass,
-          offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
-          this.getModelDrawOptions(model, opts),
-          numInstances
-        );
-      } else {
-        model.draw(renderPass, this.getModelDrawOptions(model, opts));
+      const drawOptions = this.getModelDrawOptions(model, opts);
+      const drawn = columns
+        ? columns.draw(
+            model,
+            renderPass,
+            offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
+            drawOptions,
+            numInstances
+          )
+        : model.draw(renderPass, drawOptions);
+      if (!this.state.firstDrawSignaled && !drawn && !hasDrawError(model)) {
+        waitingForDraw = true;
       }
     }
 
-    if (!this.state.firstDrawSignaled) {
+    if (waitingForDraw) {
+      this.setNeedsRedraw();
+    } else if (!this.state.firstDrawSignaled) {
       this.state.firstDrawSignaled = true;
       this.props.onFirstDraw?.();
     }

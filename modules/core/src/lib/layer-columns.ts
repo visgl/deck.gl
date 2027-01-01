@@ -447,6 +447,7 @@ export class LayerColumns {
   /**
    * Draws matching batches using luma's managed uniform ranges and constant bindings.
    * @param instanceLimit Maximum number of instances across all batches, when specified.
+   * @returns Whether every batch drew successfully, including when there are no batches.
    */
   draw(
     model: GPUVectorModel,
@@ -454,9 +455,9 @@ export class LayerColumns {
     onBatch?: (offset: number, rowCount: number) => void,
     options?: ModelDrawOptions,
     instanceLimit?: number
-  ): void {
+  ): boolean {
     const prepared = this.prepared;
-    if (!prepared?.length) return;
+    if (!prepared?.length) return true;
     const vectors: GPUVectorModelInputs = {};
     const constants: Record<string, GPUConstant> = {};
     const layouts: BufferLayout[] = [];
@@ -505,7 +506,7 @@ export class LayerColumns {
       });
     }
     model.setAttributeVectors({...vectors, ...constants}, layouts);
-    model.drawBatches(
+    return model.drawBatches(
       renderPass,
       {
         vectors,
