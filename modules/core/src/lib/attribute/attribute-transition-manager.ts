@@ -69,6 +69,18 @@ export default class AttributeTransitionManager {
     transitions: any;
     numInstances: number;
   }): void {
+    if (this.device.type === 'webgpu') {
+      // BufferTransform has no WebGPU implementation. Without a transition, the layer draws the
+      // attribute's own buffer, which already holds the end values.
+      // TODO: remove this check when WebGPU transitions are implemented (#9504, D4).
+      if (
+        Object.values(attributes).some(attribute => attribute.getTransitionSetting(transitions))
+      ) {
+        log.warn('Attribute transitions are not supported on WebGPU')();
+      }
+      return;
+    }
+
     // Transform class will crash if elementCount is 0
     this.numInstances = numInstances || 1;
 

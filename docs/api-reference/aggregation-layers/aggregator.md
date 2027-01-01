@@ -48,7 +48,7 @@ Set runtime properties of the aggregation.
 ```ts
 aggregator.setProps({
   pointCount: 10000,
-  attributes: {...},
+  attributes: {/* ... */},
   operations: ['SUM', 'MEAN'],
   binOptions: {groupSize: 5}
 });
@@ -252,6 +252,10 @@ results asynchronously and return the copy from `getResultValues(channel)`. Set 
 to false while the copy is pending, then call `onUpdate` when it is ready. Rendering
 continues to use the GPU buffers returned by `getResult()`.
 
+`ScreenGridLayer` aggregates again each time the view moves. Set the optional `isDrawable` to
+true when the GPU buffers and a domain are available while `isLoaded` is false. The layer then
+continues to draw its cells, and `getResultDomain()` can return the last known domain.
+
 ### Comparing GPU and CPU aggregation with the same inputs
 
 [`ReadbackAggregator`](./cpu-aggregator.md#readbackaggregator) aggregates GPU column inputs
@@ -267,7 +271,7 @@ Both branches use the same WebGPU device; WebGL does not accept these borrowed c
 import {GridLayer, ReadbackAggregator} from '@deck.gl/aggregation-layers';
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 
 const device = await luma.createDevice({adapters: [webgpuAdapter], type: 'webgpu'});
 // Create positionVector and weight vectors on this same device.

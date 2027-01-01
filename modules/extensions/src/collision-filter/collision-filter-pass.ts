@@ -8,12 +8,17 @@ import {Layer, _LayersPass as LayersPass, LayersPassRenderOptions, Viewport} fro
 type CollisionFilterPassRenderOptions = LayersPassRenderOptions & {};
 
 export default class CollisionFilterPass extends LayersPass {
-  renderCollisionMap(target: Framebuffer, options: CollisionFilterPassRenderOptions) {
+  renderCollisionMap(framebuffer: Framebuffer, options: CollisionFilterPassRenderOptions) {
     const padding = 1;
     const clearColor = [0, 0, 0, 0];
-    const scissorRect = [padding, padding, target.width - 2 * padding, target.height - 2 * padding];
+    const scissorRect = [
+      padding,
+      padding,
+      framebuffer.width - 2 * padding,
+      framebuffer.height - 2 * padding
+    ];
 
-    this.render({...options, clearColor, scissorRect, target, pass: 'collision'});
+    this.render({...options, clearColor, scissorRect, framebuffer, pass: 'collision'});
   }
 
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {

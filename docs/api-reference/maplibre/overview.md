@@ -16,6 +16,12 @@ Bundled applications must configure the MapLibre worker. The example below uses 
 
 ## Example
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Tabs groupId="language">
+  <TabItem value="ts" label="TypeScript">
+
 ```ts
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -48,13 +54,61 @@ map.addControl(new MapLibreOverlay({
 }));
 ```
 
-See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md) for React usage and integration modes.
+  </TabItem>
+  <TabItem value="react" label="React">
+
+This adds the overlay class to React Map GL's `<Map>` with its [`useControl`](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/use-control) hook. To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/maplibre` instead. See [Using with MapLibre](../../developer-guide/react/base-maps/using-with-maplibre.md).
+
+```tsx
+import React from 'react';
+import {Map, useControl} from 'react-map-gl/maplibre';
+import {setWorkerUrl} from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+import type {MapLibreOverlayProps} from '@deck.gl/maplibre';
+import {ScatterplotLayer} from '@deck.gl/layers';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+setWorkerUrl(maplibreWorkerUrl);
+
+function DeckGLOverlay(props: MapLibreOverlayProps) {
+  const overlay = useControl(() => new MapLibreOverlay(props));
+  overlay.setProps(props);
+  return null;
+}
+
+function App() {
+  const layers = [
+    new ScatterplotLayer({
+      id: 'points',
+      data: [{position: [0.45, 51.47]}],
+      getPosition: d => d.position,
+      getFillColor: [255, 0, 0],
+      getRadius: 1000
+    })
+  ];
+
+  return (
+    <Map
+      initialViewState={{longitude: 0.45, latitude: 51.47, zoom: 11}}
+      mapStyle="https://tiles.openfreemap.org/styles/positron"
+    >
+      <DeckGLOverlay layers={layers} interleaved />
+    </Map>
+  );
+}
+```
+
+  </TabItem>
+</Tabs>
+
+See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md) for integration modes.
 
 ## Constructor
 
 `MapLibreOverlay` implements MapLibre's `IControl` interface. It accepts the same properties as [`Deck`](../core/deck.md), except that MapLibre manages the camera, canvas size, and interaction controller.
 
-`width`, `height`, `parent`, `canvas`, `gl`, `viewState`, `initialViewState`, and `controller` cannot be supplied. `useDevicePixels` and `device` are ignored in interleaved mode because MapLibre owns the shared canvas and rendering context.
+`width`, `height`, `parent`, `canvas`, `viewState`, `initialViewState`, and `controller` cannot be supplied. `useDevicePixels` and `device` are ignored in interleaved mode because MapLibre owns the shared canvas and rendering context.
 
 ### interleaved
 
@@ -71,7 +125,7 @@ In interleaved mode, add a `beforeId` property to a deck.gl layer to render it b
 ```ts
 new ScatterplotLayer({
   id: 'points-under-labels',
-  beforeId: 'waterway-label',
+  beforeId: 'waterway_line_label',
   data,
   getPosition: d => d.position
 });
@@ -82,7 +136,7 @@ In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as 
 ```ts
 import type {MapLibreLayerProps} from '@deck.gl/maplibre';
 
-new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
+new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway_line_label'});
 ```
 
 ### Methods
@@ -126,7 +180,7 @@ map.addControl(new maplibregl.NavigationControl(), 'top-right');
 - MapLibre GL JS v4.5.1, v5, and v6 are supported.
 - Interleaved mode only works when WebGL2 is available.
 - Camera target elevation is synchronized. deck.gl layers are not draped over MapLibre terrain.
-- Mercator is supported. Globe integration uses deck.gl's experimental [`GlobeView`](../core/globe-view.md). With default back-face culling, `TextLayer` and non-billboard `IconLayer` do not render. Disabling culling makes them visible, but non-billboard icons render rotated 180°.
+- Mercator is supported. Globe integration uses deck.gl's [`GlobeView`](../core/globe-view.md). With default back-face culling, `TextLayer` and non-billboard `IconLayer` do not render. Disabling culling makes them visible, but non-billboard icons render rotated 180°.
 - Non-default vertical field of view and camera roll are not synchronized.
 - One interleaved overlay may be attached to a map.
 

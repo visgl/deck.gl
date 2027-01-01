@@ -50,3 +50,35 @@ test('JSONConfiguration#getProps', () => {
   expect(props.functions?.identity({value: 7}), 'getProps should include merged functions').toBe(7);
   expect(props.preProcessClassProps, 'getProps should include hooks').toBe(preProcessClassProps);
 });
+
+test('JSONConfiguration#merge ignores __proto__ keys', () => {
+  const configuration = new JSONConfiguration(
+    JSON.parse('{"__proto__": {"polluted": true}, "constants": {"__proto__": {"polluted": true}}}')
+  );
+
+  expect(({} as any).polluted, 'Object.prototype unchanged').toBeUndefined();
+  expect(configuration.config.constants.polluted, 'catalog prototype unchanged').toBeUndefined();
+  expect(Object.getPrototypeOf(configuration.config.constants), 'catalog is a plain object').toBe(
+    Object.prototype
+  );
+});
+
+test('JSONConfiguration#merge keeps configurations separate', () => {
+  const first = new JSONConfiguration({constants: {FIRST: 1}});
+  const second = new JSONConfiguration({constants: {SECOND: 2}});
+  const logger = {log: () => {}, warn: () => {}, error: () => {}};
+  first.merge({log: logger});
+
+  expect(second.config.constants.FIRST, 'catalogs not shared').toBeUndefined();
+  expect(JSONConfiguration.defaultProps.constants, 'defaultProps unchanged').toEqual({});
+  expect(first.config.log, 'log replaced').toBe(logger);
+  expect(console.log, 'console unchanged').not.toBe(logger.log);
+});
+
+test('JSONConfiguration#merge restores default values', () => {
+  const configuration = new JSONConfiguration({typeKey: '@@class', log: null});
+  configuration.merge({typeKey: '@@type', log: console});
+
+  expect(configuration.config.typeKey, 'typeKey restored').toBe('@@type');
+  expect(configuration.config.log, 'log restored').toBe(console);
+});

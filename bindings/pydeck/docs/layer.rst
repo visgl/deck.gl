@@ -14,22 +14,147 @@ This page will provide more examples of how to utilize the deck.gl catalog in Py
 
 .. autoclass:: pydeck.bindings.layer.Layer
 
+How a pydeck layer reaches deck.gl
+----------------------------------
+
+pydeck does not draw anything itself. It writes each layer out as JSON, and deck.gl reads that JSON in
+the browser and draws the layer. Seeing that JSON explains which data pydeck accepts and how each
+keyword argument becomes a deck.gl prop.
+
+This layer draws two London landmarks as red circles:
+
+.. code:: python
+
+   import pandas as pd
+   import pydeck as pdk
+
+   df = pd.DataFrame({
+       "name": ["Big Ben", "Tower Bridge"],
+       "lng": [-0.1246, -0.0754],
+       "lat": [51.5007, 51.5055],
+       "visitors": [6, 3],
+   })
+
+   layer = pdk.Layer(
+       "ScatterplotLayer",
+       df,
+       id="landmarks",
+       get_position=["lng", "lat"],
+       get_radius="visitors * 50",
+       get_fill_color=[255, 0, 0],
+       radius_min_pixels=2,
+       pickable=True,
+   )
+   print(layer.to_json())
+
+``layer.to_json()`` returns the JSON that is sent to the browser (reformatted here):
+
+.. code:: json
+
+   {
+     "@@type": "ScatterplotLayer",
+     "id": "landmarks",
+     "data": [
+       {"name": "Big Ben", "lng": -0.1246, "lat": 51.5007, "visitors": 6},
+       {"name": "Tower Bridge", "lng": -0.0754, "lat": 51.5055, "visitors": 3}
+     ],
+     "getPosition": "@@=[lng, lat]",
+     "getRadius": "@@=visitors * 50",
+     "getFillColor": [255, 0, 0],
+     "radiusMinPixels": 2,
+     "pickable": true
+   }
+
+In the browser, deck.gl then:
+
+1. Creates a ``ScatterplotLayer``, because ``@@type`` names the layer class.
+2. Reads the two rows in ``data``. Each row is one object, and each object becomes one circle.
+3. Turns each string that starts with ``@@=`` into a function that runs once per row. For Big Ben,
+   ``getPosition`` returns ``[-0.1246, 51.5007]`` and ``getRadius`` returns ``6 * 50 = 300`` meters.
+   Tower Bridge gets a 150 meter circle.
+4. Uses the other values as they are: every circle is red, and none is drawn smaller than 2 pixels.
+
+How your data becomes layer data
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+
+   * - You pass
+     - deck.gl receives
+   * - A pandas ``DataFrame``
+     - A list with one dictionary per row, keyed by column name, as in the example above
+   * - An object with ``__geo_interface__``, such as a GeoDataFrame
+     - A list with one record per feature: its properties plus a ``geometry`` key.
+       See `Accessing GeoJSON properties`_.
+   * - A URL string
+     - The URL. deck.gl downloads and parses the file (for example CSV or GeoJSON) in the browser.
+   * - A list of dictionaries, a list of lists or a GeoJSON ``dict``
+     - The same data, unchanged
+
+Every column of a DataFrame is written into the output, so drop the columns the layer does not use to
+keep notebooks and HTML files small.
+
+How keyword arguments become deck.gl props
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+pydeck converts each name from ``snake_case`` to deck.gl's ``camelCase``: ``get_fill_color`` becomes
+``getFillColor`` and ``radius_min_pixels`` becomes ``radiusMinPixels``. A leading underscore is kept, so
+``_sub_layer_props`` becomes ``_subLayerProps``. Names already written in camelCase are sent unchanged.
+
+The value's Python type decides whether deck.gl uses it as a constant or evaluates it for each row:
+
+.. list-table::
+   :header-rows: 1
+
+   * - You write
+     - deck.gl receives
+     - Example
+   * - A string
+     - An expression, evaluated for each row
+     - ``get_radius="visitors * 50"``
+   * - A list that starts with a string
+     - An expression that returns an array
+     - ``get_position=["lng", "lat"]``
+   * - An accessor list (``get_*`` or ``highlight_color``) that mixes numbers and strings
+     - An expression that returns an array
+     - ``get_fill_color=[255, "visitors * 40", 0]``
+   * - A number, boolean, dictionary or list of numbers
+     - The value, as a constant
+     - ``get_fill_color=[255, 0, 0]``
+   * - A URL, or a path to an image file
+     - The URL; a local image is embedded in the output
+     - ``icon_atlas="https://example.com/icons.png"``
+   * - ``pydeck.types.String("MEAN")``
+     - The text, as a constant string
+     - ``aggregation=String("MEAN")``
+
+Because a plain string is read as an expression, wrap text constants such as ``"MEAN"`` in
+``pydeck.types.String``. See `Passing string constants`_ and `Expression parsers in pydeck objects`_.
+
 Accessing GeoJSON properties
-----------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Choose the accessor for a ``GeoJsonLayer`` based on how you supply its data.
+Where a feature's properties end up depends on how you pass the data, so the accessor for a
+``GeoJsonLayer`` differs:
 
-* For a GeoJSON URL or a plain Python FeatureCollection dictionary, the feature
-  keeps its nested properties. Use ``get_fill_color="properties.color"``.
-* For an object exposing ``__geo_interface__`` (such as a GeoDataFrame), pydeck
-  converts each feature to a record with its properties at the top level.
-  Use ``get_fill_color="color"``.
+.. list-table::
+   :header-rows: 1
 
-The conversion adds a ``geometry`` key to each feature's properties and can
-overwrite an existing value. If the object returns shared dictionaries, this
-also changes the original data. To preserve the nested structure and leave
-the input untouched, pass a plain dictionary such as
-``copy.deepcopy(dict(source.__geo_interface__))`` after importing ``copy``.
+   * - You pass
+     - Each object deck.gl sees
+     - Accessor for a ``color`` property
+   * - A GeoJSON URL, or a FeatureCollection ``dict``
+     - A GeoJSON feature, with ``color`` nested under ``properties``
+     - ``get_fill_color="properties.color"``
+   * - An object with ``__geo_interface__``, such as a GeoDataFrame
+     - A flat record: ``{"color": ..., "geometry": ...}``
+     - ``get_fill_color="color"``
+
+To flatten a feature, pydeck adds a ``geometry`` key to its properties dictionary. A property that is
+already named ``geometry`` is overwritten, and if the object returns its own dictionaries rather than
+copies, the original data changes too. To keep the nested structure and leave the input untouched, pass
+a copy instead: ``copy.deepcopy(dict(source.__geo_interface__))`` (after ``import copy``).
 
 
 Understanding keyword arguments in pydeck layers
@@ -54,7 +179,7 @@ A few important observations:
       ``get_position`` in pydeck)
    -  Layer class names in deck.gl are the same in pydeck
       (e.g., ``HexagonLayer`` remains ``HexagonLayer`` in both
-      libraries) and are passed via the `type` argument
+      libraries) and are passed via the ``type`` argument
 
 The ``type`` positional argument
 --------------------------------
@@ -62,7 +187,7 @@ The ``type`` positional argument
 In the ``pydeck.Layer`` object, ``type`` is a required argument and
 where you pass the desired layer's deck.gl class name–that is, you
 should set it to the deck.gl layer you wish to plot. For example, notice
-how passing ``"HexagonLayer"`` to``type`` below gives you a `deck.gl
+how passing ``"HexagonLayer"`` to ``type`` below gives you a `deck.gl
 HexagonLayer <https://deck.gl/examples/hexagon-layer>`__:
 
 .. code:: python

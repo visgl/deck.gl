@@ -3,9 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 import type {Device} from '@luma.gl/core';
-import React, {useState} from 'react';
+import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {I3SLoader} from '@loaders.gl/tiles-3d/i3s';
 import {Tile3DLayer} from '@deck.gl/react/geo-layers';
@@ -28,12 +28,8 @@ export default function App({
   data = TILESET_URL,
   mapStyle = 'https://tiles.openfreemap.org/styles/dark'
 }: AppProps) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
-
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -41,7 +37,7 @@ export default function App({
       minZoom={14}
       style={{backgroundColor: '#061714'}}
     >
-      <DeckGL map={map} device={device}>
+      <DeckGL device={device}>
         <Tile3DLayer
           id="tile-3d-layer"
           data={data}

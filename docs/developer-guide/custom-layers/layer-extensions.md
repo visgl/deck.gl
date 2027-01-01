@@ -61,7 +61,7 @@ class FilteredScatterplotLayer extends ScatterplotLayer {
   }
 }
 
-new FilteredScatterplotLayer({...});
+new FilteredScatterplotLayer({/* ... */});
 ```
 
 If we want to do the same for `GeoJsonLayer`, it becomes more complicated. We will need to subclass all of `ScatterplotLayer`, `PathLayer` and `SolidPolygonLayer`, then tell the `GeoJsonLayer` to use our custom classes:
@@ -80,7 +80,7 @@ class FilteredSolidPolygonLayer extends SolidPolygonLayer {
 }
 
 new GeoJsonLayer({
-  ...
+  // ...
   _subLayerProps: {
     points: {type: FilteredScatterplotLayer},
     linestrings: {type: FilteredPathLayer},
@@ -103,7 +103,7 @@ class RedFilter extends LayerExtension {
 }
 
 new GeoJsonLayer({
-  ...
+  // ...
   extensions: [new RedFilter()]
 });
 ```
@@ -124,7 +124,9 @@ console.log(extension.opts);
 
 The base layer extension constructor optionally takes one argument `opts` and stores it in `this.opts`. This object will be accessible to lifecycle methods via `extension.opts`. Additional properties can also be attached to the extension instance in the constructor for future use.
 
-Note that if two extension instances are of the same class and have the same `opts` object, they are considered equal during layer updates. Creating a new extension instance with different options can potentially lead to the layers that use this extension to recompile their shaders, which may be an expensive operation. `opts` is generally only used for options that require shader updates.
+If two extension instances are of the same class and have the same `opts`, they are considered equal during layer updates.
+
+Applications choose the extensions of a layer when they [create](../using-layers.md#layer-id) it, and do not change them later. See [Using extensions](../../api-reference/extensions/overview.md#using-extensions). `initializeState` runs once, when the layer is created. It does not run again if the application adds the extension later or changes its `opts`. Use `opts` for choices that are fixed for the life of the layer, such as which shader code to include. For anything that can change, add a prop. Include a prop that turns the extension off, such as `highlightRed` in the [example below](#example-layer-extension).
 
 
 ### Methods

@@ -55,7 +55,12 @@ function getVertexReader(attribute: Attribute): (vertexIndex: number) => number 
   const {offset = 0, stride, size} = attribute.getAccessor();
   const bytesPerElement = value.BYTES_PER_ELEMENT;
   const elementOffset = offset / bytesPerElement;
-  const elementStride = stride ? stride / bytesPerElement : size;
+  // A split double-precision buffer interleaves high and low parts on the GPU only;
+  // `value` keeps the packed single-precision source
+  const elementStride =
+    stride && !(attribute.isSplitDoublePrecisionValue && value instanceof Float32Array)
+      ? stride / bytesPerElement
+      : size;
 
   if (size === 1) {
     // Size 1, returns (i: number) => number

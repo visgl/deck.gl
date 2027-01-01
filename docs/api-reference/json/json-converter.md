@@ -6,15 +6,35 @@ Converts a JSON description of a deck.gl visualization into properties that can 
 
 Requirements on the JSON description:
 
-* Expected to contain at minimum "layers" and "initialViewState" fields.
+* Must be an object, or a string containing one. Its top-level keys, such as `layers`, `views` and `initialViewState`, become `Deck` props.
 * Each layer is an object with an `@@type` field naming its layer class, as described in the [Conversion Reference](./conversion-reference.md#classes-and-using-type).
 
 
 ## Usage
 
+Suppose `us-map.json` describes one view and one layer:
+
+```json
+{
+  "initialViewState": {"longitude": -98, "latitude": 39, "zoom": 3},
+  "views": [{"@@type": "MapView", "controller": true}],
+  "layers": [
+    {
+      "@@type": "ScatterplotLayer",
+      "data": [{"name": "Denver", "lng": -104.99, "lat": 39.74}],
+      "getPosition": "@@=[lng, lat]",
+      "getRadius": 50000,
+      "getFillColor": [0, 128, 255]
+    }
+  ]
+}
+```
+
+The app registers every class the JSON names, converts the JSON, and passes the result to `Deck`:
+
 ```js
 import {JSONConverter} from '@deck.gl/json';
-import {MapView} from '@deck.gl/core';
+import {Deck, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
 import json from './us-map.json';
@@ -25,10 +45,7 @@ const configuration = {
 
 const jsonConverter = new JSONConverter({configuration});
 
-const deck = new Deck({
-  canvas: 'deck-canvas',
-  json
-});
+const deck = new Deck({canvas: 'deck-canvas'});
 
 deck.setProps(jsonConverter.convert(json));
 ```
@@ -38,12 +55,32 @@ deck.setProps(jsonConverter.convert(json));
 
 ## Properties
 
+#### `configuration` (JSONConfiguration | object) {#configuration}
 
-#### `json` (object | string) {#json}
+The classes, functions, constants and enumerations that the JSON can name. Pass a [`JSONConfiguration`](./json-configuration.md) or the plain object you would give its constructor.
 
-A JSON string or a parsed JSON structure.
-All properties in this object, after processing, are passed to a [Deck](../core/deck.md) instance as props.
+## Methods
+
+#### `convert` {#convert}
+
+```js
+const props = jsonConverter.convert(json);
+```
+
+* `json` (object | string) - a parsed JSON object, or a JSON string to parse.
+
+Returns the converted object. Pass it to [`deck.setProps()`](../core/deck.md): each top-level key, such as `layers` or `initialViewState`, becomes a `Deck` prop. If `json` is empty (`null`, `undefined` or `''`), returns the previous result. Throws an error if any other value does not parse to an object.
+
+`convert` remembers its last input. Calling it again with the same object returns the previous result without converting, so pass a new object or string after you edit the JSON.
+
+#### `mergeConfiguration` {#mergeconfiguration}
+
+```js
+jsonConverter.mergeConfiguration({classes: {HexagonLayer}});
+```
+
+Adds entries to the current configuration. Catalogs such as `classes` and `functions` are merged by name. Hooks such as `postProcessConvertedJson` are replaced.
 
 ## Configuration
 
-See more details in the [Configuration Reference](./conversion-reference.md) section.
+See the [JSONConfiguration](./json-configuration.md) fields, and the [Conversion Reference](./conversion-reference.md) for how JSON names each entry.

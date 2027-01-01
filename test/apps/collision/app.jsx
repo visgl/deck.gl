@@ -154,7 +154,7 @@ export function App() {
               getText={f => f.properties.name}
               getTextColor={[0, 0, 0]}
               textSizeScale={12}
-              parameters={{depthTest: false}}
+              parameters={{depthCompare: 'always', depthWriteEnabled: false}}
               extensions={MASK_EXTENSIONS}
               collisionEnabled={collisionEnabled}
               collisionGroup="def"

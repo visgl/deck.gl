@@ -15,6 +15,7 @@ const webglTest = device.type === 'webgl' ? test : test.skip;
 const EMPTY_ARRAY = Object.freeze([]);
 
 type TestComponentProps = {
+  label?: string;
   data?: any;
   dataTransform?: (any) => any;
   image?: any;
@@ -61,6 +62,23 @@ test('ComponentState#imports', () => {
   expect(ComponentState, 'ComponentState import ok').toBeTruthy();
 });
 
+test('pending updates follow the lifecycle state across multiple replacements', async () => {
+  const data = makePromise<number[]>();
+  const first = new TestComponent({data});
+  const last = new TestComponent({data});
+  const state = new ComponentState(first);
+  const owners: TestComponent[] = [];
+  state.onPropsUpdated = owner => owners.push(owner);
+  for (const component of [first, new TestComponent({data}), last]) {
+    state.setAsyncProps(component.props);
+  }
+  data.resolve([1]);
+  await data;
+  expect(owners).toHaveLength(1);
+  expect(owners[0]).toBe(last);
+  state.finalize();
+});
+
 test('ComponentState#finalize', async () => {
   const component = new TestComponent({});
   // @ts-expect-error
@@ -70,7 +88,7 @@ test('ComponentState#finalize', async () => {
   expect(state.component, 'state.component is present').toBe(component);
 
   const updateCallbackCalled = {};
-  state.onAsyncPropUpdated = propName => {
+  state.onPropsUpdated = (_owner, propName) => {
     updateCallbackCalled[propName] = true;
   };
 
@@ -82,10 +100,7 @@ test('ComponentState#finalize', async () => {
   });
   loadPromiseA.resolve([]);
   await delay(0);
-  expect(
-    updateCallbackCalled['data'],
-    'onAsyncPropUpdated callback is called for data'
-  ).toBeTruthy();
+  expect(updateCallbackCalled['data'], 'onPropsUpdated callback is called for data').toBeTruthy();
   expect(state.isAsyncPropLoading('A'), 'A is loaded').toBeFalsy();
 
   state.finalize();
@@ -93,7 +108,7 @@ test('ComponentState#finalize', async () => {
   await delay(0);
   expect(
     updateCallbackCalled['image'],
-    'onAsyncPropUpdated callback is not called for image'
+    'onPropsUpdated callback is not called for image'
   ).toBeFalsy();
 
   expect(state.component, 'state.component is dereferenced').toBeFalsy();
@@ -347,4 +362,49 @@ webglTest('ComponentState#async props with transform', async () => {
   image = component.props.image;
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
+});
+
+test('resolved values follow the owner and clear to the latest caller props', () => {
+  const first = new TestComponent({label: 'first'});
+  const state = new ComponentState(first);
+  const owners: TestComponent[] = [];
+  state.onPropsUpdated = owner => owners.push(owner);
+  state.resetOldProps();
+  const values = {label: 'computed', data: [2]};
+  state.setDerivedProps(values);
+  state.setDerivedProps({...values});
+  values.label = 'mutated';
+  expect(first.props.label).toBe('computed');
+  expect(first.clone({}).props.label).toBe('first');
+  expect(state.getOldProps()).toMatchObject({label: 'first'});
+  expect(Object.isFrozen(first.props)).toBe(true);
+
+  const next = new TestComponent({label: 'next', data: [3]});
+  const original = next.props;
+  state.setAsyncProps(next.props);
+  expect(next.props).toMatchObject({label: 'computed', data: [2]});
+  state.setDerivedProps({label: 'only'});
+  expect(next.props.data).toEqual([3]);
+  state.setDerivedProps(null);
+  expect(next.props).toBe(original);
+  state.finalize();
+  state.setDerivedProps(values);
+  expect(owners).toEqual([first, next, next]);
+});
+
+test('clearing a shadowed async getter reveals the completed load', async () => {
+  const data = makePromise<number[]>();
+  const component = new TestComponent({data});
+  const state = new ComponentState(component);
+  Object.assign(component, {internalState: state});
+  state.setAsyncProps(component.props);
+  state.setDerivedProps({data: [2]});
+  state.resetOldProps();
+  data.resolve([3]);
+  await data;
+  expect(component.props.data).toEqual([2]);
+  expect(state.getOldProps()).toMatchObject({data: [2]});
+  state.setDerivedProps(null);
+  expect(component.props.data).toEqual([3]);
+  state.finalize();
 });

@@ -26,6 +26,9 @@ import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {createPlaced, placeElement} from '../../../modules/react/src/dom/html';
 import {createDeckConnection, readCanvasBox} from '../../../modules/react/src/dom/deck-connection';
 
+/** Whether React has `Activity` (19.2 and later), which hides `<Html>` content's effects. */
+const HAS_ACTIVITY = 'Activity' in React;
+
 // Required by React 19
 // @ts-expect-error undefined global flag
 self.IS_REACT_ACT_ENVIRONMENT = true;
@@ -438,7 +441,9 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     suspended = true;
     render();
     await vi.waitUntil(() => host.hidden, {timeout: 3000});
-    await vi.waitUntil(() => layout.at(-1) === 'cleanup', {timeout: 3000});
+    if (HAS_ACTIVITY) {
+      await vi.waitUntil(() => layout.at(-1) === 'cleanup', {timeout: 3000});
+    }
 
     suspended = false;
     await act(async () => {
@@ -448,12 +453,14 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     await vi.waitUntil(() => !host.hidden, {timeout: 3000});
     expect(button()!.closest('[data-deck-html]'), 'the same element').toBe(host);
     expect(button()!.textContent, 'its state survives').toBe('suspended:none:1');
-    await vi.waitUntil(() => layout.length === 3, {timeout: 3000});
-    expect(layout, "the content's effects run again on reveal, with a laid-out box").toEqual([
-      'mount true',
-      'cleanup',
-      'mount true'
-    ]);
+    if (HAS_ACTIVITY) {
+      await vi.waitUntil(() => layout.length === 3, {timeout: 3000});
+      expect(layout, "the content's effects run again on reveal, with a laid-out box").toEqual([
+        'mount true',
+        'cleanup',
+        'mount true'
+      ]);
+    }
   } finally {
     await cleanup(app);
   }

@@ -28,7 +28,9 @@ export default function createDeckLayerView2D(BaseLayerViewGL2D) {
       this.resources = resources;
 
       // Update deck props
-      this.layer.deck.on('change', props => resources.deck.setProps(props));
+      // Send props only to this view's live Deck. After `detach()`, the finalized Deck would
+      // write its old size to the ArcGIS canvas again.
+      this.layer.deck.on('change', props => this.resources?.deck.setProps(props));
 
       // We need to start drawing the deck.gl layer immediately.
       resources.deck.setProps(this.layer.deck.toJSON());

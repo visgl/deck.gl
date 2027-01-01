@@ -1,0 +1,370 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+/* The header and footer line up with the page. */
+:global(.home-page) {
+  --page-edge: max(1.25rem, calc((100% - var(--page-width)) / 2));
+}
+
+:global(.home-page .navbar) {
+  padding-inline: var(--page-edge);
+}
+
+:global(.home-page .footer) {
+  padding-inline: var(--page-edge);
+}
+
+:global(.home-page .footer .container) {
+  max-width: none;
+  padding-inline: 0;
+}
+
+.page {
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+.page h1,
+.page h2 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.page h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.1;
+}
+
+.page h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.page h3,
+.page p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.page figure {
+  margin: 0;
+}
+
+.page h2 a,
+.examples a,
+.libraries a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.page h2 a:hover,
+.examples a:hover h3,
+.libraries a:hover h3 {
+  color: var(--link);
+}
+
+.page :not(pre) > code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.page ul {
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page .fine,
+.page figcaption {
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero figcaption {
+  color: var(--ink);
+}
+
+.words {
+  position: relative;
+  z-index: 1;
+  padding: 7.5rem var(--page-edge) 9rem;
+  pointer-events: none;
+}
+
+.words > * {
+  max-width: 27.5rem;
+  text-wrap: balance;
+}
+
+.words a {
+  pointer-events: auto;
+}
+
+.words p {
+  margin: 1.25rem 0 2rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+}
+
+.actions a {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.actions a:hover {
+  color: var(--link);
+}
+
+.actions .button {
+  padding-inline: 2.25rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background var(--time-hover) var(--ease-out);
+}
+
+.actions .button:hover {
+  background: var(--link-hover);
+  color: var(--on-brand);
+}
+
+.section {
+  padding: 6rem var(--page-edge) 0;
+}
+
+.more {
+  padding: 3rem var(--page-edge) 0;
+}
+
+.section > a,
+.more > a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-top: 1rem;
+  text-decoration: underline;
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+  margin-top: 6rem;
+  padding: 4rem var(--page-edge);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem;
+}
+
+.page .feature h2 + code {
+  display: block;
+  margin: 0.5rem 0 1.25rem;
+  color: var(--ink-muted);
+  font-size: var(--text-code);
+}
+
+.feature pre {
+  font-size: var(--text-code);
+  line-height: 1.5;
+}
+
+.feature figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+:global([data-theme='light']) .feature .dark,
+:global([data-theme='dark']) .feature .light {
+  display: none;
+}
+
+.feature figcaption {
+  margin-top: 0.625rem;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--ink);
+}
+
+.slider input {
+  height: 2.75rem;
+  flex: 1;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.slider input::-moz-range-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: calc(1px - 0.625rem);
+  border-radius: 50%;
+  background: var(--brand);
+  appearance: none;
+}
+
+.slider input::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.examples a {
+  display: block;
+}
+
+.examples img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 0.75rem;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.libraries {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.libraries li:first-child {
+  grid-area: span 2 / span 2;
+}
+
+.libraries li:nth-last-child(-n + 2) {
+  grid-column: span 2;
+}
+
+.libraries a {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--tile);
+}
+
+.libraries li:first-child h3 {
+  font-size: var(--text-title);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.libraries h3 + p {
+  color: var(--ink-muted);
+}
+
+.libraries img {
+  width: 100%;
+  min-height: 9rem;
+  flex: 1 1 0;
+  margin-top: 1.25rem;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.libraries .fine {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+@media (max-width: 900px) {
+  .words {
+    padding-block: 1.5rem 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .section {
+    padding-top: 4rem;
+  }
+
+  .start {
+    margin-top: 4rem;
+    padding-block: 3rem;
+  }
+
+  .feature {
+    --ifm-pre-padding: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .examples,
+  .libraries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .examples {
+    gap: 1.5rem 1rem;
+  }
+
+  .libraries a {
+    padding: 1rem;
+  }
+
+  .libraries li:nth-last-child(-n + 2) {
+    grid-column: auto;
+  }
+}

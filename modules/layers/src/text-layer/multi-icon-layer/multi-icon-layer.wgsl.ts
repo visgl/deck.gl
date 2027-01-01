@@ -303,11 +303,8 @@ fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
     color = texColor;
   }
 
-  var a = alpha * color.a * layer.opacity;
-  if (a < icon.alphaCutoff) {
-    discard;
-  }
-
+  // The whole glyph box is picked, including its transparent pixels. CollisionFilterExtension draws
+  // its map with this pass, so a hole in the box would hide or fade the label.
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(inp.pickingColor)) {
       discard;
@@ -315,7 +312,12 @@ fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
     var extensionColor = vec4<f32>(inp.pickingColor, 1.0);
     DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
     // Color filters may discard, but must not alter the picking payload.
-    return vec4<f32>(inp.pickingColor, 1.0);
+    return picking_getFragmentOutput(inp.pickingColor, inp.position);
+  }
+
+  var a = alpha * color.a * layer.opacity;
+  if (a < icon.alphaCutoff) {
+    discard;
   }
 
   ${

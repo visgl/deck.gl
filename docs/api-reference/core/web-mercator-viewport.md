@@ -184,7 +184,7 @@ import TabItem from '@theme/TabItem';
 import {Deck, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-const layer = new ScatterplotLayer({...});
+const layer = new ScatterplotLayer({/* ... */});
 
 const deckInstance = new Deck({
   initialViewState: {
@@ -215,7 +215,7 @@ function onAfterRender() {
   <TabItem value="react" label="React">
 
 ```tsx
-import React, {useState, useEffect} from 'react';
+import React, {useState} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {WebMercatorViewport, MapViewState} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -228,7 +228,7 @@ function App() {
   });
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
 
-  const layer = new ScatterplotLayer({...});
+  const layer = new ScatterplotLayer({/* ... */});
 
   const onAfterRender = () => {
     if (!hasLoaded && layer.isLoaded) {
@@ -244,7 +244,7 @@ function App() {
     initialViewState={initialViewState}
     controller
     layers={[layer]}
-    onAfterRender
+    onAfterRender={onAfterRender}
   />;
 }
 ```

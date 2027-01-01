@@ -15,10 +15,10 @@ that acts as an interface between deck.gl and ArcGIS.
 ### Include the Standalone Bundle
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/arcgis@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/arcgis@^10.0.0/dist.min.js"></script>
 <!-- usage -->
 <script type="text/javascript">
   deck.loadArcGISModules();
@@ -44,10 +44,14 @@ import {DeckLayer} from '@deck.gl/arcgis';
 
 The integration classes (`DeckLayer` and `DeckRenderer`) extend ArcGIS core classes, therefore they are only available when ArcGIS is available. To load ArcGIS, applications have [two options](https://developers.arcgis.com/javascript/latest/install-and-set-up/): from AMD modules on CDN or from locally installed ES modules. It is important that the Deck classes are imported in the same way as the ArcGIS dependency.
 
-If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), then the Deck classes should be accessed by calling `loadArcGISModules`. This is the case if you are using `@esri/react-arcgis`, which utilizes `esri-loader` under the hood.
+If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), then the Deck classes should be accessed by calling `loadArcGISModules`, which needs ArcGIS 4.29 or later. To load ArcGIS 5.x this way, see [Using ArcGIS 5.x](./load-arcgis-modules.md#using-arcgis-5x). This is the case if you are using `@esri/react-arcgis`, which utilizes `esri-loader` under the hood.
 
 If the application is importing the ArcGIS Map from locally installed ES modules (`@arcgis/core`), then the Deck classes should be imported directly from `@deck.gl/arcgis`.
 
+
+## Supported ArcGIS Versions
+
+`@deck.gl/arcgis` works with ArcGIS Maps SDK for JavaScript 4.29 and later, including 5.x. `DeckLayer` and `DeckRenderer` both need 4.29, the first version with [`RenderNode`](https://developers.arcgis.com/javascript/latest/api-reference/esri-views-3d-webgl-RenderNode.html).
 
 ## Supported Features and Limitations
 

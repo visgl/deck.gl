@@ -145,7 +145,9 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
                     finalizeResources(resources);
                     return;
                   }
-                  self.deck.on('change', deckProps => resources.deck.setProps(deckProps));
+                  // Send props only to the live Deck. After `dispose()`, the finalized Deck would
+                  // write its old size to the ArcGIS canvas again.
+                  self.deck.on('change', deckProps => self.resources?.deck.setProps(deckProps));
                   resources.deck.setProps(self.deck.toJSON());
                   self.resources = resources;
                   renderNode.requestRender();
@@ -257,7 +259,14 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
         }
       });
 
-      this.renderNode = new DeckRenderNode({view: this.view});
+      // The RenderNode constructor resets `consumes` and `produces`, so the values given to
+      // `createSubclass` above never reach the node. Pass them here too. ArcGIS 5.2 and later
+      // give a node only the inputs it consumes, and with none it has no framebuffer to draw into.
+      this.renderNode = new DeckRenderNode({
+        view: this.view,
+        consumes: {required: ['composite-color']},
+        produces: 'composite-color'
+      });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -269,6 +278,9 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
         finalizeResources(this.resources);
         this.resources = null;
       }
+      // Remove the node from the view. Otherwise ArcGIS keeps calling its `render()`, which
+      // makes a new Deck and new GPU resources on the next frame.
+      this.renderNode?.destroy();
       this.renderNode = null;
     }
 

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState} from 'react';
+import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
 import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
@@ -60,7 +60,6 @@ export default function App({
   cellSize?: number;
   mapStyle?: string;
 }) {
-  const [map, setMap] = useState<MapRef | null>(null);
   const getTooltip = (info: PickingInfo) => {
     if (!info.object) {
       return null;
@@ -82,14 +81,8 @@ export default function App({
   };
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={10}
-    >
-      <DeckGL map={map} device={device} getTooltip={getTooltip} style={{mixBlendMode: 'lighten'}}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={10}>
+      <DeckGL device={device} getTooltip={getTooltip} style={{mixBlendMode: 'lighten'}}>
         <ContourLayer
           // Sample row: {longitude: -75.5024, latitude: 39.084, population: 180786, casesByWeek: [0, 0, ...]}
           data={data}

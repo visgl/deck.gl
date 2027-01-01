@@ -1,0 +1,44 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.install {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: stretch;
+  background: var(--tile);
+}
+
+.install code {
+  display: flex;
+  align-items: center;
+  margin: 0 1.25rem;
+  font-size: var(--text-code);
+  white-space: nowrap;
+}
+
+.install button {
+  min-width: 5rem;
+  border: 0;
+  border-left: 1px solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: 500 var(--text-fine) / 1 var(--font-sans);
+  cursor: pointer;
+  transition: color var(--time-hover) var(--ease-out);
+}
+
+.install button:hover {
+  color: var(--link);
+}
+
+@media (max-width: 360px) {
+  .install code {
+    margin: 0 1rem;
+  }
+
+  .install button {
+    min-width: 4rem;
+  }
+}
