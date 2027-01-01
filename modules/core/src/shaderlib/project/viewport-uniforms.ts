@@ -15,6 +15,7 @@ import memoize from '../../utils/memoize';
 
 import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
 import type Viewport from '../../viewports/viewport';
+import type CustomProjectionViewport from '../../viewports/custom-projection-viewport';
 import type {Buffer, Texture} from '@luma.gl/core';
 import type {CoordinateSystem} from '../../lib/constants';
 
@@ -26,6 +27,8 @@ const ZERO_VECTOR: Vec4 = [0, 0, 0, 0];
 // 4x4 matrix that drops 4th component of vector
 const VECTOR_TO_POINT_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
 const IDENTITY_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** Identity matrix for horizontal meter offsets. */
+const IDENTITY_METER_OFFSETS_MATRIX: Vec4 = [1, 0, 0, 1];
 const DEFAULT_COORDINATE_ORIGIN: Vec3 = [0, 0, 0];
 
 /** Uniform frame of normalized, packed attributes. */
@@ -77,6 +80,25 @@ function getShaderProjectionMode(projectionMode: number, coordinateSystem: strin
 }
 
 const getMemoizedViewportUniforms = memoize(calculateViewportUniforms);
+
+/**
+ * Returns the column-major horizontal meter-offset matrix at a WGS84 anchor.
+ * Call it only for a viewport in the custom geospatial projection mode.
+ * The matrix followed by `unitsPerMeter` gives the local projection Jacobian.
+ * Uses the identity matrix when the projection cannot be sampled.
+ */
+export function getMeterOffsetsMatrix(
+  viewport: Viewport,
+  coordinateOrigin: Vec3,
+  unitsPerMeter: Vec3
+): Vec4 {
+  const jacobian = (viewport as CustomProjectionViewport).getMeterOffsetsJacobian(coordinateOrigin);
+  const [scaleX, scaleY] = unitsPerMeter;
+  if (!jacobian || !(scaleX > 0 && scaleY > 0)) {
+    return IDENTITY_METER_OFFSETS_MATRIX;
+  }
+  return [jacobian[0] / scaleX, jacobian[1] / scaleY, jacobian[2] / scaleX, jacobian[3] / scaleY];
+}
 
 export function getOffsetOrigin(
   viewport: Viewport,
@@ -285,6 +307,8 @@ export type ProjectUniforms = {
 
   viewProjectionMatrix: Matrix4Like;
   modelMatrix: Matrix4Like;
+  /** Column-major 2×2 matrix applied to horizontal meter offsets before per-axis scaling. */
+  meterOffsetsMatrix: Vec4;
 
   // This is for lighting calculations
   cameraPosition: Vec3;
@@ -430,6 +454,7 @@ function calculateViewportUniforms({
 
     viewProjectionMatrix,
     modelMatrix: IDENTITY_MATRIX,
+    meterOffsetsMatrix: IDENTITY_METER_OFFSETS_MATRIX,
 
     // This is for lighting calculations
     cameraPosition: cameraPosCommon
@@ -448,6 +473,11 @@ function calculateViewportUniforms({
         uniforms.commonUnitsPerWorldUnit2 = distanceScalesAtOrigin.unitsPerMeter2;
         if (viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL) {
           uniforms.commonUnitsPerMeter = distanceScalesAtOrigin.unitsPerMeter;
+          uniforms.meterOffsetsMatrix = getMeterOffsetsMatrix(
+            viewport,
+            coordinateOrigin,
+            distanceScalesAtOrigin.unitsPerMeter
+          );
         }
         break;
 

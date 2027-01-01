@@ -3,11 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {Viewport} from '@deck.gl/core';
+import type {_CustomProjectionViewport as CustomProjectionViewport} from '@deck.gl/core';
 
 // Aggregation consumes packed target-CRS positions. Its camera must scale those
 // coordinates linearly, without constructing or invoking a second CRS converter.
 class AggregationViewport extends Viewport {
-  private readonly sourceProjectionMode: number;
+  private readonly sourceViewport: Viewport;
 
   constructor(viewport: Viewport, center: number[]) {
     super({
@@ -16,12 +17,19 @@ class AggregationViewport extends Viewport {
       distanceScales: viewport.distanceScales,
       zoom: 12
     });
-    this.sourceProjectionMode = viewport.projectionMode;
+    this.sourceViewport = viewport;
   }
 
   get projectionMode(): number {
     // Packed positions retain the source viewport's shader coordinate conventions.
-    return this.sourceProjectionMode;
+    return this.sourceViewport.projectionMode;
+  }
+
+  /** The project module calls this in the custom projection mode. Common units are the same. */
+  getMeterOffsetsJacobian(coordinateOrigin: number[]) {
+    return (this.sourceViewport as CustomProjectionViewport).getMeterOffsetsJacobian(
+      coordinateOrigin
+    );
   }
 
   protected _getCenter(_options, position: number[]): number[] {
