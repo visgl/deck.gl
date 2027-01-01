@@ -75,6 +75,57 @@ async function loadTerrainTile(x: number, extraAttributes: MeshAttributes = {}) 
   return {attributes, origin: meshLayer.props.coordinateOrigin};
 }
 
+test('TerrainLayer keeps a shared Web Mercator tile distinct on the globe and map', async () => {
+  const viewOptions = {
+    width: 400,
+    height: 300,
+    viewState: {longitude: 45, latitude: 40, zoom: 2}
+  };
+  // Tile 2/2/1 spans [0, 90] degrees east and [0, 66.51] degrees north. Its middle
+  // row is at 40.98 degrees, far from the midpoint of its latitude bounds.
+  const tile = new Tile2DHeader({x: 2, y: 1, z: 2});
+  tile.id = '2/2/1';
+  tile.bbox = tileToBoundingBox(new MapView().makeViewport(viewOptions)!, 2, 1, 2);
+  const positions = new Float32Array([255.75, 384.25, 0, 320, 320, 20, 384.25, 255.75, -10]);
+  const textureCoordinates = {size: 2, value: new Float32Array([0, 0, 0.5, 0.5, 1, 1])};
+  const sourceMesh = {
+    attributes: {POSITION: {size: 3, value: positions}, TEXCOORD_0: textureCoordinates}
+  };
+  const loadTile = async (view: GlobeView | MapView) => {
+    const layer = new TerrainLayer({
+      elevationData: 'terrain/{z}/{x}/{y}.png',
+      tileSize: 512,
+      fetch: async (_url, {loadOptions}) => {
+        // The loader builds the same grid, including one pixel of overlap, for both views.
+        expect(loadOptions.terrain.bounds).toEqual([255.75, 255.75, 384.25, 384.25]);
+        return sourceMesh;
+      }
+    });
+    layer.context = {viewport: view.makeViewport(viewOptions)!} as typeof layer.context;
+    layer.state = {isTiled: true};
+    const [mesh] = await layer.getTiledTerrainData(tile);
+    return mesh!;
+  };
+  const [globeMesh, mapMesh] = await Promise.all([
+    loadTile(new GlobeView()),
+    loadTile(new MapView())
+  ]);
+  expect(mapMesh).toBe(sourceMesh);
+  expect(mapMesh.attributes.POSITION.value).toEqual(
+    new Float32Array([255.75, 384.25, 0, 320, 320, 20, 384.25, 255.75, -10])
+  );
+  expect(globeMesh.attributes.POSITION.value).not.toBe(positions);
+  expect(globeMesh.attributes.TEXCOORD_0).toBe(textureCoordinates);
+  const projected = globeMesh.attributes.POSITION.value;
+  expect(projected[3]).toBe(45);
+  expect(projected[4]).toBeCloseTo(40.979898, 5);
+  expect(projected[5]).toBe(20);
+  expect(globeMesh.header?.boundingBox?.map(bound => bound.map(Math.fround))).toEqual([
+    [projected[0], projected[7], -10],
+    [projected[6], projected[1], 20]
+  ]);
+});
+
 test.each([
   {side: 'west', x: 0, sign: -1},
   {side: 'east', x: 2 ** TILE_ZOOM - 1, sign: 1}
@@ -397,6 +448,34 @@ test('TerrainLayer drops old tiled meshes while tiles for a new CRS load', async
     expect(originalTileset.tiles).toHaveLength(0);
     await expect.poll(() => fetch.mock.calls.length).toBe(2);
     expect(layer.isLoaded).toBe(false);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('TerrainLayer drops globe tiles while the flat mesh loads above zoom 12', async () => {
+  const view = new GlobeView();
+  const getViewport = (zoom: number) =>
+    view.makeViewport({
+      width: 400,
+      height: 300,
+      viewState: {longitude: 0, latitude: 0, zoom}
+    })!;
+  const {device, fetch, layer, manager} = startTiledTerrain(getViewport(12));
+  try {
+    const globeTiles = await waitForTerrainTile(manager, layer);
+    const globeMesh = globeTiles.getSubLayers()[0] as SimpleMeshLayer;
+    expect(globeMesh.props.coordinateSystem).toBe('lnglat');
+    fetch.mockImplementationOnce(() => new Promise(() => {}));
+
+    manager.setViewports([getViewport(13)], [view]);
+    manager.updateLayers();
+
+    const flatTiles = layer.getSubLayers()[0] as TileLayer;
+    expect(flatTiles.id).not.toBe(globeTiles.id);
+    expect(flatTiles.getSubLayers()).toHaveLength(0);
+    await expect.poll(() => fetch.mock.calls.length).toBe(2);
   } finally {
     manager.finalize();
     device.destroy();
