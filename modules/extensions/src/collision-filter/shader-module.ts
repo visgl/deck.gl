@@ -166,8 +166,9 @@ export const collisionPlugin: ShaderPlugin = {
     'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
 collision_fade = 1.0;
 if (collision.sort != 0 && (*position).w > 0.0 && (*position).z <= (*position).w) {
-  // WebGPU's normalized depth range is [0, 1].
-  (*position).z = (0.5 - 0.0005 * clamp(collisionPriorities, -1000.0, 1000.0)) * (*position).w;
+  // WebGPU's normalized depth range is [0, 1]. Clamp after scaling, so that rounding can't push the
+  // highest priority in front of the near plane.
+  (*position).z = (0.5 - 0.5 * clamp(collisionPriorities / 1000.0, -1.0, 1.0)) * (*position).w;
 }
 if (collision.enabled != 0) {
   let commonPosition = project_position_vec3_f64(geometry.worldPosition, vec3<f32>(0.0));

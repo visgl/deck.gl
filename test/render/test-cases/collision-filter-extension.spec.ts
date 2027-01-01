@@ -121,7 +121,7 @@ describe.each([
 // Cover the map and orthographic collision variants on WebGPU.
 describe('webgpu', () => {
   runRenderTestSuite(
-    testCases.filter(testCase => !testCase.name.endsWith('-globe')),
+    [...testCases.filter(testCase => !testCase.name.endsWith('-globe')), clampTestCase],
     'webgpu'
   );
 });
