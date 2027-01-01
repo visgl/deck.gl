@@ -7,7 +7,7 @@ Our [get-started examples](https://github.com/visgl/deck.gl/tree/master/examples
 
 ## Using @deck.gl/core
 
-` @deck.gl/core` is a submodule of deck.gl that contains no React dependency.
+`@deck.gl/core` is a submodule of deck.gl that contains no React dependency.
 
 The [Deck](../api-reference/core/deck.md) class takes deck.gl layer instances and viewport parameters, and renders those layers as a transparent overlay.
 
@@ -131,9 +131,9 @@ To use deck.gl in a scripting environment, include the standalone version in a `
   </TabItem>
 </Tabs>
 
-It exposes two global objects `deck` and `luma`. Any exports from the deck.gl core can be accessed by `deck.<Class>`.
+It exposes two global objects `deck` and `luma`. Any exports from the deck.gl core can be accessed via `deck.<Class>`.
 
-The scripting API's [DeckGL](../api-reference/core/deckgl.md) class extends the core `Deck` class with some additional features such as Mapbox or MapLibre integration.
+`@deck.gl/core` exports the `Deck` class. The standalone bundle also exposes [DeckGL](../api-reference/core/deckgl.md) as `deck.DeckGL`. It extends `Deck` with Mapbox and MapLibre integration.
 
 <Tabs groupId="map-library">
   <TabItem value="mapbox" label="Mapbox">
