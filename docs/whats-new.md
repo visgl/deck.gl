@@ -176,6 +176,9 @@ requires React 19. To move from the previous API, see
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts
   `_maxNewTilesPerFrame` (experimental), which spreads the creation of hidden tiles over several
   frames.
+- [`Tile3DLayer`](./api-reference/geo-layers/tile-3d-layer.md#_maxnewtilesperframe) accepts
+  `_maxNewTilesPerFrame` (experimental) to spread glTF uploads over several frames while a parent
+  tile stays visible.
 
 <img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-tile-sharing.webp?raw=true" alt="A map and a globe in different styles filling in from one set of tiles. Shared, they load 174 tiles; with a set each, they load 280." />
 
