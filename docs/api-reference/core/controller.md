@@ -27,6 +27,7 @@ The base Controller class supports the following options:
     * `rotateSpeedX` (number) - speed of rotation using shift + left/right arrow keys, in degrees. Default `15`.
     * `rotateSpeedY` (number) - speed of rotation using shift + up/down arrow keys, in degrees. Default `10`.
 * `dragMode` (string) - drag behavior without pressing function keys, one of `pan` and `rotate`.
+* `navigation` (`'map' | 'ball'`) - how [GlobeController](./globe-controller.md#navigation) handles pan and zoom. Use `'map'` to preserve bearing or `'ball'` to rotate freely. Default `'map'`.
 * `zoomAround` (`'pointer' | 'center'`) - screen position that remains fixed during wheel, pinch, double-click, and double-click-drag zoom. The option is shared by all controllers. Pointer-based controls default to `'pointer'`; use `'center'` to keep the viewport's projected center fixed, including any offset created by view padding. Keyboard zoom remains center-based because it has no pointer position.
 * `inertia` (boolean | number) - Enable inertia after panning/pinching. If a number is provided, indicates the duration of time over which the velocity reduces to zero, in milliseconds. Default `false`.
 * `maxBounds` (`[min: number[], max: number[]]`) - constrain camera to the specified bounding box. Different type of views may handle this constraint differently.
@@ -71,9 +72,11 @@ See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-ref
 
 Called by the view when the view state updates. This method handles adding/removing event listeners based on user options.
 
-#### `updateViewport(newMapState, extraProps, interactionState)` {#updateviewport}
+#### `updateViewport(newMapState, extraProps, interactionState, [oldViewState])` {#updateviewport}
 
 Called by the event handlers, this method updates internal state, and invokes `onViewStateChange` callback with a new map state.
+
+Pass `oldViewState` to preserve the previous view state when a controller configuration change resets its internal state. If omitted, the callback uses the current controller state's viewport props.
 
 #### `getCenter(event)` {#getcenter}
 

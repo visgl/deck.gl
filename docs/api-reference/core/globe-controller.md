@@ -45,6 +45,23 @@ Supports all [Controller options](./controller.md#options) with the following de
 - `maxBounds` - constrains the viewport to the specified bounding box `[[minLng, minLat], [maxLng, maxLat]]`
 - `maxBoundsPadding` - padding inside the viewport when fitting `maxBounds`, using the same `{left, right, top, bottom}` format as view padding. Numeric values are pixels; strings may be percentages or layout expressions such as `calc(10% - 4px)`. Each side is measured from the projected globe center. Default `0`.
 
+### `navigation` (string) {#navigation}
+
+Choose how the globe moves when you pan or zoom.
+
+- `'map'` (default) keeps the current bearing. At `bearing: 0`, north stays up.
+  Panning, zooming and inertia stop at about ±85.051° latitude. If your app places the camera
+  closer to a pole, you can zoom in place and pan back toward the equator.
+- `'ball'` lets you drag across either pole. The globe keeps spinning around the same axis
+  after a fling with `inertia` enabled. The bearing can change as you drag or zoom toward the pointer.
+
+```js
+new GlobeView({controller: {navigation: 'ball', inertia: true}});
+```
+
+Changing `navigation` cancels the active gesture and inertia. In either mode, use shift+drag
+to rotate the globe and set `zoomAround: 'center'` to zoom in place.
+
 ## Custom GlobeController
 
 You can further customize the `GlobeController`'s behavior by extending the class:

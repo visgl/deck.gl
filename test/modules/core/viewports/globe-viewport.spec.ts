@@ -265,6 +265,31 @@ test('GlobeViewport#panByPosition keeps an on-globe anchor stable', () => {
   expect(Math.abs(projectedAnchor[1] - pixel[1]), 'anchor y remains stable').toBeLessThan(4);
 });
 
+test('GlobeViewport#panByPosition keeps a pitched zoom anchored across 90° of longitude', () => {
+  const options = {width: 800, height: 600, longitude: 0, latitude: 0, pitch: 60, bearing: 35};
+  const start = new GlobeViewport({...options, zoom: 1});
+  const end = new GlobeViewport({...options, zoom: 0});
+  // Adjacent pixels need 89.8° and 91.5° of correction. Both anchors are south of the equator.
+  const corrections = [438, 439].map(y => {
+    const pixel = [400, y];
+    return end.panByPosition(start.unproject(pixel), pixel);
+  });
+  expect(corrections[1].longitude).toBeGreaterThan(50);
+  expect(Math.abs(corrections[1].longitude! - corrections[0].longitude!)).toBeLessThan(4);
+  expect(Math.abs(corrections[1].latitude! - corrections[0].latitude!)).toBeLessThan(2);
+});
+
+test('GlobeViewport#panByPosition zooms in place when the anchor crosses the pole', () => {
+  const options = {width: 800, height: 600, longitude: 0, latitude: 35};
+  const start = new GlobeViewport({...options, zoom: 1});
+  const end = new GlobeViewport({...options, zoom: 0});
+  // Both endpoints are around 62°N, on opposite sides of the north pole.
+  const pixel = [401, 210];
+  const camera = end.panByPosition(start.unproject(pixel), pixel);
+  expect(camera.longitude).toBeCloseTo(options.longitude, 8);
+  expect(camera.latitude).toBeCloseTo(options.latitude, 8);
+});
+
 test('GlobeViewport#panByPosition ignores anchors far outside the globe', () => {
   const viewport = new GlobeViewport({
     width: 800,
