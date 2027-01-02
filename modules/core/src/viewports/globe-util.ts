@@ -296,8 +296,8 @@ export const GLOBE_INERTIA_EASING = (t: number) =>
 
 /**
  * Inertia interpolator for the globe. Two modes:
- * - Linear (bearing locked): lerps lng/lat, preserves raw target longitude
- *   to avoid antimeridian reversal.
+ * - Linear (bearing locked): uses the constrained endpoint unless an unwrapped
+ *   longitude is supplied to preserve a long turn across the antimeridian.
  * - Rotation (free bearing): rigid body spin around a fixed axis with
  *   bearing tracked via the up vector.
  */
@@ -309,7 +309,8 @@ export class GlobeInertiaInterpolator extends TransitionInterpolator {
   private _startFrame!: CameraFrame;
   private _startZoom!: number;
 
-  constructor(opts: {targetLongitude: number} | {axis: number[]; totalAngle: number}) {
+  /** Omit the longitude override when the controller limits the turn to its bounds. */
+  constructor(opts: {targetLongitude?: number} | {axis: number[]; totalAngle: number}) {
     const isRotation = 'axis' in opts;
     super({
       compare: ['longitude', 'latitude'],
@@ -339,7 +340,7 @@ export class GlobeInertiaInterpolator extends TransitionInterpolator {
         ...Globe.cameraFrame(startProps.longitude, startProps.latitude, startProps.bearing || 0),
         axisHorizontal: this._axis!
       };
-    } else {
+    } else if (this._targetLongitude !== undefined) {
       result.end.longitude = this._targetLongitude;
     }
     return result;

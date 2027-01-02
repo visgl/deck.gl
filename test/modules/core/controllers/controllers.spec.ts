@@ -335,20 +335,23 @@ test('MapController springs overscroll back within maxBounds', () => {
   controller.finalize();
 });
 
-test('MapController rubber-bands continuous zoom limits', () => {
-  const controller = createMapRubberBandController({
-    controller: {maxBounds: null},
-    initialViewState: {zoom: 0.5, minZoom: 0, maxZoom: 1}
-  });
-  const endEvent = pinchRubberBand(controller, 4);
+test.each([null, 'rotate'] as const)(
+  'MapController rubber-bands pinch zoom with multiTouchDrag=%s',
+  multiTouchDrag => {
+    const controller = createMapRubberBandController({
+      controller: {maxBounds: null, multiTouchDrag},
+      initialViewState: {zoom: 0.5, minZoom: 0, maxZoom: 1}
+    });
+    const endEvent = pinchRubberBand(controller, 4);
 
-  expect(controller.props.zoom, 'pinch zoom temporarily exceeds maxZoom').toBeGreaterThan(1);
-  expect(controller.props.zoom, 'elastic zoom resists the raw zoom').toBeLessThan(2.5);
-  controller.handleEvent(endEvent as any);
-  advanceRubberBandTransition(controller, 300);
-  expect(controller.props.zoom, 'zoom settles at maxZoom').toBeCloseTo(1);
-  controller.finalize();
-});
+    expect(controller.props.zoom, 'pinch zoom temporarily exceeds maxZoom').toBeGreaterThan(1);
+    expect(controller.props.zoom, 'elastic zoom resists the raw zoom').toBeLessThan(2.5);
+    controller.handleEvent(endEvent as any);
+    advanceRubberBandTransition(controller, 300);
+    expect(controller.props.zoom, 'zoom settles at maxZoom').toBeCloseTo(1);
+    controller.finalize();
+  }
+);
 
 test('GlobeController', async () => {
   await testController(
